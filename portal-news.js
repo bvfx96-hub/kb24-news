@@ -191,7 +191,7 @@ function createPortalModal() {
 
 function portalPageName() {
   const title = document.querySelector(".portal-title")?.textContent.trim();
-  return title || "Khabri Junction";
+  return title || "Comment बाज़";
 }
 
 function portalNewsBody(title, summary) {
@@ -665,7 +665,7 @@ function translatePortalStatic() {
       footer.dataset.portalEn = english;
     }
     footer.textContent = portalLanguage === "hi"
-      ? `© 2026 KHABRI JUNCTION - ${portalStaticLabel("All Rights Reserved")}`
+      ? `© 2026 Comment बाज़ - ${portalStaticLabel("All Rights Reserved")}`
       : english;
   }
 }
@@ -867,7 +867,7 @@ function translatePortalStatic() {
       footer.dataset.portalEn = english;
     }
     footer.textContent = portalLanguage === "hi"
-      ? `© 2026 KHABRI JUNCTION - ${portalStaticLabel("All Rights Reserved")}`
+      ? `© 2026 Comment बाज़ - ${portalStaticLabel("All Rights Reserved")}`
       : english;
   }
 }
@@ -1188,7 +1188,7 @@ translatePortalStatic = function translatePortalStatic() {
       footer.dataset.portalEn = english;
     }
     footer.textContent = portalLanguage === "hi"
-      ? `© 2026 KHABRI JUNCTION - ${portalStaticLabel("All Rights Reserved")}`
+      ? `© 2026 Comment बाज़ - ${portalStaticLabel("All Rights Reserved")}`
       : english;
   }
 };

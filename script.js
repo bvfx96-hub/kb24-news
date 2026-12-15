@@ -194,7 +194,7 @@ const UI_HI_LABELS = {
   "World": "देश-दुनिया",
   "WORLD": "देश-दुनिया",
   "WORLD NEWS UPDATE": "देश-दुनिया की खबर",
-  "Khabri Junction से लोकल न्यूज़ अपडेट पाने के लिए नोटिफिकेशन सब्सक्राइब करें।": "लोकल खबरों की सूचना पाने के लिए नोटिफिकेशन सब्सक्राइब करें।"
+  "Comment बाज़ से लोकल न्यूज़ अपडेट पाने के लिए नोटिफिकेशन सब्सक्राइब करें।": "लोकल खबरों की सूचना पाने के लिए नोटिफिकेशन सब्सक्राइब करें।"
 };
 
 const CLEAN_HI_LABELS = {
@@ -845,10 +845,10 @@ function updateHomepageSeo(item = {}) {
     return;
   }
 
-  document.title = `${title} | Khabri Junction`;
-  document.querySelector('meta[name="description"]')?.setAttribute("content", summary || "Khabri Junction brings latest Chhattisgarh news.");
-  document.querySelector('meta[property="og:title"]')?.setAttribute("content", `${title} | Khabri Junction`);
-  document.querySelector('meta[property="og:description"]')?.setAttribute("content", summary || "Latest Chhattisgarh news on Khabri Junction.");
+  document.title = `${title} | Comment बाज़`;
+  document.querySelector('meta[name="description"]')?.setAttribute("content", summary || "Comment बाज़ brings latest Chhattisgarh news.");
+  document.querySelector('meta[property="og:title"]')?.setAttribute("content", `${title} | Comment बाज़`);
+  document.querySelector('meta[property="og:description"]')?.setAttribute("content", summary || "Latest Chhattisgarh news on Comment बाज़.");
   document.querySelector('meta[property="og:image"]')?.setAttribute("content", image);
   document.querySelector('link[rel="canonical"]')?.setAttribute("href", `${window.location.origin}/index.html`);
 }
@@ -1430,7 +1430,7 @@ function renderNotificationFooter(notification = {}) {
   box.id = "footerNotifyBox";
   box.className = "footer-notify-box";
   const pageUrl = encodeURIComponent(window.location.href);
-  const pageTitle = encodeURIComponent(document.title || "Khabri Junction");
+  const pageTitle = encodeURIComponent(document.title || "Comment बाज़");
   box.innerHTML = `
     <h3>${escapeHTML(notification.title || "ताजा खबरों की सूचना पाएं")}</h3>
     <p>${escapeHTML(notification.description || "लोकल न्यूज अपडेट पाने के लिए सब्सक्राइब करें।")}</p>

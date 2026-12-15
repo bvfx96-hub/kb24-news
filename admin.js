@@ -1,12 +1,5 @@
 const DEFAULT_REMOTE_API_BASE = "https://kj24-news.onrender.com";
 const ADMIN_STORAGE_KEY = "khabriJunctionAdminData";
-const AUTH_SESSION_KEY = "khabriJunctionAdminAccess";
-const AUTH_USER_KEY = "khabriJunctionAdminUser";
-const ADMIN_USERS = [
-  { username: "superadmin", password: "kjadmin123", role: "superadmin", name: "Super Admin" },
-  { username: "admin", password: "kjadmin123", role: "superadmin", name: "Super Admin" },
-  { username: "reporter", password: "reporter123", role: "reporter", name: "News Reporter" }
-];
 const API_BASE_URL = window.KJ_API_BASE_URL
   || ((window.location.protocol === "file:" || /github\.io$|githubusercontent\.com$/i.test(window.location.hostname))
     ? DEFAULT_REMOTE_API_BASE
@@ -265,26 +258,7 @@ let activeAdminRequests = 0;
 let previewModalState = null;
 let previewLanguage = "hi";
 
-function hasAccess() {
-  return sessionStorage.getItem(AUTH_SESSION_KEY) === "granted";
-}
-
 function getCurrentAdminUser() {
-  if (currentAdminUser) {
-    return currentAdminUser;
-  }
-
-  try {
-    currentAdminUser = JSON.parse(sessionStorage.getItem(AUTH_USER_KEY) || "null");
-  } catch (error) {
-    currentAdminUser = null;
-  }
-
-  if (!currentAdminUser && hasAccess()) {
-    currentAdminUser = ADMIN_USERS[0];
-    sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(currentAdminUser));
-  }
-
   return currentAdminUser;
 }
 
@@ -301,7 +275,7 @@ function requireSuperAdmin(actionLabel = "Ye action") {
     return true;
   }
 
-  showStatus(`${actionLabel} sirf Super Admin kar sakta hai. Reporter account news submit/update kar sakta hai.`, "error");
+  showStatus(`${actionLabel} sirf Super Admin kar sakta hai. Reporter account news submit kar sakta hai.`, "error");
   showToast("Super Admin required", "error", "Reporter panel se publish, reject, delete ya settings change nahi hoga.");
   return false;
 }
@@ -603,7 +577,7 @@ function setAccess(isAllowed) {
     applyRoleAccess();
     fields.loginError.textContent = "";
     showStatus(isReporter()
-      ? "Reporter panel open. Aap news submit/update kar sakte hain; publish Super Admin karega."
+      ? "Reporter panel open. Aap news submit kar sakte hain; publish Super Admin karega."
       : "Access granted. You can update and publish news.");
   } else {
     currentAdminUser = null;
@@ -613,30 +587,52 @@ function setAccess(isAllowed) {
   }
 }
 
-function handleLogin(event) {
-  event.preventDefault();
-
-  const username = fields.loginUsername.value.trim();
-  const password = fields.loginPassword.value;
-  const user = ADMIN_USERS.find((item) => item.username === username && item.password === password);
-
-  if (user) {
-    currentAdminUser = { username: user.username, role: user.role, name: user.name };
-    sessionStorage.setItem(AUTH_SESSION_KEY, "granted");
-    sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(currentAdminUser));
-    setAccess(true);
-    return;
-  }
-
-  fields.loginError.textContent = "Wrong username or password.";
+async function startPanel(method = "GET") {
+  const response = await fetch("/api/session", {
+    method,
+    headers: { "Content-Type": "application/json", "X-KJ-Request": "panel" },
+    body: method === "POST" ? JSON.stringify({
+      username: fields.loginUsername.value.trim(),
+      password: fields.loginPassword.value
+    }) : undefined
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(response.status === 429 ? result.error : "Login failed");
+  currentAdminUser = result.user;
   fields.loginPassword.value = "";
-  fields.loginPassword.focus();
+  setAccess(Boolean(currentAdminUser));
+  if (isSuperAdmin()) {
+    loadState();
+    fillTopStory();
+    fillTicker();
+    renderNewsList();
+    loadStateFromApi();
+    loadDashboard();
+    loadAutomationSettings();
+    loadSiteSettings();
+    loadAds();
+    loadManualNews();
+    loadSubscribers();
+  }
 }
 
-function logoutAdmin() {
-  sessionStorage.removeItem(AUTH_SESSION_KEY);
-  sessionStorage.removeItem(AUTH_USER_KEY);
-  setAccess(false);
+function handleLogin(event) {
+  event.preventDefault();
+  startPanel("POST").catch(error => {
+    setAccess(false);
+    fields.loginError.textContent = error.message;
+  });
+}
+
+async function logoutAdmin() {
+  try {
+    const response = await fetch("/api/session", { method: "DELETE", headers: { "X-KJ-Request": "panel" } });
+    if (!response.ok) throw new Error();
+    localStorage.removeItem(ADMIN_STORAGE_KEY);
+    location.reload();
+  } catch {
+    showStatus("Logout failed. Please retry.", "error");
+  }
 }
 
 function loadState() {
@@ -897,12 +893,20 @@ function createLocalStateSnapshot() {
 
 async function apiRequest(path, options = {}) {
   const { loadingMessage, ...fetchOptions } = options;
+  if (options.body && ["PUT","POST"].includes(options.method) && /^\/api\/(manual-news|news)(\/[a-f0-9]{24})?(\/approve)?$/i.test(path)) {
+    const item = JSON.parse(options.body);
+    if (item.status==="published" || path.endsWith("/approve")) {
+      item.review = await checkArticle(item);
+      fetchOptions.body=JSON.stringify(item);
+    }
+  }
   setAdminLoading(true, loadingMessage || "Backend se data load ho raha hai...");
 
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       headers: {
         "Content-Type": "application/json",
+        "X-KJ-Request": "panel",
         ...(fetchOptions.headers || {})
       },
       ...fetchOptions
@@ -1047,7 +1051,7 @@ function renderAutomationSettings(settings) {
     </div>
     <div>
       <strong>Pending cleanup</strong>
-      <span>Stale removed: ${Number(settings.staleRemoved || 0)}</span>
+      <span>Archived: ${Number(settings.staleRemoved || 0)}</span>
     </div>
     <div>
       <strong>Failed jobs</strong>
@@ -1256,7 +1260,7 @@ async function uploadAndFill(input, targetField, label) {
 function clearAdForm() {
   if (!fields.adForm) return;
   fields.adId.value = "";
-  fields.adTitle.value = "";
+  setCampaign({}); fields.adTitle.value = "";
   fields.adPosition.value = "homepage";
   fields.adTarget.value = "all";
   fields.adEnabled.checked = true;
@@ -1268,7 +1272,7 @@ function clearAdForm() {
 
 function fillAdForm(ad) {
   fields.adId.value = ad._id || "";
-  fields.adTitle.value = ad.title || "";
+  setCampaign(ad); fields.adTitle.value = ad.title || "";
   fields.adPosition.value = ad.position || "homepage";
   fields.adTarget.value = ad.target || "all";
   fields.adEnabled.checked = Boolean(ad.enabled);
@@ -1320,7 +1324,7 @@ async function saveAd(event) {
   try {
     const uploadedUrl = fields.adUpload?.files?.[0] ? (await uploadImage(fields.adUpload.files[0])).url : "";
     const payload = {
-      title: fields.adTitle.value.trim(),
+      ...readCampaign(), title: fields.adTitle.value.trim(),
       position: fields.adPosition.value,
       target: fields.adTarget.value,
       enabled: fields.adEnabled.checked,
@@ -1425,7 +1429,7 @@ function manualPayload(imageUrl = "") {
     trending: reporterDraft ? false : fields.manualTrending.checked,
     featured: reporterDraft ? false : fields.manualFeatured.checked,
     language: "hi",
-    sourceName: "Khabri Junction Desk",
+    sourceName: "Comment बाज़ Desk",
     automated: false
   };
 }
@@ -1463,6 +1467,7 @@ function renderManualNews() {
 }
 
 async function loadManualNews() {
+  if (isReporter()) return;
   if (!fields.manualNewsList) return;
   try {
     state.manualNews = await apiRequest("/api/manual-news?all=true&limit=200");
@@ -2062,6 +2067,7 @@ function newsPayload(item, overrides = {}) {
 }
 
 async function loadStateFromApi() {
+  if (isReporter()) return;
   try {
     const news = await apiRequest("/api/news?all=true");
     const featured = news.find((item) => item.featured && item.status === "published");
@@ -2341,14 +2347,8 @@ async function saveNewsItem(event) {
     }
     fields.newsImage.dataset.original = savedItem.sourceImage || savedItem.optimizedThumbnail || savedItem.aiThumbnail || savedItem.image || "";
   } catch (error) {
-    if (existing) {
-      state.news[index] = { ...existing, ...item };
-    } else {
-      state.news.unshift(item);
-    }
-
     showPublishResult(null);
-    showStatus(`MongoDB save failed. Saved locally only: ${error.message}`, "error");
+    showStatus(`Not saved: ${error.message}`, "error");
     showToast("Publishing failed. Please try again.", "error", error.message);
     renderNewsList();
     saveLocalState();
@@ -2434,7 +2434,8 @@ async function updateNewsItem(index, overrides, message, options = {}) {
 
     state.news[index] = apiToAdminItem(saved);
 
-    if ((state.news[index].status || "pending") === "published") {
+    if (state.news[index].status==="scheduled") showStatus("Scheduled");
+    else if ((state.news[index].status || "pending") === "published") {
       handlePublishedArticleSuccess(state.news[index], message);
     } else {
       showPublishResult(null);
@@ -2447,8 +2448,7 @@ async function updateNewsItem(index, overrides, message, options = {}) {
       });
     }
   } catch (error) {
-    state.news[index] = updatedItem;
-    showStatus(`${message} Locally updated only: ${error.message}`, "error");
+    showStatus(error.message, "error");
     if (targetStatus === "published") {
       showToast("Publishing failed. Please try again.", "error", error.message);
     }
@@ -3091,17 +3091,7 @@ function bindEvents() {
   });
 }
 
-loadState();
 populateCmsTaxonomy();
-fillTopStory();
-fillTicker();
-renderNewsList();
 bindEvents();
-setAccess(hasAccess());
-loadStateFromApi();
-loadDashboard();
-loadAutomationSettings();
-loadSiteSettings();
-loadAds();
-loadManualNews();
-loadSubscribers();
+setAccess(false);
+startPanel().catch(() => setAccess(false));
