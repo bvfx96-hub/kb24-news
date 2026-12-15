@@ -238,7 +238,7 @@ let mongoError = null;
 let automationRunning = false;
 let automationTask;
 
-app.use(cors({ origin: true, credentials: false }));
+app.use(cors({ origin: ["https://kj24-news.vercel.app", "https://kj24-news.onrender.com"] }));
 app.use(express.json({ limit: "30mb" }));
 app.use(express.urlencoded({ extended: false, limit: "30mb" }));
 
@@ -255,26 +255,52 @@ app.use((req, res, next) => {
   next();
 });
 
+require("./access.cjs")(app);
+
+app.use((req, res, next) => {
+  if (/^\/(admin(?:\.html|\.js)?|search)\/?$/i.test(req.path)) {
+    res.set("Cache-Control", "private, no-store");
+    res.set("X-Robots-Tag", "noindex");
+  }
+  next();
+});
+
 function renderHomepage(req) {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const base = publicBaseUrl(req);
   return html.replaceAll("http://localhost:3000", base);
 }
 
-app.get(["/", "/index", "/index.html"], (req, res) => {
-  res.type("html").send(renderHomepage(req));
+app.get("/", (req, res) => res.type("html").send(renderHomepage(req)));
+app.get(["/index", "/index.html"], (req, res) => res.redirect(301, "/" + (req.query.lang === "en" ? "?lang=en" : "")));
+app.get("/admin.html", (req, res) => res.redirect(302, "/admin"));
+app.get("/:legacy.html", (req, res, next) => {
+  const slug = req.params.legacy;
+  const district = districtRoutePath(slug);
+  const category = CATEGORY_DEFINITIONS.find(item => item.slug === slug);
+  const policy = Object.keys(STATIC_PAGE_ROUTES).find(key => STATIC_PAGE_ROUTES[key] === slug + ".html" && key !== "/admin");
+  const target = district || policy || (category && categoryRoutePath(category));
+  if (!target) return next();
+  return res.redirect(301, target + (["hi","en"].includes(req.query.lang) ? "?lang=" + req.query.lang : ""));
 });
 
-app.use(express.static(__dirname, {
+app.use((req, res, next) => {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|portal-news|script|policy-language)\.js|(?:style|admin)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+    return publicFiles(req, res, next);
+  }
+  next();
+});
+const publicFiles = express.static(__dirname, {
   etag: true,
   lastModified: true,
   maxAge: "1h",
   setHeaders(res, filePath) {
+    if (/admin\.js$/i.test(filePath)) res.setHeader("Cache-Control", "no-store");
     if (/\.(?:png|jpe?g|gif|webp|svg|ico|woff2?)$/i.test(filePath)) {
       res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
     }
   }
-}));
+});
 
 app.get("/favicon.ico", (req, res) => {
   res.type("png").sendFile(`${__dirname}/assets/logo-kj.png`);
@@ -1929,6 +1955,7 @@ async function requireDatabase(req, res, next) {
   }
 
   if (!mongoReady || !newsCollection || !settingsCollection || !adsCollection || !manualNewsCollection || !newsAnalyticsCollection || !pushSubscribersCollection) {
+    res.set("Cache-Control", "no-store");
     if (req.accepts("html")) {
       return res.status(503).type("html").send(`<!DOCTYPE html>
 <html lang="hi" translate="no">
@@ -1954,7 +1981,7 @@ async function requireDatabase(req, res, next) {
 
     return res.status(503).json({
       error: "MongoDB is not connected",
-      detail: mongoError ? mongoError.message : "Check MONGODB_URI and start MongoDB."
+      detail: "Please retry shortly."
     });
   }
 
@@ -4665,6 +4692,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     <article class="article-main">
       <a class="portal-back" href="${escapeHTML(categoryUrl)}">${escapeHTML(labels.home)} / ${escapeHTML(news.category || labels.news)}</a>
       <span class="tag">${escapeHTML(categoryLabel)}</span>
+      ${language === "en" && hasHindiText(article.title) ? "<p>English translation unavailable. Showing the Hindi original.</p>" : ""}
       <h1>${escapeHTML(article.title)}</h1>
       <p class="article-summary">${escapeHTML(article.summary)}</p>
       <figure class="article-hero-figure">
@@ -4893,8 +4921,6 @@ function renderCategoryLandingPage(route, articles, settings, req) {
       </div>
       <aside class="portal-sidebar">
         <div class="portal-side-ad article-sidebar-ad">${cleanSettings.ads?.sidebar || "ADVERTISEMENT<br>300 x 250"}</div>
-        <section class="market-card"><div class="section-title small"><span></span><strong>${ui.weatherTitle}</strong></div><div class="market-list">${weather}</div></section>
-        <section class="market-card"><div class="section-title small"><span></span><strong>${ui.marketTitle}</strong></div><div class="market-list">${market}</div></section>
         <section class="market-card"><div class="section-title small"><span></span><strong>${ui.videoTitle}</strong></div>${videos || "<p>No videos yet.</p>"}</section>
       </aside>
     </section>
@@ -5111,6 +5137,10 @@ app.get("/api/site-settings", async (req, res, next) => {
     }
 
     const settings = await getSiteSettings();
+    if (res.locals.publicReader) {
+      const { ads, videos, notification } = settings;
+      return res.json({ ads, videos, notification });
+    }
     res.json(settings);
   } catch (error) {
     if (!mongoReady) {
@@ -5853,20 +5883,7 @@ app.get("/news-sitemap.xml", requireDatabase, async (req, res, next) => {
 app.get("/sitemap.xml", requireDatabase, async (req, res, next) => {
   try {
     const staticPages = [
-      "index.html",
-      "breaking.html",
-      "durg.html",
-      "bhilai.html",
-      "raipur.html",
-      "bilaspur.html",
-      "sports.html",
-      "astrology.html",
-      "politics.html",
-      "crime.html",
-      "entertainment.html",
-      "health.html",
-      "jobs.html",
-      "web-stories",
+      "", "about", "contact", "editorial-policy", "fact-check-policy", "correction-policy", "web-stories",
       ...CATEGORY_DEFINITIONS.map((category) => categoryRoutePath(category).replace(/^\/+/, "")),
       ...CITY_DEFINITIONS.map((district) => districtRoutePath(district.slug).replace(/^\/+/, ""))
     ];
@@ -5900,18 +5917,6 @@ Allow: /
 Disallow: /admin
 Disallow: /admin.html
 Disallow: /api/
-
-User-agent: GPTBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
 
 Sitemap: ${base}/sitemap.xml
 Sitemap: ${base}/news-sitemap.xml
