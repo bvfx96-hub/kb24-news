@@ -22,6 +22,7 @@ function active(ad,now=Date.now()) {
 }
 function review(doc,input) {
   doc.scheduledAt=null;
+  doc.review=null;
   if(!['published','pending','rejected','archived','draft'].includes(doc.status)) bad('Invalid status');
   if(doc.status!=='published') return;
   const check=input.review;
@@ -45,6 +46,7 @@ async function publishDue(collection,notify) {
   }
 }
 function install(app,ready,db) {
+  app.get("/api/stock",stock);
   const handler=fn=>[ready,(req,res,next)=>Promise.resolve().then(()=>fn(req,res,db())).catch(next)];
   const id=s=>ObjectId.isValid(s)?new ObjectId(s):bad('Invalid id');
   const limits=new Map();
@@ -84,7 +86,8 @@ function install(app,ready,db) {
         .sort({updatedAt:-1}).limit(100).toArray()).map(d=>({...d,manual:!!i}))));
     res.json({queue:queues.flat(),ads:await ads.find({},{projection:{image:0,adsenseCode:0}}).toArray(),
       comments:await feedback.find({kind:'comment'}).sort({approved:1,at:-1}).limit(100).toArray(),
-      entries:await ledger.find({}).sort({at:-1}).limit(100).toArray()});
+      usage:await ledger.find({month:{$exists:true}}).sort({month:-1}).limit(12).toArray(),
+      entries:await ledger.find({action:{$exists:true}}).sort({at:-1}).limit(100).toArray()});
   }));
   app.post('/api/studio',...handler(async(req,res,{feedback,news,manual,ledger})=>{
     const {action,key,amount,note}=req.body;
@@ -101,3 +104,20 @@ function install(app,ready,db) {
   }));
 }
 module.exports={install,active,campaign,review,publishDue};
+
+async function stock(req,res){
+ const q=encodeURIComponent(clean(req.query.q,80));
+ if(!q)return res.json([]);
+ const searches=[];
+ const get=async(url,headers={})=>{
+   const response=await fetch(url,{headers,signal:AbortSignal.timeout(6000)});
+   if(!response.ok)throw Error('Unavailable');
+   return response.json();
+ };
+ if(process.env.PEXELS_API_KEY)searches.push(get('https://api.pexels.com/v1/search?per_page=6&query='+q,{Authorization:process.env.PEXELS_API_KEY})
+   .then(r=>r.photos.map(p=>({credit:'Pexels • '+p.photographer,page:p.url,preview:p.src.medium}))));
+ if(process.env.PIXABAY_API_KEY)searches.push(get('https://pixabay.com/api/?image_type=photo&safesearch=true&per_page=6&q='+q+'&key='+encodeURIComponent(process.env.PIXABAY_API_KEY))
+   .then(r=>r.hits.map(p=>({credit:'Pixabay • '+p.user,page:p.pageURL,preview:p.previewURL}))));
+ const rows=await Promise.allSettled(searches);
+ res.json(rows.flatMap(r=>r.value||[]));
+}

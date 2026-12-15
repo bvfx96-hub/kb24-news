@@ -43,7 +43,7 @@ cbField('cb-open').onclick=async()=>{
     } catch(e){alert(e.message);}
   };
   const refresh=async()=>{
-    const {queue,ads,comments,entries}=await apiRequest('/api/studio');
+    const {queue,ads,comments,entries,usage}=await apiRequest('/api/studio');
     d.replaceChildren();
     el('button','बंद करें').onclick=()=>d.close();
     el('h2','प्रकाशन और आर्काइव');
@@ -65,6 +65,9 @@ cbField('cb-open').onclick=async()=>{
       const row=el('p',report+' ');
       el('button','कॉपी',row).onclick=()=>navigator.clipboard.writeText(report).catch(()=>prompt('रिपोर्ट',report));
     }
+    el('h2','AI इस्तेमाल • अनुमान');
+    el('p','दरें सेट होने पर ही लागत दिखेगी। वास्तविक बिल अलग से दर्ज करें।');
+    for(const u of usage)el('p',u.month+' · '+u.model+' · '+u.kind+' · '+u.calls+' बार · '+(u.input+u.output)+' टोकन · '+(u.estimated?'₹'+u.estimated.toFixed(2):'दर उपलब्ध नहीं'));
     el('h2','हिसाब • सभी बैनर और अंतिम 100 प्रविष्टियाँ');
     const total=k=>entries.reduce((s,e)=>s+(e.action===k?e.amount:0),0);
     el('p','क्लाइंट ₹'+paid+' • AdSense ₹'+total('AdSense')+' • AI ₹'+total('AI')+' • अन्य खर्च ₹'+total('Expense')+' • शेष ₹'+(paid+total('AdSense')-total('AI')-total('Expense')).toFixed(2));
@@ -74,4 +77,25 @@ cbField('cb-open').onclick=async()=>{
     for(const i of entries)el('p',new Date(i.at).toLocaleDateString()+' · '+i.action+' ₹'+i.amount+' '+i.note);
   };
   try{await refresh();}catch(e){d.close();alert(e.message);}
+};
+cbField('cb-stock').onclick=async()=>{
+ const q=encodeURIComponent(cbField('cb-keyword').value.trim());
+ if(!q)return alert('फोटो का विषय लिखें');
+ const d=document.createElement('dialog');
+ d.className='cb-modal';
+ d.innerHTML='<button>बंद करें</button><h2>फोटो और लाइसेंस देखें</h2>';
+ d.querySelector('button').onclick=()=>d.close();
+ d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+ function link(title,url){
+   const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;
+   d.append(a,document.createElement('br'));return a;
+ }
+ link('Pexels','https://www.pexels.com/search/'+q+'/');
+ link('Pixabay','https://pixabay.com/images/search/'+q+'/');
+ try{
+   for(const photo of await apiRequest('/api/stock?q='+q)){
+     const img=new Image();img.width=140;img.src=photo.preview;img.alt='';
+     link(photo.credit,photo.page).prepend(img);
+   }
+ }catch{d.append('खोज पेज का लिंक खोलें।');}
 };

@@ -410,6 +410,7 @@ const topStories = [
 ];
 
 function readAdminData() {
+  if (location.protocol!=="file:") return {};
   try {
     return JSON.parse(localStorage.getItem(ADMIN_STORAGE_KEY) || "{}");
   } catch (error) {
@@ -1064,6 +1065,7 @@ async function loadMongoNews() {
     addCardMeta();
     reorderHomepageSections();
   } catch (error) {
+    renderHomepageEmptyState();
     setSectionTitleForGrid(".latest-grid", "Trending News", "ट्रेंडिंग न्यूज़");
     bindNewsOpenButtons();
     applyUiLanguage(currentLanguage);

@@ -37,7 +37,7 @@ const NEWS_FRESHNESS_WINDOW_MS = NEWS_FRESHNESS_HOURS * 60 * 60 * 1000;
 const RSS_FETCH_RETRY_COUNT = 3;
 const AUTOMATION_STUCK_MS = 20 * 60 * 1000;
 const SITE_URL = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/+$/, "");
-const INDEXNOW_KEY = String(process.env.INDEXNOW_KEY || "kj24-news-2026-indexnow-key").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 128);
+const INDEXNOW_KEY = String(process.env.INDEXNOW_KEY || "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 128);
 const DEFAULT_NEWS_IMAGE = "https://images.unsplash.com/photo-1495020689067-958852a7765e?q=80&w=1200&auto=format&fit=crop";
 const THUMBNAIL_WIDTH = 1200;
 const THUMBNAIL_HEIGHT = 675;
@@ -258,6 +258,18 @@ app.use((req, res, next) => {
 
 require("./access.cjs")(app);
 const studio = require("./studio.cjs");
+async function trackUsage(payload,kind){
+  if (!ledger) return;
+  const month = new Date(Date.now()+19800000).toISOString().slice(0,7);
+  const model = kind==="image"?OPENAI_IMAGE_MODEL:OPENAI_MODEL;
+  const input=Number(payload.usage?.input_tokens||0),output=Number(payload.usage?.output_tokens||0);
+  const rate=k=>Math.max(0,Number(process.env[k])||0);
+  const estimated=kind==="image"?rate("CB_IMAGE_INR"):
+    (input*rate("CB_INPUT_INR_PER_MILLION")+output*rate("CB_OUTPUT_INR_PER_MILLION"))/1e6;
+  await ledger.updateOne({_id:month+"|"+model+"|"+kind},
+    {$set:{month,model,kind},$inc:{calls:1,input,output,estimated}},{upsert:true})
+    .catch(()=>console.warn("AI usage counter unavailable"));
+}
 let feedback, ledger;
 studio.install(app,requireDatabase,()=>({ads:adsCollection,news:newsCollection,manual:manualNewsCollection,feedback,ledger}));
 app.get("/authors/khabri-junction-desk",(req,res)=>res.redirect(301,"/authors/comment-baaj"));
@@ -1025,11 +1037,11 @@ function thumbnailPalette(input = {}) {
     health: ["#064e3b", "#10b981", "#d1fae5"],
     astrology: ["#1e1b4b", "#7c3aed", "#fde68a"],
     jobs: ["#0f172a", "#2563eb", "#dbeafe"],
-    breaking: ["#101820", "#e1081b", "#ffffff"]
+    breaking: ["#101820", "#164982", "#ffffff"]
   };
 
   if (["durg", "bhilai", "raipur", "bilaspur", "rajnandgaon", "kawardha", "khairagarh"].includes(category) || input.city) {
-    return ["#111827", "#c1121f", "#fff7ed"];
+    return ["#001747", "#15468a", "#ffcc00"];
   }
 
   return palettes[category] || palettes.breaking;
@@ -1135,8 +1147,8 @@ function generateNewsThumbnail(input = {}) {
   ${badgeSvg}
   <text x="70" y="210" fill="#ffffff" opacity="0.75" font-family="Arial, sans-serif" font-size="28" font-weight="700">Comment बाज़</text>
   ${titleSvg}
-  <text x="70" y="610" fill="#ffffff" opacity="0.8" font-family="Arial, sans-serif" font-size="25" font-weight="700">khabrijunction.com</text>
-  <text x="730" y="610" fill="#ffffff" opacity="0.18" font-family="Arial, sans-serif" font-size="82" font-weight="900">KJ NEWS</text>
+  <text x="70" y="610" fill="#ffffff" opacity="0.8" font-family="Arial, sans-serif" font-size="25" font-weight="700">हर खबर पर आपकी राय</text>
+  <text x="730" y="610" fill="#ffffff" opacity="0.18" font-family="Arial, sans-serif" font-size="82" font-weight="900">CB NEWS</text>
 </svg>`;
 
   return svgDataUrl(svg);
@@ -1165,7 +1177,7 @@ function buildWatermarkedSourceThumbnail(input = {}) {
   <rect x="70" y="175" width="292" height="50" rx="10" fill="${accent}" opacity="0.92"/>
   <text x="92" y="208" fill="#ffffff" font-family="Arial, sans-serif" font-size="25" font-weight="900">Comment बाज़</text>
   ${titleSvg}
-  <text x="790" y="612" fill="#ffffff" opacity="0.55" font-family="Arial, sans-serif" font-size="36" font-weight="900">KJ NEWS</text>
+  <text x="790" y="612" fill="#ffffff" opacity="0.55" font-family="Arial, sans-serif" font-size="36" font-weight="900">CB NEWS</text>
 </svg>`;
 
   return svgDataUrl(svg);
@@ -1230,6 +1242,7 @@ async function generateOpenAIThumbnail(input = {}) {
     }
 
     const payload = await response.json();
+  await trackUsage(payload,"image");
     const image = payload.data?.[0];
 
     if (image?.b64_json) {
@@ -1533,6 +1546,7 @@ Return JSON:
     }
 
     const payload = await response.json();
+  await trackUsage(payload,"translation");
     const outputText = payload.output_text || payload.output?.flatMap((part) => part.content || []).map((part) => part.text || "").join("\n");
     const parsed = parseJsonObject(outputText);
     lastCleaned = {
@@ -2079,7 +2093,7 @@ async function normalizeManualNews(input, existing = {}, options = {}) {
     clicks: Number(existing.clicks || 0)
   };
 
-  if (options.validatePublish && (manualNews.status || "published") === "published") {
+  if (manualNews.status === "published") {
     validatePublishableNews(manualNews);
   }
 
@@ -2216,7 +2230,7 @@ async function normalizeManagedNews(input, existing = {}, options = {}) {
     clicks: Number(existing.clicks || 0)
   };
 
-  if (options.validatePublish && (managed.status || "pending") === "published") {
+  if (managed.status === "published") {
     validatePublishableNews(managed);
   }
 
@@ -2706,7 +2720,7 @@ async function submitIndexNow(news) {
   if (!INDEXNOW_KEY || !news?.slug) return { submitted: false };
   const base = SITE_URL.replace(/\/+$/, "");
   const urls = Array.from(new Set([`${base}/`,`${base}${articlePath(news)}`,`${base}${landingPageForNews(news)}`,`${base}/news-sitemap.xml`,`${base}/feed.xml`]));
-  const response = await fetch("https://api.indexnow.org/indexnow", { method:"POST", headers:{"Content-Type":"application/json; charset=utf-8"}, body:JSON.stringify({host:new URL(base).host,key:INDEXNOW_KEY,keyLocation:`${base}/${INDEXNOW_KEY}.txt`,urlList:urls}) });
+  const response = await fetch("https://api.indexnow.org/indexnow", { signal:AbortSignal.timeout(5000),method:"POST", headers:{"Content-Type":"application/json; charset=utf-8"}, body:JSON.stringify({host:new URL(base).host,key:INDEXNOW_KEY,keyLocation:`${base}/${INDEXNOW_KEY}.txt`,urlList:urls}) });
   if (!response.ok && response.status !== 202) throw new Error(`IndexNow submission failed: ${response.status}`);
   return { submitted:true,status:response.status,urls:urls.length };
 }
@@ -3320,6 +3334,7 @@ If exact details are unavailable, use careful wording and keep the article neutr
   }
 
   const payload = await response.json();
+  await trackUsage(payload,"article");
   const outputText = payload.output_text || payload.output?.flatMap((part) => part.content || []).map((part) => part.text || "").join("\n");
 
   const generated = parseGeneratedArticle(outputText, {
@@ -4560,7 +4575,7 @@ function articleImageFallbackDataUri(title = "Comment बाज़") {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
     <rect width="1200" height="675" fill="#f3f4f6"/>
     <rect x="46" y="46" width="1108" height="583" rx="18" fill="#fff" stroke="#d8dee8"/>
-    <text x="80" y="132" fill="#c1121f" font-family="Arial, sans-serif" font-size="34" font-weight="800">Comment बाज़</text>
+    <text x="80" y="132" fill="#15468a" font-family="Arial, sans-serif" font-size="34" font-weight="800">Comment बाज़</text>
     <text x="80" y="338" fill="#151922" font-family="Arial, sans-serif" font-size="54" font-weight="800">${safeTitle}</text>
     <text x="80" y="420" fill="#6b7280" font-family="Arial, sans-serif" font-size="28">Image unavailable</text>
   </svg>`;
@@ -4596,7 +4611,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const shareText = encodeURIComponent(article.title);
   const shareUrl = encodeURIComponent(url);
   const sourceName = news.sourceCredit || news.sourceName || news.feedSourceName || "Comment बाज़";
-  const authorName = normalizeText(news.author || "Comment बाज़ Desk");
+  const authorName = /^khabri junction( desk)?$/i.test(news.author) ? "Comment बाज़ Desk" : normalizeText(news.author || "Comment बाज़ Desk");
   const publishedAt = news.publishedAt || news.sourcePublishedAt || news.createdAt;
   const updatedAt = news.updatedAt || publishedAt;
   const categoryLabel = articleCategoryLabel(news, language);
@@ -4729,6 +4744,8 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
         <a href="https://api.whatsapp.com/send?text=${shareText}%20${shareUrl}" target="_blank" rel="noopener">WhatsApp</a>
       </div>
       <div class="article-body">${paragraphs}</div>
+      ${/^https?:\/\//i.test(news.sourceUrl||"") ? `<p><a href="${escapeHTML(news.sourceUrl)}" rel="noopener" target="_blank">मूल स्रोत पढ़ें</a></p>` : ""}
+      ${news.automated?'<p><a href="/transparency">इस खबर को तैयार करने में AI की मदद ली गई है।</a></p>':""}
       <section id="cb-feedback" data-key="${escapeHTML(String(news._id))}">
       <details><summary>60 सेकंड में खबर</summary><p>${escapeHTML(article.summary)}</p></details>
       <h2>क्या यह खबर उपयोगी थी?</h2><button data-vote="yes">हाँ</button> <button data-vote="no">नहीं</button>
@@ -4991,7 +5008,7 @@ function renderWebStory(news, req) {
   <style amp-custom>
     amp-story{font-family:Arial,sans-serif;color:#fff}
     .story-layer{align-content:end;padding:42px;background:linear-gradient(180deg,rgba(0,0,0,0.05),rgba(0,0,0,0.72))}
-    .story-layer span{width:max-content;padding:7px 10px;border-radius:6px;background:#d70f1c;font-weight:800;font-size:13px}
+    .story-layer span{width:max-content;padding:7px 10px;border-radius:6px;background:#001747;font-weight:800;font-size:13px}
     .story-layer h1{font-size:34px;line-height:1.08;margin:14px 0 8px}
     .story-layer p{font-size:18px;line-height:1.45}
   </style>
@@ -5774,7 +5791,9 @@ const STATIC_PAGE_ROUTES = {
 
 Object.entries(STATIC_PAGE_ROUTES).forEach(([routePath, fileName]) => {
   app.get(routePath, (req, res) => {
-    res.sendFile(path.join(__dirname, fileName));
+    const page=fs.readFileSync(path.join(__dirname,fileName),"utf8");
+    const canonical=publicBaseUrl(req)+(routePath==="/terms-conditions"?"/terms-and-conditions":routePath);
+    res.type("html").send(page.replace(/<link rel="canonical" href="[^"]+">/,()=>`<link rel="canonical" href="${escapeHTML(canonical)}">`));
   });
 });
 
@@ -5785,7 +5804,7 @@ CLEAN_CATEGORY_ROUTES.forEach((route) => {
   });
 });
 
-app.get(`/${INDEXNOW_KEY}.txt`, (req, res) => res.type("text/plain; charset=utf-8").send(INDEXNOW_KEY));
+if (INDEXNOW_KEY) app.get(`/${INDEXNOW_KEY}.txt`, (req, res) => res.type("text/plain; charset=utf-8").send(INDEXNOW_KEY));
 
 app.get("/llms.txt", (req, res) => {
   const base = publicBaseUrl(req);
@@ -6545,6 +6564,9 @@ async function connectToMongo() {
     settingsCollection = database.collection(SETTINGS_COLLECTION);
     uploadsCollection = database.collection(UPLOADS_COLLECTION);
     await newsCollection.updateMany({ status: "review" }, { $set: { status: "pending", publishedAt: null } });
+    await feedback.createIndex({kind:1,key:1,approved:1,at:-1});
+    await newsCollection.createIndex({status:1,scheduledAt:1});
+    await manualNewsCollection.createIndex({status:1,scheduledAt:1});
     await backfillNewsMetadata();
     const thumbnailBackfillCount = await backfillNewsThumbnails();
     await newsCollection.createIndex({ status: 1, category: 1, city: 1, createdAt: -1 });

@@ -1964,6 +1964,7 @@ function apiToAdminItem(news) {
   };
   return {
     _id: news._id,
+    sourceUrl: news.sourceUrl || "", imageCredit: news.imageCredit || "",
     tag: news.categoryBadge || news.tag || news.category || "UPDATE",
     category: news.category || news.tag || "UPDATE",
     categorySlug: news.categorySlug || "",
@@ -2037,6 +2038,7 @@ function newsPayload(item, overrides = {}) {
   const language = sourceLanguageOfNews(item);
 
   return {
+    sourceUrl: item.sourceUrl || "", imageCredit: item.imageCredit || "",
     title: item.title || item.titleEn || item.titleHi || "",
     titleEn: item.titleEn || (language === "en" ? item.title : "") || "",
     summary: item.summary || item.summaryEn || item.summaryHi || "",
