@@ -644,7 +644,14 @@
     </div>
   </div>
 
-  <script src="script.js?v=cb1"></script>
+  <script>
+    const compactView = matchMedia("(max-width: 760px)");
+    const entry = document.createElement("script");
+    entry.src = compactView.matches ? "/mobile.js?v=amber1" : "/script.js?v=cb1";
+    entry.async = false;
+    document.head.appendChild(entry);
+    compactView.addEventListener("change", () => location.reload());
+  </script>
 <script defer src="/reader.js"></script></body>
 </html>
 
