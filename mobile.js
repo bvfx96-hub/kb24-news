@@ -1,6 +1,6 @@
 (()=>{
  const stylesheet=document.createElement('link');
- stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=amber1';
+ stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=compact2';
  document.head.append(stylesheet);
  const root=document.createElement('div');root.id='mobile';
  document.body.className='cb-mobile';

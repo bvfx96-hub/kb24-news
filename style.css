@@ -4611,3 +4611,25 @@ body .main-menu .menu-toggle{background:#ffcc00;color:#001747}
 body .ad-slot:has(.managed-ad-stack){background:#fff;border:1px solid #dce2ec}
 body .main-menu a:hover,body .main-menu a.active{color:#ffcc00}
 body .news-card .tag{color:white;background:#001747}
+
+/* Local Noto Sans Devanagari UI Regular, SIL OFL. */
+@font-face {
+  font-family: "Noto Sans Devanagari UI";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/cb-deva.woff") format("woff");
+}
+@media (max-width:760px) {
+  body.article-page, body.article-page .article-body, body.article-page .article-main h1,
+  body.article-page .article-summary, body.article-page .portal-card :is(h2,h3),
+  body.article-page .portal-list-item h3 {
+    font-family:"Noto Sans Devanagari UI","Noto Sans Devanagari",system-ui,sans-serif;
+  }
+  body.article-page .article-main h1 {font-size:20px;line-height:30px;font-weight:600}
+  body.article-page .article-body,body.article-page .article-body p {font-size:16px;line-height:26px}
+  body.article-page .article-summary {font-size:15px;line-height:23px}
+  body.article-page .portal-brand img {width:34px;height:34px;flex-basis:34px}
+  body.article-page .portal-brand strong {font-size:17px}
+  body.article-page .portal-brand span {font-size:11px}
+  body.article-page .portal-card :is(h2,h3),body.article-page .portal-list-item h3 {font-size:17px;line-height:24px;font-weight:600}
+}
