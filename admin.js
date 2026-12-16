@@ -2673,6 +2673,15 @@ async function bulkApprovePending() {
   }
 }
 
+function needsReport(n) {
+  return !String(n.bodyHi || n.body || '').trim() ||
+    [n.bodyHi,n.body,n.titleHi,n.title].some(v=>/CB_NEEDS_REPORT|समीक्षा बाकी\s*•/.test(v||''));
+}
+function pendingOrder(a,b) {
+  return Number(needsReport(a.item))-Number(needsReport(b.item)) ||
+    (Date.parse(b.item.createdAt)||0)-(Date.parse(a.item.createdAt)||0);
+}
+
 function renderNewsList() {
   fields.newsList.innerHTML = "";
   updateReviewTabs();
@@ -2681,6 +2690,7 @@ function renderNewsList() {
     .map((item, index) => ({ item, index }))
     .filter(({ item }) => (item.status || "pending") === activeStatusFilter)
     .filter(({item:n})=>[n.title,n.titleHi,n.city,n.district,n.sourceName,n.category].join(" ").toLowerCase().includes(query));
+  if(activeStatusFilter==="pending") matches.sort(pendingOrder);
   const size=queueSize();
   const pages=Math.max(1,Math.ceil(matches.length/size));
   pageNumber=Math.min(pageNumber,pages-1);
@@ -2740,6 +2750,19 @@ function renderNewsList() {
         ${superAdminActions}
       </div>
     `;
+    if(status==="pending"){
+      const missing=needsReport(item);
+      const info=document.createElement("div");
+      info.style.cssText="font-size:12px;font-weight:700;line-height:1.5;color:"+(missing?"#a13913":"#075b51");
+      info.textContent=(missing?"रिपोर्ट अधूरी":"समीक्षा करें")+(item.createdAt?" · "+formatDateTime(item.createdAt):"");
+      row.querySelector(".news-item-head").before(info);
+      const head=row.querySelector(".news-item-head");
+      const block=document.createElement("div");
+      block.style.minWidth="0";
+      info.before(block);
+      block.append(info,head);
+      if(missing)row.querySelector("[data-approve]")?.remove();
+    }
     const actions=row.querySelector('.item-actions');
     if(isReporter())actions.querySelector('[data-edit]')?.remove();
     const more=document.createElement('details');
