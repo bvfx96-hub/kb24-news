@@ -6,7 +6,7 @@ function setCampaign(ad){
 function readCampaign(){
   return Object.fromEntries(campaignFields.map(k=>[k,cbField(k)[k==='paid'?'checked':'value']]));
 }
-function checkArticle(item){
+function checkArticle(item,original={}){
   return new Promise((resolve,reject)=>{
     const d=document.createElement('dialog');
     d.className='cb-modal';
@@ -14,8 +14,35 @@ function checkArticle(item){
     document.body.append(d);
     d.querySelector('strong').textContent=item.titleHi||item.title||'';
     const form=d.querySelector('form');
+    const report=document.createElement('section');
+    form.querySelector('strong').after(report);
+    const note=(text,tag='p')=>{
+      const node=document.createElement(tag);node.textContent=text;report.append(node);return node;
+    };
+    if(original.sourceTitle)note('मूल शीर्षक • '+original.sourceTitle);
+    const stamp=Date.parse(original.sourcePublishedAt);
+    if(Number.isFinite(stamp))note('स्रोत का समय • '+new Date(stamp).toLocaleString('hi-IN',{timeZone:'Asia/Kolkata'})+' IST'+
+      (stamp>Date.now()+300000?' • भविष्य की तारीख':Date.now()-stamp>43200000?' • 12 घंटे से पुरानी खबर':''));
+    if(/^https?:\/\//i.test(item.sourceUrl||'')){
+      const link=note('मूल खबर खोलें ↗','a');
+      link.href=item.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';
+    }else if(original.automated)note('मूल लिंक नहीं मिला। स्रोत का विवरण दर्ज करें।');
+    const copy=[item.titleHi,item.summaryHi,item.bodyHi,item.title,item.summary,item.body].join(' ');
+    if(Array.isArray(original.sourceNumbers)){
+      const extra=deskNumbers(copy).filter(n=>!original.sourceNumbers.includes(n));
+      if(extra.length)note('स्रोत के शीर्षक या सारांश में ये संख्याएँ नहीं मिलीं। मिलान करें • '+extra.slice(0,15).join(', '));
+    }else if(original.automated)note('इस पुराने ड्राफ्ट के लिए संख्याओं का मिलान उपलब्ध नहीं है।');
+    if(/हत्या|मौत|इलाज|आरोप|चुनाव|दंग|murder|death|election|alleged|treatment/i.test(copy))
+      note('संवेदनशील खबर • दूसरे विश्वसनीय स्रोत से भी पुष्टि करें।');
+    if(item.sourceImage&&[item.image,item.optimizedThumbnail].includes(item.sourceImage))
+      note('स्रोत की फोटो • क्रेडिट देना अनुमति का विकल्प नहीं है।');
+    if(item.image&&/^(https?:\/\/|\/[^/]|data:image\/)/i.test(item.image)){
+      const img=note('','img');img.alt='चुनी गई तस्वीर';img.referrerPolicy='no-referrer';
+      img.style.cssText='display:block;max-width:100%;max-height:130px;margin:12px 0';img.src=item.image;
+    }
+    if(original.automated)note('ये संकेत हैं। तथ्यों और फोटो के अधिकारों की पुष्टि अभी बाकी है।','small');
     form.elements.source.value=item.sourceUrl||'';
-    form.elements.credit.value=item.aiThumbnail && item.image===item.aiThumbnail?'AI द्वारा निर्मित सांकेतिक तस्वीर':item.imageCredit||'';
+    form.elements.credit.value=item.thumbnailStatus==='fallback'&&item.image?.startsWith('data:image/svg')?'ग्राफिक • Comment बाज़':item.aiThumbnail && item.image===item.aiThumbnail?'AI द्वारा निर्मित सांकेतिक तस्वीर':item.imageCredit||'';
     d.querySelector('[type=button]').onclick=()=>d.close();
     d.onclose=()=>{d.remove();reject(new Error('प्रकाशन रद्द किया गया'));};
     form.onsubmit=e=>{
@@ -59,10 +86,19 @@ cbField('cb-open').onclick=async()=>{
       el('button','हटाएँ',row).onclick=()=>send({action:'remove',key:c._id});
     }
     el('h2','क्लाइंट रिपोर्ट');
-    const paid=ads.reduce((s,a)=>s+(a.paid?Number(a.fee||0):0),0);
+    const direct=ads.filter(a=>!a.isGoogle);
+    const today=new Date(Date.now()+19800000).toISOString().slice(0,10);
+    const status=a=>!a.enabled?'बंद':a.endDay&&a.endDay<today?'समाप्त':a.startDay&&a.startDay>today?'आगामी':'चालू';
+    const ctr=a=>a.impressions?((a.clicks||0)*100/a.impressions).toFixed(2)+'%':'—';
+    el('p','बकाया ₹'+direct.reduce((s,a)=>s+(a.paid?0:Number(a.fee||0)),0).toFixed(2)+' • चालू '+direct.filter(a=>status(a)==='चालू').length);
+    const headings=['क्लाइंट','विज्ञापन','स्थिति','शुरू','अंत','व्यू','क्लिक','CTR','शुल्क ₹','भुगतान'];
+    const rowFor=a=>[a.clientName,a.title,status(a),a.startDay,a.endDay,a.impressions||0,a.clicks||0,ctr(a),a.fee||0,a.paid?'प्राप्त':'बाकी'];
+    if(direct.length)el('button','सभी क्लाइंट की CSV').onclick=()=>deskExport([headings,...direct.map(rowFor)]);
+    const paid=direct.reduce((s,a)=>s+(a.paid?Number(a.fee||0):0),0);
     for(const a of ads){
-      const report=[a.clientName,a.title,a.startDay||'शुरू',a.endDay||'जारी','₹'+(a.fee||0),a.paid?'प्राप्त':'बाकी',a.adsenseCode?'AdSense':(a.impressions||0)+' व्यू / '+(a.clicks||0)+' क्लिक'].filter(Boolean).join(' · ');
+      const report=[a.clientName,a.title,a.startDay||'शुरू',a.endDay||'जारी','₹'+(a.fee||0),a.paid?'प्राप्त':'बाकी',a.isGoogle?'AdSense':(status(a)+' · CTR '+ctr(a)+' · '+a.impressions||0)+' व्यू / '+(a.clicks||0)+' क्लिक'].filter(Boolean).join(' · ');
       const row=el('p',report+' ');
+      if(!a.isGoogle)el('button','CSV',row).onclick=()=>deskExport([headings,rowFor(a)]);
       el('button','कॉपी',row).onclick=()=>navigator.clipboard.writeText(report).catch(()=>prompt('रिपोर्ट',report));
     }
     el('h2','AI इस्तेमाल • अनुमान');
@@ -99,3 +135,20 @@ cbField('cb-stock').onclick=async()=>{
    }
  }catch{d.append('खोज पेज का लिंक खोलें।');}
 };
+
+function deskNumbers(text){
+  const value=String(text).replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406))
+    .replace(/(\d),(?=\d{2,3}\b)/g,'$1');
+  return [...new Set(value.match(/\d+(?:\.\d+)?/g)||[])].slice(0,100);
+}
+function deskExport(rows){
+  const cell=value=>{
+    const raw=String(value??'');
+    return '"'+(/^\s*[=+@-]/.test(raw)?"'":"")+raw.replaceAll('"','""')+'"';
+  };
+  const csv=rows.map(row=>row.map(cell).join(',')).join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+  a.download='comment-baaz-'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}

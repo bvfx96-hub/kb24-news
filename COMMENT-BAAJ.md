@@ -20,3 +20,15 @@ OPENAI_API_KEY enables generation. CB_AUTO_IMAGES=true opts into paid images. PE
 Ad Manager collects client, inclusive IST dates, fee and payment status. रिपोर्ट और समीक्षा shows current campaign totals, the latest 100 ledger entries, moderation and archive queues. Copy a campaign summary from that panel. Manual AI bills are expenses. Usage counters are separate estimates using optional CB_INPUT_INR_PER_MILLION, CB_OUTPUT_INR_PER_MILLION and CB_IMAGE_INR. They exclude retries without successful responses. Reconcile against provider invoices. Deleting an ad removes its counters and fee from current totals. Preserve your accounting records separately.
 
 Views are browser observations at 50% visibility. They and anonymous polls are indicative, not audited unique traffic. AdSense units are excluded. Configure consent, publisher approval and real ad units separately. Anonymous comments require moderation. Limit spam and monitor submissions before scaling.
+
+## Solo publishing workflow
+
+New RSS drafts use an in-house headline graphic by default. Automated imports skip third-party feed photos. CB_AUTO_IMAGES remains opt-in. In the approval dialog compare the original headline, publication time and any flagged figures with the linked article. Figures come from the RSS title and summary only. A missing number can be legitimate and a matching number can still be wrong. Retain permission records for uploads. Publication requires a human review, including for scheduled posts.
+
+The review panel exports cumulative campaign totals in CSV, per client campaign or for all direct campaigns. CTR is clicks divided by observed impressions. The outstanding balance includes all unpaid direct campaigns, including inactive ones. AdSense is separate. The public reader may reuse the last successful published feed for up to five minutes in a warm instance during an outage.
+
+## Optional Google configuration
+
+GA_MEASUREMENT_ID accepts a GA4 G- identifier. GOOGLE_SITE_VERIFICATION accepts the Search Console verification token. ADSENSE_CLIENT_ID accepts ca-pub- followed by 16 digits for the direct seller entry in /ads.txt and homepage verification. Use standard AdSense display unit markup or a numeric slot with a configured publisher ID in Ad Manager. A saved unit with an embedded client ID can run without the environment setting. Arbitrary scripts in managed AdSense fields are unsupported. Keep advertiser banners in separate campaigns.
+
+The cookie preferences button enables separate opt-ins for GA4 and Google display units. Global Privacy Control and Do Not Track suppress these loaders. This UI is not a certified CMP. Google account approval, applicable regional consent requirements, external verification and billing remain separate. Do not configure ads before meeting those requirements.

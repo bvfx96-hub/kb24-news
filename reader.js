@@ -45,3 +45,70 @@
     catch(err){msg.textContent=err.message;}
   };
 })();
+
+// Only load optional Google services after an explicit choice.
+(async()=>{
+  if(navigator.globalPrivacyControl||navigator.doNotTrack==='1')return;
+  const {measurement}=await fetch('/cb/metrics.json').then(r=>r.json()).catch(()=>({}));
+  const ga=/^G-[A-Z0-9]{6,15}$/.test(measurement||'');
+  let analytics=false,ads=false;
+  const load=url=>{
+    const tag=document.createElement('script');
+    tag.async=true;tag.crossOrigin='anonymous';tag.src=url;document.head.append(tag);
+  };
+  const preference=key=>{try{return localStorage.getItem('cb-opt-'+key)}catch{return 'no'}};
+  function start(){
+    if(ga&&!analytics&&preference('analytics')==='yes'){
+      analytics=true;
+      window.dataLayer=window.dataLayer||[];
+      function gtag(){window.dataLayer.push(arguments)}
+      gtag('js',new Date());
+      gtag('config',measurement,{allow_google_signals:false,allow_ad_personalization_signals:false});
+      load('https://www.googletagmanager.com/gtag/js?id='+measurement);
+    }
+    if(preference('ads')!=='yes')return;
+    for(const unit of document.querySelectorAll('ins[data-cb-unit]:not([data-started])')){
+      const client=unit.dataset.adClient;
+      if(!/^ca-pub-\d{16}$/.test(client)||!unit.offsetWidth)continue;
+      if(!ads){
+        ads=true;
+        load('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+client);
+      }
+      unit.dataset.started='1';unit.classList.add('adsbygoogle');
+      (window.adsbygoogle=window.adsbygoogle||[]).push({});
+    }
+  }
+  const panel=document.createElement('dialog');
+  panel.style.cssText='margin:auto;padding:20px;border:0;border-radius:14px;width:min(90vw,380px);background:white;color:#17181a;font:16px/1.6 system-ui';
+  panel.innerHTML='<form method="dialog"><strong>कुकी विकल्प</strong><p>इन सेवाओं से Google को ब्राउज़र और पेज की जानकारी मिल सकती है। आप दोनों बंद रख सकते हैं। <a href="/cookie-policy">नीति पढ़ें</a></p><label><input name="analytics" type="checkbox"> Google Analytics से पाठक आँकड़े</label><br><label><input name="ads" type="checkbox"> Google के विज्ञापन</label><p><button value="no">दोनों बंद रखें</button> <button value="save">चुनाव सहेजें</button></p></form>';
+  const button=document.createElement('button');
+  button.textContent='कुकी विकल्प';
+  button.style.cssText='display:block;margin:12px auto 85px;padding:6px 10px;background:#ffb000;color:#111;border:0;border-radius:6px';
+  const form=panel.querySelector('form');
+  const keys=['analytics','ads'];
+  button.onclick=()=>{
+    for(const key of keys)form.elements[key].checked=preference(key)==='yes';
+    panel.showModal();
+  };
+  form.onsubmit=e=>{
+    let reload=false;
+    for(const key of keys){
+      const choice=e.submitter?.value==='save'&&form.elements[key].checked?'yes':'no';
+      if(preference(key)==='yes'&&choice==='no')reload=true;
+      try{localStorage.setItem('cb-opt-'+key,choice)}catch{return}
+    }
+    if(reload)location.reload();else start();
+  };
+  function scan(){
+    const units=document.querySelector('ins[data-cb-unit]');
+    if(!ga&&!units)return;
+    if(!button.isConnected){
+      document.body.append(panel,button);
+      form.elements.analytics.disabled=!ga;
+    }
+    start();
+  }
+  new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
+  window.addEventListener('resize',scan);
+  scan();
+})().catch(()=>{});

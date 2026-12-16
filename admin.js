@@ -896,7 +896,10 @@ async function apiRequest(path, options = {}) {
   if (options.body && ["PUT","POST"].includes(options.method) && /^\/api\/(manual-news|news)(\/[a-f0-9]{24})?(\/approve)?$/i.test(path)) {
     const item = JSON.parse(options.body);
     if (item.status==="published" || path.endsWith("/approve")) {
-      item.review = await checkArticle(item);
+      const id=path.split('/')[3];
+      const original=id && path.startsWith('/api/news/') && state.news.find(n=>n._id===id);
+      item.review = await checkArticle(item,original||{});
+      if(/^https?:\/\//i.test(item.review.source))item.sourceUrl=item.review.source;
       fetchOptions.body=JSON.stringify(item);
     }
   }
@@ -1964,6 +1967,7 @@ function apiToAdminItem(news) {
   };
   return {
     _id: news._id,
+    sourceNumbers: news.sourceNumbers, sourceTitle: news.sourceTitle, automated: news.automated,
     sourceUrl: news.sourceUrl || "", imageCredit: news.imageCredit || "",
     tag: news.categoryBadge || news.tag || news.category || "UPDATE",
     category: news.category || news.tag || "UPDATE",

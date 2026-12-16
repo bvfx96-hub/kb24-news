@@ -23,3 +23,20 @@ test('Queue claims due items only and notifies once',async()=>{
  }},async()=>{calls++});
  assert.equal(calls,1);
 });
+const {numbers,googleSettings,adUnit,publicArticle}=require('./studio.cjs');
+test('Hindi, English and lakh formatting compare consistently',()=>{
+ assert.deepEqual(numbers('₹१,२३,४५६ 123456 २०.५ और 20.5'),['123456','20.5']);
+});
+test('Public feed hides internal review fields and preserves story text',()=>{
+ const item=publicArticle({author:'Khabri Junction Desk',body:'Khabri Junction',reviewNotes:'x',sourceNumbers:[1],review:{},translationError:'x'});
+ assert.deepEqual(item,{author:'Comment बाज़ Desk',body:'Khabri Junction'});
+});
+test('Publisher configuration rejects markup and foreign accounts',()=>{
+ const id='ca-pub-1234567890123456';
+ assert.equal(googleSettings({GA_MEASUREMENT_ID:'G-ABC1234"'}).ga,'');
+ assert.equal(googleSettings({ADSENSE_CLIENT_ID:id}).ads,id);
+ assert.equal(adUnit('12345678',''),'');
+ assert.equal(adUnit('<ins data-ad-client="ca-pub-0000000000000000" data-ad-slot="12345678">',id),'');
+ assert.match(adUnit('12345678',id),/data-cb-unit/);
+ assert.doesNotMatch(adUnit('<script>x()</script><ins data-ad-slot="12345678">',id),/script/);
+});

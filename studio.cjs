@@ -84,7 +84,7 @@ function install(app,ready,db) {
     const queues=await Promise.all([news,manual].map(async (col,i)=>
       (await col.find({status:{$in:['scheduled','archived']}},{projection:{title:1,status:1,scheduledAt:1}})
         .sort({updatedAt:-1}).limit(100).toArray()).map(d=>({...d,manual:!!i}))));
-    res.json({queue:queues.flat(),ads:await ads.find({},{projection:{image:0,adsenseCode:0}}).toArray(),
+    res.json({queue:queues.flat(),ads:(await ads.find({},{projection:{image:0}}).toArray()).map(({adsenseCode,...ad})=>({...ad,isGoogle:!!adsenseCode})),
       comments:await feedback.find({kind:'comment'}).sort({approved:1,at:-1}).limit(100).toArray(),
       usage:await ledger.find({month:{$exists:true}}).sort({month:-1}).limit(12).toArray(),
       entries:await ledger.find({action:{$exists:true}}).sort({at:-1}).limit(100).toArray()});
@@ -121,3 +121,36 @@ async function stock(req,res){
  const rows=await Promise.allSettled(searches);
  res.json(rows.flatMap(r=>r.value||[]));
 }
+
+function numbers(text){
+  const value=String(text).replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406))
+    .replace(/(\d),(?=\d{2,3}\b)/g,'$1');
+  return [...new Set(value.match(/\d+(?:\.\d+)?/g)||[])].slice(0,100);
+}
+function googleSettings(env){
+  const valid=(name,pattern)=>pattern.test(env[name]||'')?env[name]:'';
+  return {ga:valid('GA_MEASUREMENT_ID',/^G-[A-Z0-9]{6,15}$/),
+    verification:valid('GOOGLE_SITE_VERIFICATION',/^[A-Za-z0-9_-]{10,150}$/),
+    ads:valid('ADSENSE_CLIENT_ID',/^ca-pub-\d{16}$/)};
+}
+function adUnit(code,account){
+  if(!code)return '';
+  const client=String(code).match(/data-ad-client\s*=\s*["'](ca-pub-\d{16})["']/i)?.[1]||account;
+  const slot=String(code).trim().match(/^\d{6,12}$/)?.[0]||
+    String(code).match(/data-ad-slot\s*=\s*["'](\d{6,12})["']/i)?.[1];
+  if(!client||!slot||(account&&account!==client))return '';
+  return '<div class="managed-ad-code"><ins style="display:block" data-cb-unit data-ad-client="'+client+'" data-ad-slot="'+slot+'" data-ad-format="auto" data-full-width-responsive="true"></ins></div>';
+}
+function publicArticle(row){
+  const {review,reviewNotes,translationError,sourceNumbers,...article}=row;
+  const brand=v=>typeof v==='string'?v.replace(/\bKhabri Junction\b/gi,'Comment बाज़'):v;
+  for(const key of ['author','sourceCredit','sourceName','tag','tags','keywords']){
+    const v=article[key];
+    if(v)article[key]=Array.isArray(v)?v.map(brand):brand(v);
+  }
+  return article;
+}
+module.exports.numbers=numbers;
+module.exports.googleSettings=googleSettings;
+module.exports.adUnit=adUnit;
+module.exports.publicArticle=publicArticle;
