@@ -625,10 +625,13 @@ function takeNews(items = [], limit = 1, used = new Set(), predicate = () => tru
 }
 
 function newsToStory(item = {}) {
+  const summary=localizedTextPair(item,"summary",item.bodyHi||item.body||"");
+  const excerpt=value=>String(value||"").length>180?String(value).slice(0,180).replace(/\s+\S*$/,"")+"…":value;
   return {
     kicker: textPair(item.category || item.tag || "BREAKING NEWS", item.categoryBadge || item.category || "ब्रेकिंग न्यूज़"),
     title: localizedTextPair(item, "title"),
-    summary: localizedTextPair(item, "summary", item.bodyHi || item.body || ""),
+    summary: {hi:excerpt(summary.hi),en:excerpt(summary.en)},
+    publishedAt:item.publishedAt||item.createdAt,
     body: localizedTextPair(item, "body", item.summaryHi || item.summary || ""),
     image: item.image || FALLBACK_NEWS_IMAGE,
     articleUrl: safeSitePath(item.articleUrl) || safeSitePath(item.categoryPage) || ""
@@ -1137,6 +1140,12 @@ function renderTopStory(animate = true) {
   kicker.textContent = getLocalizedText(story.kicker.en, story.kicker.hi, language);
   title.textContent = getLocalizedText(story.title.en, story.title.hi, language);
   summary.textContent = getLocalizedText(story.summary.en, story.summary.hi, language);
+  card.classList.toggle('single-story',topStories.length<2);
+  const meta=card.querySelector('.hero-meta-row');
+  if(meta){
+    const date=new Date(story.publishedAt||'');
+    meta.textContent=Number.isFinite(+date)?date.toLocaleDateString(language==='hi'?'hi-IN':'en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}):'';
+  }
   card.dataset.newsTitle = story.title.en;
   card.dataset.newsBody = story.body.en;
   card.dataset.newsHiTitle = getHindiText(story.title.en, story.title.hi);
@@ -1428,6 +1437,7 @@ function applyAdCode(selector, code) {
   const target = document.querySelector(selector);
 
   if (target && code) {
+    target.dataset.filled="yes";
     target.innerHTML = code;
     target.classList.add("adsense-ready");
   } else if (target) {
@@ -1715,7 +1725,6 @@ function addHeroMeta() {
 
   const meta = document.createElement("div");
   meta.className = "hero-meta-row";
-  meta.innerHTML = `<span>छत्तीसगढ़</span><time>${new Date().toLocaleTimeString("hi-IN", { hour: "2-digit", minute: "2-digit" })}</time>`;
   overlay.insertBefore(meta, overlay.querySelector("h1"));
 }
 
@@ -2241,6 +2250,7 @@ function newsPageLink(item = {}, mode = "article") {
 }
 
 function applyNewsToCard(card, item, options = {}) {
+  if (card) card.classList.toggle("unfilled-card", !item);
   if (!card || !item) {
     return;
   }

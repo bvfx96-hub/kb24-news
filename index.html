@@ -109,9 +109,9 @@
     document.documentElement.classList.toggle("cb-night",compactView.matches&&night);
   </script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700;800&display=swap">
-  <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=launch4" onload="this.media='all'">
+  <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=desktop9" onload="this.media='all'">
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <noscript><link rel="stylesheet" href="/style.css?v=launch4"><style>#cb-intro{display:none}</style></noscript>
+  <noscript><link rel="stylesheet" href="/style.css?v=desktop9"><style>#cb-intro{display:none}</style></noscript>
 </head>
 <body>
   <div id="cb-intro" role="status" aria-label="Comment बाज़ खुल रहा है">
@@ -276,7 +276,7 @@
   <main>
     <section class="lead-layout reveal" id="breaking">
       <article id="topStoryCard" class="lead-story news-card feature-card" data-news-title="Durg city traffic plan gets smart signal upgrade" data-news-body="A new smart signal and monitoring plan has been proposed for busy routes of Durg. The report focuses on traffic control, public safety and faster emergency movement." data-news-hi-title="दुर्ग में स्मार्ट सिग्नल प्लान से ट्रैफिक व्यवस्था मजबूत होगी" data-news-hi-body="दुर्ग के व्यस्त मार्गों के लिए नया स्मार्ट सिग्नल और मॉनिटरिंग प्लान तैयार किया गया है। इसमें ट्रैफिक कंट्रोल, जन सुरक्षा और इमरजेंसी मूवमेंट को तेज करने पर फोकस है।">
-        <img id="topStoryImage" fetchpriority="high" decoding="async" src="https://images.unsplash.com/photo-1495020689067-958852a7765e?q=80&w=1400&auto=format&fit=crop" alt="News desk with newspapers">
+        <img id="topStoryImage" fetchpriority="high" decoding="async" src="/assets/cb-amber.svg" alt="News desk with newspapers">
         <button class="slider-nav prev" id="prevStory" type="button" aria-label="Previous top story"><i class="fa-solid fa-chevron-left"></i></button>
         <button class="slider-nav next" id="nextStory" type="button" aria-label="Next top story"><i class="fa-solid fa-chevron-right"></i></button>
         <div class="lead-overlay">
@@ -690,7 +690,7 @@
   <script>
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=compact5" : "/script.js?v=launch4";
+    entry.src = compactView.matches ? "/mobile.js?v=compact5" : "/script.js?v=desktop9";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
