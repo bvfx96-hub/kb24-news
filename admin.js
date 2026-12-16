@@ -1018,7 +1018,24 @@ function renderAutomationLogs(logs = []) {
   `).join("");
 }
 
+function displayAI(state){
+  const out=document.getElementById('aiHealth');
+  if(!out)return;
+  out.style.color=state?.reason?'#a42416':'#163e62';
+  out.textContent=state ? [state.operation,state.message,state.at&&formatDateTime(state.at)].filter(Boolean).join(' · '):'अभी कोई API टेस्ट नहीं हुआ।';
+}
+const aiTestButton=document.getElementById('testAi');
+if(aiTestButton)aiTestButton.onclick=async()=>{
+  aiTestButton.disabled=true;
+  displayAI({message:'जाँच जारी है…'});
+  try{
+    displayAI(await apiRequest('/api/automation/check-ai',{method:'POST',body:'{}',loadingMessage:'Checking OpenAI…'}));
+  }catch{displayAI({reason:'local',message:'सर्वर से जवाब नहीं मिला। Render का लॉगिन और कनेक्शन जाँचें।'})}
+  finally{aiTestButton.disabled=false}
+};
 function renderAutomationSettings(settings) {
+  const old=settings.logs?.find(x=>['openai-fallback','translation-fallback'].includes(x.type)&&Number(x.meta?.status));
+  displayAI(settings.aiResult || (old?{at:old.createdAt,reason:'old',message:'पिछली API त्रुटि HTTP '+Number(old.meta.status)+' • Test OpenAI से दोबारा जाँचें।'}:null));
   fields.automationEnabled.checked = Boolean(settings.enabled);
   fields.automationQuery.value = settings.query || "";
 

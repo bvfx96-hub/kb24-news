@@ -126,6 +126,11 @@
         <button class="primary-btn" id="saveAutomation" type="button"><i class="fa-solid fa-floppy-disk"></i> Save Automation</button>
       </div>
 
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="ghost-btn" id="testAi">Test OpenAI</button>
+        <small>एक छोटा API अनुरोध • शुल्क लग सकता है। कोई खबर प्रकाशित नहीं होगी।</small>
+        <output id="aiHealth" style="flex:1 1 100%;font-size:14px;overflow-wrap:anywhere"></output>
+      </div>
       <div class="automation-status" id="automationStatus" aria-live="polite">
         Connect MongoDB API to manage automation.
       </div>
@@ -623,6 +628,6 @@
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/desk.js"></script><script src="admin.js?v=desk6"></script>
+  <script src="/desk.js"></script><script src="admin.js?v=ai8"></script>
 </body>
 </html>
