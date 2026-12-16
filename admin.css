@@ -4,8 +4,8 @@
   --paper: #f4f6f8;
   --card: #ffffff;
   --line: #dde3eb;
-  --red: #d70f1c;
-  --red-dark: #a90e17;
+  --red: #001747;
+  --red-dark: #001747;
   --dark: #161a22;
   --shadow: 0 16px 38px rgba(19, 24, 33, 0.1);
 }
@@ -1456,3 +1456,9 @@ body.news-editor-modal-open #newsEditor #newsForm .editor-modal-head {
     font-size: 0.68rem;
   }
 }
+
+.cb-modal{margin:auto;width:min(92vw,680px);max-height:85vh;overflow:auto;border:0;border-radius:16px;padding:24px;color:#001747;font:16px/1.6 system-ui}
+.cb-modal::backdrop{background:#001747ad}
+.cb-modal :is(label,p,strong){display:block;overflow-wrap:anywhere;margin:14px 0}
+.cb-modal input:not([type=checkbox]),.cb-modal select{display:block;width:100%;padding:10px;border:1px solid #92a4c0;border-radius:6px;margin:6px 0}
+.cb-modal button,#cb-open{background:#ffcc00;color:#001747;border:0;border-radius:6px;padding:8px 12px;cursor:pointer;font-weight:700}

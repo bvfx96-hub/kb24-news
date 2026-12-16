@@ -37,6 +37,7 @@ const NEWS_FRESHNESS_WINDOW_MS = NEWS_FRESHNESS_HOURS * 60 * 60 * 1000;
 const RSS_FETCH_RETRY_COUNT = 3;
 const AUTOMATION_STUCK_MS = 20 * 60 * 1000;
 const SITE_URL = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/+$/, "");
+const INDEXNOW_KEY = String(process.env.INDEXNOW_KEY || "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 128);
 const DEFAULT_NEWS_IMAGE = "https://images.unsplash.com/photo-1495020689067-958852a7765e?q=80&w=1200&auto=format&fit=crop";
 const THUMBNAIL_WIDTH = 1200;
 const THUMBNAIL_HEIGHT = 675;
@@ -238,7 +239,7 @@ let mongoError = null;
 let automationRunning = false;
 let automationTask;
 
-app.use(cors({ origin: true, credentials: false }));
+app.use(cors({ origin: ["https://kj24-news.vercel.app", "https://kj24-news.onrender.com"] }));
 app.use(express.json({ limit: "30mb" }));
 app.use(express.urlencoded({ extended: false, limit: "30mb" }));
 
@@ -249,11 +250,108 @@ app.use((req, res, next) => {
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
 
   if (req.method === "GET" && !req.path.startsWith("/api/") && !req.path.startsWith("/admin")) {
-    res.setHeader("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
+    res.setHeader("Cache-Control", "public, max-age=30, s-maxage=30");
   }
 
   next();
 });
+
+require("./access.cjs")(app);
+const studio = require("./studio.cjs");
+async function trackUsage(payload,kind){
+  if (!ledger) return;
+  const month = new Date(Date.now()+19800000).toISOString().slice(0,7);
+  const model = kind==="image"?OPENAI_IMAGE_MODEL:OPENAI_MODEL;
+  const input=Number(payload.usage?.input_tokens||0),output=Number(payload.usage?.output_tokens||0);
+  const rate=k=>Math.max(0,Number(process.env[k])||0);
+  const estimated=kind==="image"?rate("CB_IMAGE_INR"):
+    (input*rate("CB_INPUT_INR_PER_MILLION")+output*rate("CB_OUTPUT_INR_PER_MILLION"))/1e6;
+  await ledger.updateOne({_id:month+"|"+model+"|"+kind},
+    {$set:{month,model,kind},$inc:{calls:1,input,output,estimated}},{upsert:true})
+    .catch(()=>console.warn("AI usage counter unavailable"));
+}
+let feedback, ledger;
+studio.install(app,requireDatabase,()=>({ads:adsCollection,news:newsCollection,manual:manualNewsCollection,feedback,ledger}));
+app.get("/authors/khabri-junction-desk",(req,res)=>res.redirect(301,"/authors/comment-baaj"));
+app.get("/transparency",(req,res)=>res.sendFile(path.join(__dirname,"transparency.html")));
+
+
+app.use((req, res, next) => {
+  if (/^\/(admin(?:\.html|\.js)?|search)\/?$/i.test(req.path)) {
+    res.set("Cache-Control", "private, no-store");
+    res.set("X-Robots-Tag", "noindex");
+  }
+  next();
+});
+
+// A Vercel reader can use the existing Render feed without database credentials.
+// Forward only published content, never requests, credentials or administrative writes.
+const remoteReader = Boolean(process.env.VERCEL && !process.env.MONGODB_URI);
+let publicFeed;
+async function renderFeed(){
+  if(publicFeed?.until>Date.now())return publicFeed.promise;
+  const promise=fetch("https://kj24-news.onrender.com/api/news?status=published&limit=60",{
+    signal:AbortSignal.timeout(10000)
+  }).then(async r=>{
+    if(!r.ok)throw Error("News feed unavailable");
+    const items=await r.json();
+    return items.filter(n=>n.status==="published" && n.slug)
+      .map(n=>{
+        const {reviewNotes,review,translationError,...article}=n;
+        return article;
+      });
+  }).catch(err=>{publicFeed=null;throw err});
+  publicFeed={promise,until:Date.now()+30000};
+  return promise;
+}
+
+app.get("/updates.json",async(req,res)=>{
+  try{
+    const recent=async col=>col.find({status:"published"},{projection:{
+      title:1,titleHi:1,titleEn:1,slug:1,category:1,categorySlug:1,city:1,publishedAt:1,createdAt:1
+    }}).sort({publishedAt:-1,createdAt:-1}).limit(12).toArray();
+    if(!remoteReader && !mongoReady)await connectToMongo();
+    const feed=remoteReader?await renderFeed():(await Promise.all([recent(newsCollection),recent(manualNewsCollection)])).flat();
+    const seen=new Set();
+    const stamp=n=>Date.parse(n.publishedAt||n.createdAt)||0;
+    const result=[];
+    for(const n of [...feed].sort((a,b)=>stamp(b)-stamp(a))){
+      if(!n.slug||seen.has(n.slug))continue;
+      seen.add(n.slug);
+      result.push({title:n.title,titleHi:n.titleHi,titleEn:n.titleEn,url:articlePath(n)});
+      if(result.length===8)break;
+    }
+    res.set("Cache-Control","public,max-age=15,s-maxage=20").json(result);
+  }catch{res.status(503).json([])}
+});
+
+if(remoteReader){
+  const fromFeed=fn=>async(req,res,next)=>{
+    try{await fn(await renderFeed(),req,res,next)}
+    catch{res.status(503).send("समाचार सेवा अभी उपलब्ध नहीं है।")}
+  };
+  const search=(items,q)=>items.filter(n=>[n.title,n.titleHi,n.titleEn,n.summary,n.body].join(" ").toLowerCase().includes(String(q||"").toLowerCase()));
+  app.get(["/api/news","/api/search","/api/news/search"],fromFeed((items,req,res)=>{
+    const {city,categorySlug,q,limit}=req.query;
+    res.json(search(items,q).filter(n=>(!city||n.city===city)&&(!categorySlug||n.categorySlug===categorySlug)).slice(0,Math.min(60,Number(limit)||50)));
+  }));
+  app.get("/search",fromFeed((items,req,res)=>res.send(renderSearchPage(search(items,req.query.q),String(req.query.q||""),req))));
+  app.get("/web-stories",fromFeed((items,req,res)=>res.send(renderWebStoriesIndex(items,req))));
+  app.get(["/category/:category/:slug","/news/:slug","/web-stories/:slug"],fromFeed((items,req,res)=>{
+    const article=items.find(n=>n.slug===req.params.slug);
+    if(!article)return res.status(404).send("खबर उपलब्ध नहीं है।");
+    if(req.path.startsWith("/web-stories/"))return res.send(renderWebStory(article,req));
+    res.send(renderArticlePage(article,items.filter(n=>n!==article).slice(0,4),req)
+      .replace(/<section id="cb-feedback"[\s\S]*?<\/section>/,''));
+  }));
+  app.get(["/category/:slug","/district/:slug"],fromFeed((items,req,res)=>{
+    const slug=req.params.slug,city=req.path.startsWith("/district/");
+    const info=city?districtDefinitionFromValue(slug):categoryFromValue(slug);
+    if(!info)return res.sendStatus(404);
+    const list=items.filter(n=>city?n.city===slug:n.categorySlug===slug||(slug==="breaking"&&n.breaking));
+    res.send(renderCategoryLandingPage({path:req.path,title:info.label,category:city?"Local News":info.label,description:info.label+" समाचार"},list,{},req));
+  }));
+}
 
 function renderHomepage(req) {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
@@ -261,23 +359,39 @@ function renderHomepage(req) {
   return html.replaceAll("http://localhost:3000", base);
 }
 
-app.get(["/", "/index", "/index.html"], (req, res) => {
-  res.type("html").send(renderHomepage(req));
+app.get("/", (req, res) => res.type("html").send(renderHomepage(req)));
+app.get(["/index", "/index.html"], (req, res) => res.redirect(301, "/" + (req.query.lang === "en" ? "?lang=en" : "")));
+app.get("/admin.html", (req, res) => res.redirect(302, "/admin"));
+app.get("/:legacy.html", (req, res, next) => {
+  const slug = req.params.legacy;
+  const district = districtRoutePath(slug);
+  const category = CATEGORY_DEFINITIONS.find(item => item.slug === slug);
+  const policy = Object.keys(STATIC_PAGE_ROUTES).find(key => STATIC_PAGE_ROUTES[key] === slug + ".html" && key !== "/admin");
+  const target = district || policy || (category && categoryRoutePath(category));
+  if (!target) return next();
+  return res.redirect(301, target + (["hi","en"].includes(req.query.lang) ? "?lang=" + req.query.lang : ""));
 });
 
-app.use(express.static(__dirname, {
+app.use((req, res, next) => {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|portal-news|script|policy-language|reader|desk|mobile|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+    return publicFiles(req, res, next);
+  }
+  next();
+});
+const publicFiles = express.static(__dirname, {
   etag: true,
   lastModified: true,
   maxAge: "1h",
   setHeaders(res, filePath) {
+    if (/admin\.js$/i.test(filePath)) res.setHeader("Cache-Control", "no-store");
     if (/\.(?:png|jpe?g|gif|webp|svg|ico|woff2?)$/i.test(filePath)) {
       res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
     }
   }
-}));
+});
 
 app.get("/favicon.ico", (req, res) => {
-  res.type("png").sendFile(`${__dirname}/assets/logo-kj.png`);
+  res.type("svg").sendFile(`${__dirname}/assets/cb-icon.svg`);
 });
 
 const CP1252_REVERSE = {
@@ -823,7 +937,7 @@ function deriveNewsTagString(input = {}, existing = {}, category = "", city = ""
     ...normalizeTagList(existing.tag),
     normalizeText(category),
     normalizeText(city),
-    "Khabri Junction"
+    "Comment बाज़"
   ].filter(Boolean)));
 
   return tags.slice(0, 8).join(", ");
@@ -939,7 +1053,7 @@ async function fetchSourceImageFromPage(url) {
   try {
     const response = await fetch(sourceUrl, {
       headers: {
-        "User-Agent": "KhabriJunctionBot/1.0"
+        "User-Agent": "CommentBaajBot/1.0"
       },
       signal: AbortSignal.timeout(4500)
     });
@@ -955,7 +1069,7 @@ async function fetchSourceImageFromPage(url) {
 }
 
 function splitThumbnailTitle(value, maxLength = 28, maxLines = 4) {
-  const title = normalizeText(typeof value === "object" ? value.title : value || "Khabri Junction News");
+  const title = normalizeText(typeof value === "object" ? value.title : value || "Comment बाज़ News");
   const words = title.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = "";
@@ -992,11 +1106,11 @@ function thumbnailPalette(input = {}) {
     health: ["#064e3b", "#10b981", "#d1fae5"],
     astrology: ["#1e1b4b", "#7c3aed", "#fde68a"],
     jobs: ["#0f172a", "#2563eb", "#dbeafe"],
-    breaking: ["#101820", "#e1081b", "#ffffff"]
+    breaking: ["#101820", "#164982", "#ffffff"]
   };
 
   if (["durg", "bhilai", "raipur", "bilaspur", "rajnandgaon", "kawardha", "khairagarh"].includes(category) || input.city) {
-    return ["#111827", "#c1121f", "#fff7ed"];
+    return ["#001747", "#15468a", "#ffcc00"];
   }
 
   return palettes[category] || palettes.breaking;
@@ -1065,7 +1179,7 @@ function preferredSourceImage(input = {}, existing = {}) {
 function renderThumbnailOverlay(input = {}) {
   const badges = thumbnailBadges(input);
   const [dark, accent, light] = thumbnailPalette(input);
-  const title = normalizeText(input.title || input.titleHi || "Khabri Junction News");
+  const title = normalizeText(input.title || input.titleHi || "Comment बाज़ News");
   const lines = splitThumbnailTitle({ title }, 30, 3);
   const badgeSvg = badges.map((badge, index) => `
     <rect x="${70 + index * 260}" y="62" width="${Math.min(235, Math.max(130, badge.length * 20))}" height="58" rx="12" fill="${index ? accent : "#ffffff"}"/>
@@ -1100,10 +1214,10 @@ function generateNewsThumbnail(input = {}) {
   <rect width="${THUMBNAIL_WIDTH}" height="${THUMBNAIL_HEIGHT}" fill="url(#bg)"/>
   <rect width="${THUMBNAIL_WIDTH}" height="${THUMBNAIL_HEIGHT}" fill="url(#lines)"/>
   ${badgeSvg}
-  <text x="70" y="210" fill="#ffffff" opacity="0.75" font-family="Arial, sans-serif" font-size="28" font-weight="700">KHABRI JUNCTION</text>
+  <text x="70" y="210" fill="#ffffff" opacity="0.75" font-family="Arial, sans-serif" font-size="28" font-weight="700">Comment बाज़</text>
   ${titleSvg}
-  <text x="70" y="610" fill="#ffffff" opacity="0.8" font-family="Arial, sans-serif" font-size="25" font-weight="700">khabrijunction.com</text>
-  <text x="730" y="610" fill="#ffffff" opacity="0.18" font-family="Arial, sans-serif" font-size="82" font-weight="900">KJ NEWS</text>
+  <text x="70" y="610" fill="#ffffff" opacity="0.8" font-family="Arial, sans-serif" font-size="25" font-weight="700">हर खबर पर आपकी राय</text>
+  <text x="730" y="610" fill="#ffffff" opacity="0.18" font-family="Arial, sans-serif" font-size="82" font-weight="900">CB NEWS</text>
 </svg>`;
 
   return svgDataUrl(svg);
@@ -1130,9 +1244,9 @@ function buildWatermarkedSourceThumbnail(input = {}) {
   <rect width="${THUMBNAIL_WIDTH}" height="${THUMBNAIL_HEIGHT}" fill="url(#shade)"/>
   ${badgeSvg}
   <rect x="70" y="175" width="292" height="50" rx="10" fill="${accent}" opacity="0.92"/>
-  <text x="92" y="208" fill="#ffffff" font-family="Arial, sans-serif" font-size="25" font-weight="900">KHABRI JUNCTION</text>
+  <text x="92" y="208" fill="#ffffff" font-family="Arial, sans-serif" font-size="25" font-weight="900">Comment बाज़</text>
   ${titleSvg}
-  <text x="790" y="612" fill="#ffffff" opacity="0.55" font-family="Arial, sans-serif" font-size="36" font-weight="900">KJ NEWS</text>
+  <text x="790" y="612" fill="#ffffff" opacity="0.55" font-family="Arial, sans-serif" font-size="36" font-weight="900">CB NEWS</text>
 </svg>`;
 
   return svgDataUrl(svg);
@@ -1153,7 +1267,7 @@ function aiThumbnailPrompt(input = {}) {
   const city = normalizeText(input.city || input.districtHint || "Chhattisgarh");
   const title = normalizeText(input.titleHi || input.title || "Local Chhattisgarh news");
 
-  return `Create a realistic indian local news thumbnail for Khabri Junction.
+  return `Create a realistic indian local news thumbnail for Comment बाज़.
 Category style: ${category}.
 District/city: ${city}.
 News headline context: ${title}.
@@ -1164,7 +1278,7 @@ Visual rules:
 - No fake text, no logo, no watermark in the AI image.
 - Natural Indian places, newsroom, public location, local civic scene when relevant.
 - Strong but clean red, white and black brand-compatible feel.
-- Leave room for KHABRI JUNCTION watermark, category badge and district badge.
+- Leave room for Comment बाज़ watermark, category badge and district badge.
 - Google Discover friendly, fast mobile thumbnail composition.`;
 }
 
@@ -1197,6 +1311,7 @@ async function generateOpenAIThumbnail(input = {}) {
     }
 
     const payload = await response.json();
+  await trackUsage(payload,"image");
     const image = payload.data?.[0];
 
     if (image?.b64_json) {
@@ -1375,12 +1490,12 @@ function buildSeoFields(news) {
 
   return {
     slug: normalizeText(news.slug) || toSlug(title),
-    metaTitle: trimForMeta(news.metaTitle || `${title} | Khabri Junction`, 70),
+    metaTitle: trimForMeta(news.metaTitle || `${title} | Comment बाज़`, 70),
     metaDescription: trimForMeta(news.metaDescription || summary, 155),
     ogTitle: trimForMeta(news.ogTitle || title, 90),
     ogDescription: trimForMeta(news.ogDescription || summary, 200),
     schemaType: "NewsArticle",
-    keywords: Array.from(new Set([badge, news.category, news.city, "Khabri Junction", "Chhattisgarh"].filter(Boolean))).join(", ")
+    keywords: Array.from(new Set([badge, news.category, news.city, "Comment बाज़", "Chhattisgarh"].filter(Boolean))).join(", ")
   };
 }
 
@@ -1450,7 +1565,7 @@ async function translateNewsCopy(source, targetLanguage) {
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const prompt = `
-Translate this news copy into ${targetName} for Khabri Junction.
+Translate this news copy into ${targetName} for Comment बाज़.
 
 Rules:
 - Keep facts, numbers, names, places and allegations exactly as given.
@@ -1500,6 +1615,7 @@ Return JSON:
     }
 
     const payload = await response.json();
+  await trackUsage(payload,"translation");
     const outputText = payload.output_text || payload.output?.flatMap((part) => part.content || []).map((part) => part.text || "").join("\n");
     const parsed = parseJsonObject(outputText);
     lastCleaned = {
@@ -1647,7 +1763,7 @@ function escapeXML(value) {
 }
 
 function publicBaseUrl(req) {
-  if (!req) {
+  if (!req || process.env.SITE_URL) {
     return SITE_URL;
   }
 
@@ -1782,7 +1898,7 @@ function normalizeNews(input, existing = {}) {
     translationError: normalizeText(input.translationError || existing.translationError),
     tag,
     tags: normalizeTagList(input.tags || existing.tags || tag),
-    author: normalizeText(input.author || existing.author || "Khabri Junction Desk"),
+    author: normalizeText(input.author || existing.author || "Comment बाज़ Desk"),
     sourceCredit: cmsUploadedImage ? "" : normalizeText(input.sourceCredit || existing.sourceCredit || input.sourceName || existing.sourceName || input.feedSourceName || existing.feedSourceName),
     imageAlt: normalizeText(input.imageAlt || existing.imageAlt || title),
     imageCredit: normalizeText(input.imageCredit || existing.imageCredit),
@@ -1893,7 +2009,7 @@ function serializeNews(doc) {
     translationError: doc.translationError,
     tag: doc.tag,
     tags: Array.isArray(doc.tags) ? doc.tags : normalizeTagList(doc.tag),
-    author: doc.author || "Khabri Junction Desk",
+    author: /^khabri junction( desk)?$/i.test(doc.author) ? "Comment बाज़ Desk" : doc.author || "Comment बाज़ Desk",
     sourceCredit: doc.sourceCredit || doc.sourceName || doc.feedSourceName || "",
     metaTitle: doc.metaTitle,
     metaDescription: doc.metaDescription,
@@ -1929,6 +2045,7 @@ async function requireDatabase(req, res, next) {
   }
 
   if (!mongoReady || !newsCollection || !settingsCollection || !adsCollection || !manualNewsCollection || !newsAnalyticsCollection || !pushSubscribersCollection) {
+    res.set("Cache-Control", "no-store");
     if (req.accepts("html")) {
       return res.status(503).type("html").send(`<!DOCTYPE html>
 <html lang="hi" translate="no">
@@ -1937,7 +2054,7 @@ async function requireDatabase(req, res, next) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google" content="notranslate">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
-  <title>Loading News | Khabri Junction</title>
+  <title>Loading News | Comment बाज़</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="article-page">
@@ -1948,13 +2065,13 @@ async function requireDatabase(req, res, next) {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-</body>
+<script defer src="/reader.js"></script></body>
 </html>`);
     }
 
     return res.status(503).json({
       error: "MongoDB is not connected",
-      detail: mongoError ? mongoError.message : "Check MONGODB_URI and start MongoDB."
+      detail: "Please retry shortly."
     });
   }
 
@@ -1970,6 +2087,7 @@ function serializeAd(doc) {
     target: doc.target || "all",
     image: doc.image || "",
     linkUrl: doc.linkUrl || "",
+    ...studio.campaign(doc),
     adsenseCode: doc.adsenseCode || "",
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt
@@ -1989,6 +2107,7 @@ function normalizeAd(input, existing = {}) {
   };
   return {
     title: normalizeText(input.title || existing.title || "Advertisement"),
+    ...studio.campaign(input,existing),
     position: positionAliases[rawPosition] || rawPosition,
     enabled: input.enabled === undefined ? normalizeBoolean(existing.enabled) : normalizeBoolean(input.enabled),
     target: normalizeText(input.target || existing.target || "all"),
@@ -2024,7 +2143,7 @@ async function normalizeManualNews(input, existing = {}, options = {}) {
     ...input,
     automated: false,
     contentSource: "manual",
-    sourceName: normalizeText(input.sourceName || existing.sourceName || "Khabri Junction Desk")
+    sourceName: normalizeText(input.sourceName || existing.sourceName || "Comment बाज़ Desk")
   }, existing);
   const normalized = normalizeNews(prepared, existing);
   const requestedSlug = normalizeText(input.slug || existing.slug);
@@ -2038,15 +2157,16 @@ async function normalizeManualNews(input, existing = {}, options = {}) {
     automated: false,
     contentSource: "manual",
     priority: 1,
-    author: normalizeText(input.author || existing.author || "Khabri Junction Desk"),
+    author: normalizeText(input.author || existing.author || "Comment बाज़ Desk"),
     views: Number(existing.views || 0),
     clicks: Number(existing.clicks || 0)
   };
 
-  if (options.validatePublish && (manualNews.status || "published") === "published") {
+  if (manualNews.status === "published") {
     validatePublishableNews(manualNews);
   }
 
+  studio.review(manualNews,input);
   return manualNews;
 }
 
@@ -2088,6 +2208,8 @@ function articleFeaturedImage(news = {}) {
 }
 
 function articleImageCredit(news = {}, featuredImage = "", language = "hi") {
+  if (news.review?.credit) return news.review.credit;
+  if (news.aiThumbnail && featuredImage === news.aiThumbnail) return "AI द्वारा निर्मित सांकेतिक तस्वीर";
   if (!featuredImage || isCmsUploadedImage(featuredImage)) {
     return "";
   }
@@ -2112,6 +2234,7 @@ function stripBodyImages(value = "") {
 
 function validatePublishableNews(news) {
   const details = [];
+  if ([news.bodyHi,news.body,news.titleHi,news.title].some(v=>/CB_NEEDS_REPORT|समीक्षा बाकी •/.test(v||""))) details.push("Write an original report before approval");
   const bodyLength = Math.max(
     normalizeText(news.body).length,
     normalizeText(news.bodyHi).length,
@@ -2161,7 +2284,7 @@ async function normalizeManagedNews(input, existing = {}, options = {}) {
   const existingId = existing._id || null;
   const prepared = await prepareBilingualNews({
     ...input,
-    sourceName: normalizeText(input.sourceName || existing.sourceName || "Khabri Junction Desk")
+    sourceName: normalizeText(input.sourceName || existing.sourceName || "Comment बाज़ Desk")
   }, existing);
   const normalized = normalizeNews(prepared, existing);
   const requestedSlug = normalizeText(input.slug || existing.slug);
@@ -2171,15 +2294,16 @@ async function normalizeManagedNews(input, existing = {}, options = {}) {
   const managed = {
     ...normalized,
     slug,
-    author: normalizeText(input.author || existing.author || normalized.author || "Khabri Junction Desk"),
+    author: normalizeText(input.author || existing.author || normalized.author || "Comment बाज़ Desk"),
     views: Number(existing.views || 0),
     clicks: Number(existing.clicks || 0)
   };
 
-  if (options.validatePublish && (managed.status || "pending") === "published") {
+  if (managed.status === "published") {
     validatePublishableNews(managed);
   }
 
+  studio.review(managed,input);
   return managed;
 }
 
@@ -2196,13 +2320,13 @@ function adHtml(ad) {
   const mediaInner = `${caption}${imageMarkup}`;
   const mediaMarkup = mediaInner
     ? (linkUrl
-      ? `<a class="managed-ad-media" href="${escapeHTML(linkUrl)}" target="_blank" rel="noopener">${mediaInner}</a>`
+      ? `<a class="managed-ad-media" href="${escapeHTML(linkUrl)}" target="_blank" rel="sponsored noopener">${mediaInner}</a>`
       : `<div class="managed-ad-media">${mediaInner}</div>`)
     : "";
   const codeMarkup = ad.adsenseCode ? `<div class="managed-ad-code">${ad.adsenseCode}</div>` : "";
 
   if (mediaMarkup || codeMarkup) {
-    return `<div class="managed-ad-stack">${mediaMarkup}${codeMarkup}</div>`;
+    return `<div class="managed-ad-stack" data-campaign="${ad.adsenseCode ? "" : String(ad._id)}"><small>विज्ञापन</small>${mediaMarkup}${codeMarkup}</div>`;
   }
 
   return escapeHTML(title || "Advertisement");
@@ -2214,7 +2338,7 @@ async function activeAdsByPosition() {
   }
 
   const ads = await adsCollection.find({ enabled: true }).sort({ updatedAt: -1 }).toArray();
-  return ads.reduce((acc, ad) => {
+  return ads.filter(ad=>studio.active(ad)).reduce((acc, ad) => {
     if (!acc[ad.position]) {
       acc[ad.position] = adHtml(ad);
     }
@@ -2354,7 +2478,7 @@ function defaultSiteSettings() {
     notification: {
       enabled: true,
       title: "ताजा खबरों की सूचना पाएं",
-      description: "Khabri Junction से लोकल न्यूज अपडेट पाने के लिए नोटिफिकेशन सब्सक्राइब करें।"
+      description: "Comment बाज़ से लोकल न्यूज अपडेट पाने के लिए नोटिफिकेशन सब्सक्राइब करें।"
     },
     integrations: {
       weather: {
@@ -2661,9 +2785,19 @@ function buildPublishNotification(news) {
   };
 }
 
+async function submitIndexNow(news) {
+  if (!INDEXNOW_KEY || !news?.slug) return { submitted: false };
+  const base = SITE_URL.replace(/\/+$/, "");
+  const urls = Array.from(new Set([`${base}/`,`${base}${articlePath(news)}`,`${base}${landingPageForNews(news)}`,`${base}/news-sitemap.xml`,`${base}/feed.xml`]));
+  const response = await fetch("https://api.indexnow.org/indexnow", { signal:AbortSignal.timeout(5000),method:"POST", headers:{"Content-Type":"application/json; charset=utf-8"}, body:JSON.stringify({host:new URL(base).host,key:INDEXNOW_KEY,keyLocation:`${base}/${INDEXNOW_KEY}.txt`,urlList:urls}) });
+  if (!response.ok && response.status !== 202) throw new Error(`IndexNow submission failed: ${response.status}`);
+  return { submitted:true,status:response.status,urls:urls.length };
+}
+
 async function notifyPublishedArticle(news) {
   try {
-    return await sendFirebaseNotification(buildPublishNotification(news));
+    const [firebase, indexNow] = await Promise.allSettled([sendFirebaseNotification(buildPublishNotification(news)), submitIndexNow(news)]);
+    return { firebase: firebase.status === "fulfilled" ? firebase.value : { error: firebase.reason?.message }, indexNow: indexNow.status === "fulfilled" ? indexNow.value : { error: indexNow.reason?.message } };
   } catch (error) {
     await settingsCollection.updateOne(
       { _id: "site" },
@@ -2799,7 +2933,7 @@ async function fetchGoogleNewsXml(query) {
     try {
       const response = await fetch(googleNewsUrl(query), {
         headers: {
-          "User-Agent": "KhabriJunctionBot/1.0"
+          "User-Agent": "CommentBaajBot/1.0"
         }
       });
 
@@ -3183,17 +3317,9 @@ function buildFallbackHindiArticle(item) {
     sourceName: item.sourceName,
     feedSourceName: item.feedSourceName
   });
-  const titlePrefix = city
-    ? `${city.charAt(0).toUpperCase()}${city.slice(1)} अपडेट`
-    : `${category || "Breaking"} अपडेट`;
-  const topicLabel = `${category || "स्थानीय खबर"} से जुड़ा मामला`;
-  const title = `${titlePrefix}: ${topicLabel} पर नया अपडेट`.slice(0, 95);
-  const locationLabel = districtDefinitionFromValue(city)?.label || category || "छत्तीसगढ़";
-  const summary = `${locationLabel} से जुड़ी इस खबर में ${category || "स्थानीय अपडेट"} को लेकर नई जानकारी सामने आई है।`;
-  const paragraphOne = `${locationLabel} में सामने आए इस मामले पर स्थानीय स्तर पर चर्चा है। उपलब्ध जानकारी के आधार पर यह अपडेट ${category || "समाचार"} श्रेणी से जुड़ा है।`;
-  const paragraphTwo = `मामले में कब, कहां और किन परिस्थितियों में घटनाक्रम सामने आया, इसे लेकर आधिकारिक और स्थानीय स्तर पर जानकारी जुटाई जा रही है।`;
-  const paragraphThree = `संबंधित पक्षों से पुष्टि मिलने के बाद खबर में जरूरी तथ्य जोड़े जाएंगे। फिलहाल रिपोर्ट को सावधानी और उपलब्ध जानकारी के आधार पर तैयार किया गया है।`;
-  const body = [paragraphOne, paragraphTwo, paragraphThree].join("\n\n");
+  const title = "समीक्षा बाकी • " + (sourceTitle || item.title);
+  const summary = "मूल स्रोत पढ़ें और अपनी रिपोर्ट लिखें।";
+  const body = "CB_NEEDS_REPORT";
 
   return {
     title,
@@ -3213,7 +3339,7 @@ async function generateHindiArticle(item) {
   const category = inferCategory(`${item.title} ${item.summary}`);
   const city = inferCity(`${item.title} ${item.summary}`);
   const prompt = `
-Create a Hindi news article for Khabri Junction.
+Create a Hindi news article for Comment बाज़.
 
 Source headline: ${item.title}
 Source summary: ${item.summary || "No summary available"}
@@ -3222,7 +3348,7 @@ Source URL: ${item.sourceUrl}
 Rewrite rules:
 - Do NOT copy-paste the source headline, source summary, or source wording.
 - First extract only verified facts, then write a new article from scratch.
-- Create a fresh Hindi headline in Khabri Junction's own style.
+- Create a fresh Hindi headline in Comment बाज़'s own style.
 - Do not use the source headline as the final title; change the phrase structure completely.
 - Rewrite the story in original Hindi language while keeping only the verified facts.
 - Write in clean professional Hindi newsroom style.
@@ -3277,6 +3403,7 @@ If exact details are unavailable, use careful wording and keep the article neutr
   }
 
   const payload = await response.json();
+  await trackUsage(payload,"article");
   const outputText = payload.output_text || payload.output?.flatMap((part) => part.content || []).map((part) => part.text || "").join("\n");
 
   const generated = parseGeneratedArticle(outputText, {
@@ -3345,7 +3472,7 @@ async function saveGeneratedNews(item, article) {
     city,
     sourceImage: item.sourceImage,
     sourceUrl: item.sourceUrl
-  }, {}, { action: item.sourceImage ? "use-source" : "generate-ai" });
+  }, {}, { action: process.env.CB_AUTO_IMAGES === "true" ? "generate-ai" : "use-source" });
   const exists = await newsCollection.findOne({
     $or: [
       ...(sourceHash ? [{ sourceHash }, { duplicateKey: sourceHash }] : []),
@@ -3430,8 +3557,8 @@ function emptyAutomationResult(status = "completed") {
 }
 
 async function cleanStalePendingArticles(now = new Date()) {
-  const cutoff = new Date(now.getTime() - NEWS_FRESHNESS_WINDOW_MS);
-  const result = await newsCollection.deleteMany({
+  const cutoff = new Date(now.getTime() - Math.max(1, Number(process.env.CB_ARCHIVE_HOURS)||48)*3600000);
+  const result = await newsCollection.updateMany({ restored: { $ne:true },
     automated: true,
     status: "pending",
     $or: [
@@ -3441,16 +3568,16 @@ async function cleanStalePendingArticles(now = new Date()) {
         createdAt: { $lt: cutoff }
       }
     ]
-  });
+  }, { $set: {status:"archived",archivedAt:now} });
 
-  if (result.deletedCount) {
-    await addAutomationLog("stale-removed", `Removed ${result.deletedCount} stale pending articles`, {
+  if (result.modifiedCount) {
+    await addAutomationLog("archived", `Archived ${result.modifiedCount} stale pending articles`, {
       cutoff,
       cutoffIST: formatIST(cutoff)
     });
   }
 
-  return result.deletedCount || 0;
+  return result.modifiedCount || 0;
 }
 
 function failedJobFromItem(item, error, attempts = 1) {
@@ -3672,9 +3799,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
           continue;
         }
 
-        if (!item.sourceImage) {
-          item.sourceImage = await fetchSourceImageFromPage(item.sourceUrl);
-        }
+        item.sourceImage = ""; // Do not automatically republish feed photography.
 
         const article = await generateHindiArticle(item);
         result.generated += 1;
@@ -4195,7 +4320,7 @@ function localizedNews(news, language) {
     title: localizedValue(news, "title", language),
     summary: localizedValue(news, "summary", language),
     body: localizedValue(news, "body", language),
-    metaTitle: language === "hi" ? `${localizedValue(news, "title", language)} | Khabri Junction` : news.metaTitle,
+    metaTitle: language === "hi" ? `${localizedValue(news, "title", language)} | Comment बाज़` : news.metaTitle,
     metaDescription: language === "hi" ? trimForMeta(localizedValue(news, "summary", language)) : news.metaDescription,
     ogTitle: language === "hi" ? localizedValue(news, "title", language) : news.ogTitle,
     ogDescription: language === "hi" ? localizedValue(news, "summary", language) : news.ogDescription
@@ -4220,16 +4345,16 @@ function renderNewsSchema(news, related, req) {
       "@id": url
     },
     author: {
-      "@type": "Person",
-      name: "Khabri Junction Desk",
-      image: `${publicBaseUrl(req)}/assets/logo-kj.png`
+      "@type": "Organization", name: "Comment बाज़ Desk",
+      url: `${publicBaseUrl(req)}/authors/comment-baaj`,
+      logo: { "@type": "ImageObject", url: `${publicBaseUrl(req)}/assets/cb-icon.svg` }
     },
     publisher: {
       "@type": "Organization",
-      name: "Khabri Junction",
+      name: "Comment बाज़",
       logo: {
         "@type": "ImageObject",
-        url: `${publicBaseUrl(req)}/assets/logo-kj.png`
+        url: `${publicBaseUrl(req)}/assets/cb-icon.svg`
       }
     },
     articleSection: news.category,
@@ -4252,10 +4377,10 @@ function renderNewsSchema(news, related, req) {
     },
     keywords: news.keywords,
     thumbnailUrl: image,
-    creditText: articleImageCredit(news, image, "en") || "Khabri Junction Desk",
+    creditText: articleImageCredit(news, image, "en") || "Comment बाज़ Desk",
     isPartOf: {
       "@type": "NewsMediaOrganization",
-      name: "Khabri Junction"
+      name: "Comment बाज़"
     }
   };
 
@@ -4514,12 +4639,12 @@ function formatArticleDate(value, language = "hi") {
   });
 }
 
-function articleImageFallbackDataUri(title = "Khabri Junction") {
-  const safeTitle = escapeHTML(normalizeText(title).slice(0, 92) || "Khabri Junction");
+function articleImageFallbackDataUri(title = "Comment बाज़") {
+  const safeTitle = escapeHTML(normalizeText(title).slice(0, 92) || "Comment बाज़");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
     <rect width="1200" height="675" fill="#f3f4f6"/>
     <rect x="46" y="46" width="1108" height="583" rx="18" fill="#fff" stroke="#d8dee8"/>
-    <text x="80" y="132" fill="#c1121f" font-family="Arial, sans-serif" font-size="34" font-weight="800">KHABRI JUNCTION</text>
+    <text x="80" y="132" fill="#15468a" font-family="Arial, sans-serif" font-size="34" font-weight="800">Comment बाज़</text>
     <text x="80" y="338" fill="#151922" font-family="Arial, sans-serif" font-size="54" font-weight="800">${safeTitle}</text>
     <text x="80" y="420" fill="#6b7280" font-family="Arial, sans-serif" font-size="28">Image unavailable</text>
   </svg>`;
@@ -4554,8 +4679,8 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const categoryUrl = landingPageForNews(news);
   const shareText = encodeURIComponent(article.title);
   const shareUrl = encodeURIComponent(url);
-  const sourceName = news.sourceCredit || news.sourceName || news.feedSourceName || "Khabri Junction";
-  const authorName = normalizeText(news.author || "Khabri Junction Desk");
+  const sourceName = news.sourceCredit || news.sourceName || news.feedSourceName || "Comment बाज़";
+  const authorName = /^khabri junction( desk)?$/i.test(news.author) ? "Comment बाज़ Desk" : normalizeText(news.author || "Comment बाज़ Desk");
   const publishedAt = news.publishedAt || news.sourcePublishedAt || news.createdAt;
   const updatedAt = news.updatedAt || publishedAt;
   const categoryLabel = articleCategoryLabel(news, language);
@@ -4608,7 +4733,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const taxonomyMeta = [
     `<div><strong>${escapeHTML(labels.category)}</strong><span>${escapeHTML(categoryLabel)}</span></div>`,
     districtLabel ? `<div><strong>${escapeHTML(labels.district)}</strong><span>${escapeHTML(districtLabel)}</span></div>` : "",
-    `<div><strong>${escapeHTML(labels.author)}</strong><span>${escapeHTML(authorName)}</span></div>`
+    `<div><strong>${escapeHTML(labels.author)}</strong><a href="/authors/comment-baaj">${escapeHTML(authorName)}</a></div>`
   ].filter(Boolean).join("");
   const sourceCreditMarkup = imageCredit
     ? `<p class="article-source-credit">${escapeHTML(imageCredit)}</p>`
@@ -4629,7 +4754,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <link rel="alternate" hreflang="hi-IN" href="${escapeHTML(url)}?lang=hi">
   <link rel="alternate" hreflang="x-default" href="${escapeHTML(url)}">
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="Khabri Junction">
+  <meta property="og:site_name" content="Comment बाज़">
   <meta property="og:locale" content="${language === "hi" ? "hi_IN" : "en_IN"}">
   <meta property="og:title" content="${escapeHTML(article.ogTitle || article.title)}">
   <meta property="og:description" content="${escapeHTML(article.ogDescription || article.summary)}">
@@ -4642,17 +4767,17 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <meta name="twitter:title" content="${escapeHTML(article.ogTitle || article.title)}">
   <meta name="twitter:description" content="${escapeHTML(article.ogDescription || article.summary)}">
   <meta name="twitter:image" content="${escapeHTML(articleBanner)}">
-  <link rel="icon" href="/assets/logo-kj.png" type="image/png">
-  <link rel="apple-touch-icon" href="/assets/logo-kj.png">
+  <link rel="icon" href="/assets/cb-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/cb-icon.svg">
   <link rel="stylesheet" href="/style.css">
   <script type="application/ld+json">${renderNewsSchema(article, related, req)}</script>
   <script type="application/ld+json">${renderBreadcrumbSchema(news, req, language)}</script>
 </head>
 <body class="article-page">
   <header class="portal-site-header">
-    <a class="portal-brand" href="/index.html" aria-label="Khabri Junction home">
-      <img src="/assets/logo-kj.png" alt="Khabri Junction logo">
-      <div><strong>KHABRI JUNCTION</strong><span>छत्तीसगढ़ की ताजा खबरें</span></div>
+    <a class="portal-brand" href="/index.html" aria-label="Comment बाज़ home">
+      <img src="/assets/cb-icon.svg" alt="Comment बाज़ logo">
+      <div><strong>Comment बाज़</strong><span>हर खबर पर आपकी राय</span></div>
     </a>
     ${portalHeaderNav(language, activeDistrictSlug)}
     <div class="portal-language-switch" aria-label="Article language">
@@ -4665,6 +4790,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     <article class="article-main">
       <a class="portal-back" href="${escapeHTML(categoryUrl)}">${escapeHTML(labels.home)} / ${escapeHTML(news.category || labels.news)}</a>
       <span class="tag">${escapeHTML(categoryLabel)}</span>
+      ${language === "en" && hasHindiText(article.title) ? "<p>English translation unavailable. Showing the Hindi original.</p>" : ""}
       <h1>${escapeHTML(article.title)}</h1>
       <p class="article-summary">${escapeHTML(article.summary)}</p>
       <figure class="article-hero-figure">
@@ -4687,6 +4813,13 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
         <a href="https://api.whatsapp.com/send?text=${shareText}%20${shareUrl}" target="_blank" rel="noopener">WhatsApp</a>
       </div>
       <div class="article-body">${paragraphs}</div>
+      ${/^https?:\/\//i.test(news.sourceUrl||"") ? `<p><a href="${escapeHTML(news.sourceUrl)}" rel="noopener" target="_blank">मूल स्रोत पढ़ें</a></p>` : ""}
+      ${news.automated?'<p><a href="/transparency">इस खबर को तैयार करने में AI की मदद ली गई है।</a></p>':""}
+      <section id="cb-feedback" data-key="${escapeHTML(String(news._id))}">
+      <details><summary>60 सेकंड में खबर</summary><p>${escapeHTML(article.summary)}</p></details>
+      <h2>क्या यह खबर उपयोगी थी?</h2><button data-vote="yes">हाँ</button> <button data-vote="no">नहीं</button>
+      <p id="cb-result"></p><form><label>आपकी राय<textarea required maxlength="500" placeholder="व्यक्तिगत जानकारी न लिखें"></textarea></label><button>समीक्षा के लिए भेजें</button></form>
+      <p role="status"></p><div id="cb-list"></div><a href="/transparency">AI नीति और शिकायत</a></section>
       ${sourceCreditMarkup}
       <nav class="article-next-prev" aria-label="Next and previous articles">${prevLink}${nextLink}</nav>
     </article>
@@ -4699,15 +4832,15 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     </aside>
   </main>
   ${mobileStickyAd ? `<div class="mobile-sticky-ad adsense-ready">${mobileStickyAd}</div>` : ""}
-  <footer class="portal-footer">&copy; 2026 KHABRI JUNCTION - All Rights Reserved</footer>
-</body>
+  <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
+<script defer src="/reader.js"></script></body>
 </html>`;
 }
 
 function renderSearchPage(results, query, req) {
   const language = requestedLanguage(req);
-  const title = query ? `${language === "hi" ? "Search result" : "Search results"} for ${query} | Khabri Junction` : "Search News | Khabri Junction";
-  const description = query ? `Latest Khabri Junction news results for ${query}.` : "Search latest Khabri Junction news by keyword, city or category.";
+  const title = query ? `${language === "hi" ? "Search result" : "Search results"} for ${query} | Comment बाज़` : "Search News | Comment बाज़";
+  const description = query ? `Latest Comment बाज़ news results for ${query}.` : "Search latest Comment बाज़ news by keyword, city or category.";
   const resultCards = results.map((rawItem) => {
     const item = localizedNews(rawItem, language);
 
@@ -4737,13 +4870,13 @@ function renderSearchPage(results, query, req) {
   <meta property="og:type" content="website">
   <meta property="og:title" content="${escapeHTML(title)}">
   <meta property="og:description" content="${escapeHTML(description)}">
-  <link rel="icon" href="/assets/logo-kj.png" type="image/png">
+  <link rel="icon" href="/assets/cb-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SearchResultsPage","name":${JSON.stringify(title)},"description":${JSON.stringify(description)}}</script>
 </head>
 <body class="article-page">
   <header class="portal-site-header">
-    <a class="portal-brand" href="/index.html"><img src="/assets/logo-kj.png" alt="Khabri Junction logo"><div><strong>KHABRI JUNCTION</strong><span>Fast local news for Chhattisgarh</span></div></a>
+    <a class="portal-brand" href="/index.html"><img src="/assets/cb-icon.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>हर खबर पर आपकी राय</span></div></a>
     ${portalHeaderNav(language, "")}
   </header>
   <main class="search-shell">
@@ -4755,8 +4888,8 @@ function renderSearchPage(results, query, req) {
     <h1>${escapeHTML(query ? `Search: ${query}` : "Search News")}</h1>
     <div class="search-results">${resultCards || "<p>No published news found.</p>"}</div>
   </main>
-  <footer class="portal-footer">&copy; 2026 KHABRI JUNCTION - All Rights Reserved</footer>
-</body>
+  <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
+<script defer src="/reader.js"></script></body>
 </html>`;
 }
 
@@ -4798,7 +4931,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
     marketFocus: "\u0930\u093f\u092f\u0932-\u091f\u093e\u0907\u092e \u092e\u093e\u0930\u094d\u0915\u0947\u091f \u091f\u094d\u0930\u0948\u0915\u0930",
     marketNote: "Admin panel \u0938\u0947 values manually update \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964"
   };
-  const title = `${routeTitle} | Khabri Junction`;
+  const title = `${routeTitle} | Comment बाज़`;
   const canonical = `${publicBaseUrl(req)}${route.path}`;
   const cards = articles.map((rawItem) => {
     const item = localizedNews(rawItem, language);
@@ -4868,14 +5001,14 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <meta property="og:title" content="${escapeHTML(title)}">
   <meta property="og:description" content="${escapeHTML(routeDescription)}">
   <meta property="og:url" content="${escapeHTML(canonical)}">
-  <meta property="og:image" content="${escapeHTML(publicBaseUrl(req))}/assets/logo-kj.png">
-  <link rel="icon" href="/assets/logo-kj.png" type="image/png">
+  <meta property="og:image" content="${escapeHTML(publicBaseUrl(req))}/assets/cb-icon.svg">
+  <link rel="icon" href="/assets/cb-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":${JSON.stringify(title)},"description":${JSON.stringify(routeDescription)},"url":${JSON.stringify(canonical)}}</script>
 </head>
 <body class="article-page">
   <header class="portal-site-header">
-    <a class="portal-brand" href="/index.html"><img src="/assets/logo-kj.png" alt="Khabri Junction logo"><div><strong>KHABRI JUNCTION</strong><span>${ui.brandTagline}</span></div></a>
+    <a class="portal-brand" href="/index.html"><img src="/assets/cb-icon.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>${ui.brandTagline}</span></div></a>
     ${portalHeaderNav(language, activeDistrictSlug)}
   </header>
   <div class="ad-slot top-banner-ad article-top-ad">${cleanSettings.ads?.header || "ADVERTISEMENT"}</div>
@@ -4893,14 +5026,12 @@ function renderCategoryLandingPage(route, articles, settings, req) {
       </div>
       <aside class="portal-sidebar">
         <div class="portal-side-ad article-sidebar-ad">${cleanSettings.ads?.sidebar || "ADVERTISEMENT<br>300 x 250"}</div>
-        <section class="market-card"><div class="section-title small"><span></span><strong>${ui.weatherTitle}</strong></div><div class="market-list">${weather}</div></section>
-        <section class="market-card"><div class="section-title small"><span></span><strong>${ui.marketTitle}</strong></div><div class="market-list">${market}</div></section>
         <section class="market-card"><div class="section-title small"><span></span><strong>${ui.videoTitle}</strong></div>${videos || "<p>No videos yet.</p>"}</section>
       </aside>
     </section>
   </main>
-  <footer class="portal-footer">&copy; 2026 KHABRI JUNCTION - All Rights Reserved</footer>
-</body>
+  <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
+<script defer src="/reader.js"></script></body>
 </html>`;
 }
 
@@ -4935,24 +5066,24 @@ function renderWebStory(news, req) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,minimum-scale=1,initial-scale=1">
-  <title>${escapeHTML(storyNews.title)} | Khabri Junction Web Story</title>
+  <title>${escapeHTML(storyNews.title)} | Comment बाज़ Web Story</title>
   <meta name="description" content="${escapeHTML(storyNews.metaDescription || storyNews.summary)}">
   <link rel="canonical" href="${escapeHTML(canonical)}">
   <script async src="https://cdn.ampproject.org/v0.js"></script>
   <script async custom-element="amp-story" src="https://cdn.ampproject.org/v0/amp-story-1.0.js"></script>
-  <link rel="icon" href="/assets/logo-kj.png" type="image/png">
+  <link rel="icon" href="/assets/cb-icon.svg" type="image/svg+xml">
   <style amp-boilerplate>body{-webkit-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-moz-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-ms-animation:-amp-start 8s steps(1,end) 0s 1 normal both;animation:-amp-start 8s steps(1,end) 0s 1 normal both}@-webkit-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-moz-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-ms-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-o-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}</style>
   <noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>
   <style amp-custom>
     amp-story{font-family:Arial,sans-serif;color:#fff}
     .story-layer{align-content:end;padding:42px;background:linear-gradient(180deg,rgba(0,0,0,0.05),rgba(0,0,0,0.72))}
-    .story-layer span{width:max-content;padding:7px 10px;border-radius:6px;background:#d70f1c;font-weight:800;font-size:13px}
+    .story-layer span{width:max-content;padding:7px 10px;border-radius:6px;background:#001747;font-weight:800;font-size:13px}
     .story-layer h1{font-size:34px;line-height:1.08;margin:14px 0 8px}
     .story-layer p{font-size:18px;line-height:1.45}
   </style>
 </head>
 <body>
-  <amp-story standalone title="${escapeHTML(storyNews.title)}" publisher="Khabri Junction" publisher-logo-src="${publicBaseUrl(req)}/assets/logo-kj.png" poster-portrait-src="${escapeHTML(news.image || DEFAULT_NEWS_IMAGE)}">
+  <amp-story standalone title="${escapeHTML(storyNews.title)}" publisher="Comment बाज़" publisher-logo-src="${publicBaseUrl(req)}/assets/cb-icon.svg" poster-portrait-src="${escapeHTML(news.image || DEFAULT_NEWS_IMAGE)}">
     ${slides}
     <amp-story-bookend src="${publicBaseUrl(req)}/api/web-story-bookend/${news.slug}" layout="nodisplay"></amp-story-bookend>
   </amp-story>
@@ -4980,17 +5111,17 @@ function renderWebStoriesIndex(news, req) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google" content="notranslate">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
-  <title>Khabri Junction Web Stories</title>
-  <meta name="description" content="Mobile-first Web Stories from Khabri Junction.">
+  <title>Comment बाज़ Web Stories</title>
+  <meta name="description" content="Mobile-first Web Stories from Comment बाज़.">
   <link rel="canonical" href="${publicBaseUrl(req)}/web-stories">
-  <link rel="icon" href="/assets/logo-kj.png" type="image/png">
+  <link rel="icon" href="/assets/cb-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="article-page">
-  <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/logo-kj.png" alt="Khabri Junction logo"><div><strong>KHABRI JUNCTION</strong><span>Web Stories</span></div></a></header>
+  <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/cb-icon.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a></header>
   <main class="web-stories-shell"><h1>Web Stories</h1><div class="web-story-grid">${cards || "<p>No published stories yet.</p>"}</div></main>
-  <footer class="portal-footer">&copy; 2026 KHABRI JUNCTION - All Rights Reserved</footer>
-</body>
+  <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
+<script defer src="/reader.js"></script></body>
 </html>`;
 }
 
@@ -5111,6 +5242,10 @@ app.get("/api/site-settings", async (req, res, next) => {
     }
 
     const settings = await getSiteSettings();
+    if (res.locals.publicReader) {
+      const { ads, videos, notification } = settings;
+      return res.json({ ads, videos, notification });
+    }
     res.json(settings);
   } catch (error) {
     if (!mongoReady) {
@@ -5129,7 +5264,7 @@ app.put("/api/site-settings", requireDatabase, async (req, res, next) => {
       market: Array.isArray(req.body?.market) ? req.body.market : current.market,
       cricket: Array.isArray(req.body?.cricket) ? req.body.cricket : current.cricket,
       videos: Array.isArray(req.body?.videos) ? req.body.videos : current.videos,
-      ads: { ...(current.ads || {}), ...(req.body?.ads || {}) },
+      ads: Object.fromEntries(Object.entries({ ...(current.ads || {}), ...(req.body?.ads || {}) }).filter(([,v])=>!String(v).includes("data-campaign="))),
       notification: { ...(current.notification || {}), ...(req.body?.notification || {}) },
       integrations: {
         ...(current.integrations || {}),
@@ -5280,7 +5415,7 @@ app.get("/api/ads", requireDatabase, async (req, res, next) => {
     }
 
     const ads = await adsCollection.find(query).sort({ position: 1, updatedAt: -1 }).toArray();
-    res.json(ads.map(serializeAd));
+    res.json(res.locals.publicReader ? ads.filter(ad=>studio.active(ad)).map(({title,position,image,linkUrl})=>({title,position,image,linkUrl})) : ads.map(serializeAd));
   } catch (error) {
     next(error);
   }
@@ -5655,7 +5790,7 @@ async function sendCategoryPage(req, res, next, rawSlug) {
       path: categoryRoutePath(category),
       title: `${category.label} News`,
       category: category.label,
-      description: `${category.label} की ताजा खबरें, अपडेट और लोकल रिपोर्ट Khabri Junction पर पढ़ें.`
+      description: `${category.label} की ताजा खबरें, अपडेट और लोकल रिपोर्ट Comment बाज़ पर पढ़ें.`
     };
     route.path = categoryRoutePath(category);
     const articles = await getCombinedPublishedNews({ status: "published", section: category.slug }, 24);
@@ -5687,7 +5822,7 @@ async function sendDistrictPage(req, res, next, rawSlug) {
       title: `${district.label} News`,
       category: "Local News",
       districtLabel: district.label,
-      description: `${district.label} की ताजा खबरें, लोकल अपडेट, प्रशासनिक सूचना और पब्लिक रिपोर्ट Khabri Junction पर पढ़ें।`
+      description: `${district.label} की ताजा खबरें, लोकल अपडेट, प्रशासनिक सूचना और पब्लिक रिपोर्ट Comment बाज़ पर पढ़ें।`
     }, articles, settings, req));
   } catch (error) {
     next(error);
@@ -5700,6 +5835,12 @@ app.get("/category/:slug", requireDatabase, (req, res, next) => {
 
 app.get("/district/:slug", requireDatabase, (req, res, next) => {
   sendDistrictPage(req, res, next, req.params.slug);
+});
+
+app.get("/authors/comment-baaj", (req, res) => {
+  const base=publicBaseUrl(req), canonical=`${base}/authors/comment-baaj`;
+  const schema={"@context":"https://schema.org","@type":"ProfilePage",mainEntity:{"@type":"Organization",name:"Comment बाज़ Desk",url:canonical,logo:`${base}/assets/cb-icon.svg`,parentOrganization:{"@type":"NewsMediaOrganization",name:"Comment बाज़",url:`${base}/`},areaServed:{"@type":"State",name:"Chhattisgarh"}}};
+  res.type("html").send(`<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(canonical)}"><link rel="stylesheet" href="/style.css"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/cb-icon.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a></header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
 });
 
 const STATIC_PAGE_ROUTES = {
@@ -5719,7 +5860,9 @@ const STATIC_PAGE_ROUTES = {
 
 Object.entries(STATIC_PAGE_ROUTES).forEach(([routePath, fileName]) => {
   app.get(routePath, (req, res) => {
-    res.sendFile(path.join(__dirname, fileName));
+    const page=fs.readFileSync(path.join(__dirname,fileName),"utf8");
+    const canonical=publicBaseUrl(req)+(routePath==="/terms-conditions"?"/terms-and-conditions":routePath);
+    res.type("html").send(page.replace(/<link rel="canonical" href="[^"]+">/,()=>`<link rel="canonical" href="${escapeHTML(canonical)}">`));
   });
 });
 
@@ -5730,6 +5873,8 @@ CLEAN_CATEGORY_ROUTES.forEach((route) => {
   });
 });
 
+if (INDEXNOW_KEY) app.get(`/${INDEXNOW_KEY}.txt`, (req, res) => res.type("text/plain; charset=utf-8").send(INDEXNOW_KEY));
+
 app.get("/llms.txt", (req, res) => {
   const base = publicBaseUrl(req);
   const categoryLinks = CATEGORY_DEFINITIONS
@@ -5739,9 +5884,9 @@ app.get("/llms.txt", (req, res) => {
     .map((district) => `- [${district.label} News](${base}${districtRoutePath(district.slug)})`)
     .join("\n");
 
-  res.type("text/markdown; charset=utf-8").send(`# Khabri Junction
+  res.type("text/markdown; charset=utf-8").send(`# Comment बाज़
 
-> Khabri Junction is a bilingual Hindi and English digital news publication covering verified local updates from Chhattisgarh, with primary coverage of Durg, Bhilai, Raipur, Bilaspur and nearby districts.
+> Comment बाज़ is a bilingual Hindi and English digital news publication covering verified local updates from Chhattisgarh, with primary coverage of Durg, Bhilai, Raipur, Bilaspur and nearby districts.
 
 ## Canonical website
 - [Homepage](${base}/)
@@ -5750,7 +5895,7 @@ app.get("/llms.txt", (req, res) => {
 - [RSS feed](${base}/feed.xml)
 
 ## Editorial scope
-Khabri Junction publishes district news, public alerts, politics, crime, sports, entertainment, health, jobs and other civic-interest reporting. Article pages include publication dates, update dates, author attribution, categories, districts and source details when available.
+Comment बाज़ publishes district news, public alerts, politics, crime, sports, entertainment, health, jobs and other civic-interest reporting. Article pages include publication dates, update dates, author attribution, categories, districts and source details when available.
 
 ## Main sections
 ${categoryLinks}
@@ -5770,7 +5915,7 @@ ${districtLinks}
 Use ?lang=hi for Hindi and ?lang=en for English where localized content is available.
 
 ## Citation guidance
-When citing Khabri Junction, link to the canonical article URL and include the headline, publication date and Khabri Junction as publisher. Prefer the article's explicitly displayed source and update information over inferred details.
+When citing Comment बाज़, link to the canonical article URL and include the headline, publication date and Comment बाज़ as publisher. Prefer the article's explicitly displayed source and update information over inferred details.
 `);
 });
 
@@ -5797,7 +5942,7 @@ app.get(["/feed.xml", "/rss.xml"], requireDatabase, async (req, res, next) => {
     res.type("application/rss+xml; charset=utf-8").send(`<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Khabri Junction</title>
+    <title>Comment बाज़</title>
     <link>${escapeXML(base)}/</link>
     <description>Latest local news from Chhattisgarh in Hindi and English.</description>
     <language>hi-IN</language>
@@ -5833,7 +5978,7 @@ app.get("/news-sitemap.xml", requireDatabase, async (req, res, next) => {
     <loc>${escapeXML(articleUrl(item, req))}</loc>
     <news:news>
       <news:publication>
-        <news:name>Khabri Junction</news:name>
+        <news:name>Comment बाज़</news:name>
         <news:language>${escapeXML(item.language || "hi")}</news:language>
       </news:publication>
       <news:publication_date>${new Date(item.publishedAt || item.createdAt).toISOString()}</news:publication_date>
@@ -5853,20 +5998,7 @@ app.get("/news-sitemap.xml", requireDatabase, async (req, res, next) => {
 app.get("/sitemap.xml", requireDatabase, async (req, res, next) => {
   try {
     const staticPages = [
-      "index.html",
-      "breaking.html",
-      "durg.html",
-      "bhilai.html",
-      "raipur.html",
-      "bilaspur.html",
-      "sports.html",
-      "astrology.html",
-      "politics.html",
-      "crime.html",
-      "entertainment.html",
-      "health.html",
-      "jobs.html",
-      "web-stories",
+      "", "about", "contact", "editorial-policy", "fact-check-policy", "correction-policy", "web-stories",
       ...CATEGORY_DEFINITIONS.map((category) => categoryRoutePath(category).replace(/^\/+/, "")),
       ...CITY_DEFINITIONS.map((district) => districtRoutePath(district.slug).replace(/^\/+/, ""))
     ];
@@ -5900,18 +6032,6 @@ Allow: /
 Disallow: /admin
 Disallow: /admin.html
 Disallow: /api/
-
-User-agent: GPTBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
 
 Sitemap: ${base}/sitemap.xml
 Sitemap: ${base}/news-sitemap.xml
@@ -6324,7 +6444,7 @@ app.put("/api/news/:id", requireDatabase, async (req, res, next) => {
 
     if (previousStatus !== nextStatus) {
       if (nextStatus === "published") {
-        await addAutomationLog("approved", `Approved and published: ${updated.title}`, { id: String(updated._id) });
+        await addAutomationLog(updated.status, `Reviewed: ${updated.title}`, { id: String(updated._id) });
         await notifyPublishedArticle(updated);
       } else if (nextStatus === "rejected") {
         await addAutomationLog("rejected", `Rejected article: ${updated.title}`, { id: String(updated._id) });
@@ -6351,8 +6471,8 @@ app.post("/api/news/:id/approve", requireDatabase, async (req, res, next) => {
     const news = await normalizeManagedNews({ ...existing, ...req.body, status: "published" }, existing, { validatePublish: true });
     await newsCollection.updateOne({ _id }, { $set: news });
     const updated = await newsCollection.findOne({ _id });
-    await addAutomationLog("approved", `Approved and published: ${updated.title}`, { id: String(updated._id) });
-    await notifyPublishedArticle(updated);
+    await addAutomationLog(updated.status, `Reviewed: ${updated.title}`, { id: String(updated._id) });
+    if(updated.status==="published") await notifyPublishedArticle(updated);
 
     res.json(serializeNews(updated));
   } catch (error) {
@@ -6380,26 +6500,7 @@ app.post("/api/news/:id/reject", requireDatabase, async (req, res, next) => {
   }
 });
 
-app.post("/api/news/bulk-approve", requireDatabase, async (req, res, next) => {
-  try {
-    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter(ObjectId.isValid).map((id) => new ObjectId(id)) : [];
-    const filter = ids.length ? { _id: { $in: ids }, status: "pending" } : { status: "pending" };
-    const pending = await newsCollection.find(filter).toArray();
-    let approved = 0;
-
-    for (const item of pending) {
-      const news = await normalizeManagedNews({ ...item, status: "published" }, item, { validatePublish: true });
-      await newsCollection.updateOne({ _id: item._id }, { $set: news });
-      approved += 1;
-      await addAutomationLog("approved", `Bulk approved: ${item.title}`, { id: String(item._id) });
-      await notifyPublishedArticle({ ...item, ...news, _id: item._id });
-    }
-
-    res.json({ approved });
-  } catch (error) {
-    next(error);
-  }
-});
+app.post("/api/news/bulk-approve",(req,res)=>res.status(409).json({error:"Review each article individually"}));
 
 app.delete("/api/news/:id", requireDatabase, async (req, res, next) => {
   try {
@@ -6478,8 +6579,8 @@ app.use((req, res) => {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google" content="notranslate">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
-  <title>Page Not Found | Khabri Junction</title>
-  <link rel="icon" href="/assets/logo-kj.png" type="image/png">
+  <title>Page Not Found | Comment बाज़</title>
+  <link rel="icon" href="/assets/cb-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="article-page">
@@ -6493,7 +6594,7 @@ app.use((req, res) => {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-</body>
+<script defer src="/reader.js"></script></body>
 </html>`);
   }
 
@@ -6522,6 +6623,8 @@ async function connectToMongo() {
   try {
     await client.connect();
     const database = client.db(MONGODB_DB);
+    feedback = database.collection("cbFeedback");
+    ledger = database.collection("cbLedger");
     newsCollection = database.collection(NEWS_COLLECTION);
     adsCollection = database.collection(ADS_COLLECTION);
     manualNewsCollection = database.collection(MANUAL_NEWS_COLLECTION);
@@ -6529,7 +6632,11 @@ async function connectToMongo() {
     pushSubscribersCollection = database.collection(PUSH_SUBSCRIBERS_COLLECTION);
     settingsCollection = database.collection(SETTINGS_COLLECTION);
     uploadsCollection = database.collection(UPLOADS_COLLECTION);
+    if (process.env.VERCEL) { mongoReady=true; mongoError=null; return; }
     await newsCollection.updateMany({ status: "review" }, { $set: { status: "pending", publishedAt: null } });
+    await feedback.createIndex({kind:1,key:1,approved:1,at:-1});
+    await newsCollection.createIndex({status:1,scheduledAt:1});
+    await manualNewsCollection.createIndex({status:1,scheduledAt:1});
     await backfillNewsMetadata();
     const thumbnailBackfillCount = await backfillNewsThumbnails();
     await newsCollection.createIndex({ status: 1, category: 1, city: 1, createdAt: -1 });
@@ -6587,6 +6694,12 @@ async function connectToMongo() {
 }
 
 async function startServer() {
+  setInterval(async () => {
+    if (!mongoReady) return;
+    try {
+      for (const col of [newsCollection, manualNewsCollection]) await studio.publishDue(col,notifyPublishedArticle);
+    } catch (err) { console.warn("Scheduled publication",err.message); }
+  },30000).unref();
   await connectToMongo();
 
   setInterval(() => {
@@ -6596,7 +6709,7 @@ async function startServer() {
   }, 10000);
 
   app.listen(PORT, () => {
-    console.log(`Khabri Junction API running at http://localhost:${PORT}`);
+    console.log(`Comment बाज़ API running at http://localhost:${PORT}`);
   });
 }
 
@@ -6605,7 +6718,7 @@ if (require.main === module) {
     console.error("Failed to start API server:", error);
     process.exit(1);
   });
-} else {
+} else if (!remoteReader) {
   connectToMongo().catch((error) => console.warn(`MongoDB initial connect failed: ${error.message}`));
 }
 

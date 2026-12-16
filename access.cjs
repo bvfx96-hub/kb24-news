@@ -1,0 +1,83 @@
+const crypto = require("node:crypto");
+const attempts = new Map();
+const sessions = new Map();
+const cookie = "__Host-kj";
+const digest = value => crypto.createHash("sha256").update(value).digest();
+const expired = (map, now) => {
+  for (const [key, item] of map) if (item.until <= now) map.delete(key);
+};
+setInterval(() => {
+  expired(attempts, Date.now());
+  expired(sessions, Date.now());
+}, 60000).unref();
+
+function sessionId(req) {
+  return req.headers.cookie?.split(/;\s*/).find(v => v.startsWith(cookie + "="))?.slice(cookie.length + 1);
+}
+
+function installAccess(app) {
+  app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    const id = sessionId(req);
+    const entry = sessions.get(id);
+    const user = entry?.until > Date.now() ? entry.user : null;
+    const path = req.path.toLowerCase().replace(/\/+$/, "");
+    const read = ["GET", "HEAD"].includes(req.method);
+    const deny = () => res.status(user ? 403 : 401).json({ error: "Access denied" });
+    if (!read && req.get("X-KJ-Request") !== "panel" &&
+        !(req.method === "POST" && ["/push/subscribe", "/news-analytics/click"].includes(path))) return deny();
+
+    if (path === "/session") {
+      if (read) return res.json({ user });
+      if (req.method === "DELETE") {
+        sessions.delete(id);
+        res.clearCookie(cookie, { secure: true, httpOnly: true, sameSite: "strict", path: "/" });
+        return res.sendStatus(204);
+      }
+      if (req.method !== "POST") return deny();
+      const now = Date.now();
+      const ip = req.ips.at(-1) || req.socket.remoteAddress;
+      let bucket = attempts.get(ip);
+      if (!bucket || bucket.until <= now) {
+        bucket = { count: 0, until: now + 600000 };
+        attempts.set(ip, bucket);
+      }
+      if (++bucket.count > 10) return res.status(429).json({ error: "Try again in 10 minutes" });
+      const { username, password } = req.body || {};
+      const admin = ["admin", "superadmin"].includes(username);
+      const expected = admin ? process.env.KJ_ADMIN_PASSWORD : process.env.KJ_REPORTER_PASSWORD;
+      if ((!admin && username !== "reporter") || !expected || expected.length < 16 ||
+          process.env.KJ_ADMIN_PASSWORD === process.env.KJ_REPORTER_PASSWORD ||
+          typeof password !== "string" || !crypto.timingSafeEqual(digest(expected), digest(password))) return deny();
+      attempts.delete(ip);
+      sessions.delete(id);
+      const token = crypto.randomBytes(32).toString("hex");
+      const account = { username, role: admin ? "superadmin" : "reporter", name: admin ? "Super Admin" : "News Reporter" };
+      const maxAge = 8 * 3600000;
+      sessions.set(token, { user: account, until: now + maxAge });
+      res.cookie(cookie, token, { maxAge, httpOnly: true, secure: true, sameSite: "strict", path: "/" });
+      return res.json({ user: account });
+    }
+    if (user?.role === "superadmin") return next();
+    res.locals.publicReader = true;
+    if (read && /^\/(?:taxonomy|site-settings|ads|uploads\/[^/]+|web-story-bookend\/[^/]+|search|news(?:\/(?:search|trending|(?:district|category)\/[^/]+))?)$/.test(path)) {
+      if (Object.values(req.query).some(value => typeof value !== "string")) return deny();
+      req.query.status = "published";
+      delete req.query.all;
+      delete req.query.includeAll;
+      return next();
+    }
+    if (req.method === "POST") {
+      if (["/push/subscribe", "/news-analytics/click"].includes(path)) return next();
+      if (user?.role === "reporter") {
+        if (path === "/uploads") return next();
+        if (["/news", "/manual-news"].includes(path)) {
+          req.body = { ...req.body, status: "pending", featured: false, trending: false, breaking: false, automated: false };
+          return next();
+        }
+      }
+    }
+    return deny();
+  });
+}
+module.exports = installAccess;
