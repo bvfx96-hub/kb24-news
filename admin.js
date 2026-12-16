@@ -393,14 +393,15 @@ function validateNewsEditorItem(item, options = {}) {
   }
 
   if (options.focusFirst !== false && errors.length) {
+    document.querySelectorAll("#newsForm .field-tabs button")[!category.trim() || (districtRequired && !item.city) ? 3 : 0].click();
     if (!headline.trim()) {
-      fields.newsTitle.focus();
+      fields.newsTitleHi.focus();
     } else if (!category.trim()) {
       fields.newsCategory.focus();
     } else if (districtRequired && !String(item.city || "").trim()) {
       fields.newsCity?.focus();
     } else if (body.trim().length < 100) {
-      fields.newsBody.focus();
+      fields.newsBodyHi.focus();
     }
   }
 
@@ -502,6 +503,7 @@ function statusMeta(status = "pending") {
     return { key, label: "REJECTED", text: "Rejected", icon: "!" };
   }
 
+  if (key === "scheduled") return {key,label:"SCHEDULED",text:"Scheduled",icon:""};
   if (key === "draft") {
     return { key, label: "DRAFT", text: "Draft", icon: "" };
   }
@@ -575,6 +577,7 @@ function setAccess(isAllowed) {
 
   if (isAllowed) {
     applyRoleAccess();
+    switchPanel();
     fields.loginError.textContent = "";
     showStatus(isReporter()
       ? "Reporter panel open. Aap news submit kar sakte hain; publish Super Admin karega."
@@ -658,18 +661,16 @@ function loadState() {
   }
 }
 
-function publishState() {
-  if (!requireSuperAdmin("Publish changes")) {
-    return;
-  }
-
+async function publishState(){
+  if(!isSuperAdmin())return;
   syncTopStory();
-  syncTicker();
-  saveLocalState("Saved locally. Publishing to MongoDB...");
-
-  Promise.all([publishTopStoryToApi(), publishNewsListToApi()])
-    .then(() => saveLocalState("Published to MongoDB. Open or refresh index.html to see changes."))
-    .catch((error) => showStatus(`Saved locally, but MongoDB publish failed: ${error.message}`));
+  if(!state.topStory.enabled || !state.topStory.title)return showStatus('Enable the top story and add a title.', 'error');
+  try{
+    await publishTopStoryToApi();
+    saveLocalState();
+    showSavedOutcome(state.topStory,'Top story saved.');
+    loadDashboard();
+  }catch(e){showStatus(e.message,'error')}
 }
 
 function friendlyErrorMessage(message) {
@@ -762,7 +763,7 @@ function setAdminLoading(isLoading, message = "Backend se data load ho raha hai.
 }
 
 function escapeHTML(value) {
-  return String(value || "")
+  return String(value ?? "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
@@ -806,6 +807,7 @@ function openNewsEditorPanel(mode = "Edit news") {
   if (fields.newsEditorMode) {
     fields.newsEditorMode.textContent = mode;
   }
+  document.getElementById("newsForm").startWriting();
   document.body.classList.add("news-editor-modal-open");
 }
 
@@ -1022,7 +1024,7 @@ function renderAutomationSettings(settings) {
 
   const enabledText = settings.enabled ? "Enabled" : "Paused";
   const enabledClass = settings.enabled ? "status-good" : "status-warn";
-  const openAiText = settings.openAIConfigured ? "Connected" : "API key missing";
+  const openAiText = settings.openAIConfigured ? "Key configured" : "API key missing";
   const openAiClass = settings.openAIConfigured ? "status-good" : "status-warn";
   const runText = settings.running ? "Running now" : settings.lastRunStatus || "never-run";
   const sourceStats = Array.isArray(settings.sourceStats) ? settings.sourceStats : [];
@@ -1121,6 +1123,7 @@ function renderDashboard(report = {}) {
 }
 
 async function loadDashboard() {
+  if (!isSuperAdmin()) return;
   if (!fields.dashboardStats) return;
 
   try {
@@ -1703,7 +1706,7 @@ async function loadSubscribers() {
         </div>`;
       fields.subscriberList.appendChild(card);
     });
-    showStatus(`Subscribers loaded: ${Number(result.active || 0)} active / ${Number(result.total || 0)} total.`);
+
   } catch (error) {
     showStatus(`Subscriber load failed: ${error.message}`);
   }
@@ -2075,17 +2078,17 @@ function newsPayload(item, overrides = {}) {
 async function loadStateFromApi() {
   if (isReporter()) return;
   try {
-    const news = await apiRequest("/api/news?all=true");
+    const news = await apiRequest("/api/news?all=true&limit=300");
     const featured = news.find((item) => item.featured && item.status === "published");
 
     if (featured) {
       state.topStory = apiToTopStory(featured);
     }
 
-    state.news = news.filter((item) => !item.featured).map(apiToAdminItem);
+    state.news = news.map(apiToAdminItem);
     fillTopStory();
     renderNewsList();
-    showStatus("MongoDB connected. News loaded from database.");
+    showStatus("News loaded • "+news.length+" items");
     saveLocalState();
   } catch (error) {
     showStatus(`MongoDB API not connected. Using browser fallback. ${error.message}`);
@@ -2128,38 +2131,13 @@ async function publishTopStoryToApi() {
   fillTopStory();
 }
 
-async function publishNewsListToApi() {
-  const savedNews = [];
-
-  for (const item of state.news) {
-    if (!item.title) {
-      continue;
-    }
-
-    const saved = item._id
-      ? await apiRequest(`/api/news/${item._id}`, {
-          method: "PUT",
-          body: JSON.stringify(newsPayload(item))
-        })
-      : await apiRequest("/api/news", {
-          method: "POST",
-          body: JSON.stringify(newsPayload(item))
-        });
-
-    savedNews.push(apiToAdminItem(saved));
-  }
-
-  state.news = savedNews;
-  renderNewsList();
-}
-
 function syncTopStory() {
   state.topStory = {
     _id: state.topStory._id,
     enabled: fields.topEnabled.checked,
     kicker: fields.topKicker.value.trim(),
     kickerHi: fields.topKickerHi.value.trim(),
-    title: fields.topTitle.value.trim(),
+    title: fields.topTitle.value.trim() || fields.topTitleHi.value.trim(),
     titleHi: fields.topTitleHi.value.trim(),
     summary: fields.topSummary.value.trim(),
     summaryHi: "",
@@ -2236,11 +2214,11 @@ function fillNewsForm(index) {
   fields.newsStatus.value = item.status || "published";
   fields.newsImage.value = item.sourceImage || item.optimizedThumbnail || item.aiThumbnail || item.image || "";
   fields.newsImage.dataset.original = item.sourceImage || item.optimizedThumbnail || item.aiThumbnail || item.image || "";
-  fields.newsTitle.value = item.title || "";
+  fields.newsTitle.value = item.titleEn || (!item.titleHi ? item.title : "") || "";
   fields.newsTitleHi.value = item.titleHi || "";
-  fields.newsSummary.value = item.summary || "";
+  fields.newsSummary.value = item.summaryEn || (!item.summaryHi ? item.summary : "") || "";
   fields.newsSummaryHi.value = item.summaryHi || "";
-  fields.newsBody.value = item.body || "";
+  fields.newsBody.value = item.bodyEn || (!item.bodyHi ? item.body : "") || "";
   fields.newsBodyHi.value = item.bodyHi || "";
   fields.newsBreaking.checked = Boolean(item.breaking);
   fields.newsFeatured.checked = Boolean(item.featured);
@@ -2248,7 +2226,7 @@ function fillNewsForm(index) {
   showPublishResult((item.status || "pending") === "published" ? item : null);
   setReporterFieldAccess();
   openNewsEditorPanel("Edit AI news");
-  fields.newsTitle.focus();
+  fields.newsTitleHi.focus();
 }
 
 async function saveNewsItem(event) {
@@ -2256,9 +2234,9 @@ async function saveNewsItem(event) {
   const submitButton = fields.newsFormSubmit;
   const detectedCategory = detectCategory(`${fields.newsTitle.value} ${fields.newsSummary.value} ${fields.newsBody.value} ${fields.newsTag.value}`);
   const category = fields.newsCategory.value || detectedCategory;
-  const titleInput = fields.newsTitle.value.trim() || fields.newsTitleHi.value.trim();
-  const summaryInput = fields.newsSummary.value.trim() || fields.newsSummaryHi.value.trim();
-  const bodyInput = fields.newsBody.value.trim() || fields.newsBodyHi.value.trim();
+  const titleInput = fields.newsTitleHi.value.trim() || fields.newsTitle.value.trim();
+  const summaryInput = fields.newsSummaryHi.value.trim() || fields.newsSummary.value.trim();
+  const bodyInput = fields.newsBodyHi.value.trim() || fields.newsBody.value.trim();
   const sourceLanguage = hasHindiText(`${titleInput} ${summaryInput} ${bodyInput}`) ? "hi" : "en";
 
   const item = {
@@ -2269,13 +2247,13 @@ async function saveNewsItem(event) {
     image: fields.newsImage.value.trim() || fallbackImage,
     sourceImage: fields.newsImage.value.trim(),
     title: titleInput,
-    titleEn: sourceLanguage === "en" ? titleInput : "",
+    titleEn: fields.newsTitle.value.trim(),
     titleHi: fields.newsTitleHi.value.trim(),
     summary: summaryInput,
-    summaryEn: sourceLanguage === "en" ? summaryInput : "",
+    summaryEn: fields.newsSummary.value.trim(),
     summaryHi: fields.newsSummaryHi.value.trim(),
     body: bodyInput,
-    bodyEn: sourceLanguage === "en" ? bodyInput : "",
+    bodyEn: fields.newsBody.value.trim(),
     bodyHi: fields.newsBodyHi.value.trim(),
     status: isReporter() ? "pending" : (fields.newsStatus.value || "pending"),
     breaking: isReporter() ? false : fields.newsBreaking.checked,
@@ -2298,7 +2276,7 @@ async function saveNewsItem(event) {
     return;
   }
 
-  const index = Number(fields.editingIndex.value);
+  const index = Number(fields.editingIndex.value || -1);
   const existing = Number.isInteger(index) && index >= 0 ? state.news[index] : null;
   const currentImage = fields.newsImage.value.trim();
   const originalImage = fields.newsImage.dataset.original || "";
@@ -2332,10 +2310,12 @@ async function saveNewsItem(event) {
         });
 
     savedItem = apiToAdminItem(saved);
+    savedItem.sourceNumbers ??= existing?.sourceNumbers;
 
     if (existing) {
       state.news[index] = savedItem;
     } else {
+      queueFind.value="";pageNumber=0;
       state.news.unshift(savedItem);
     }
 
@@ -2438,7 +2418,7 @@ async function updateNewsItem(index, overrides, message, options = {}) {
           body: JSON.stringify(newsPayload(updatedItem, overrides))
         });
 
-    state.news[index] = apiToAdminItem(saved);
+    state.news[index] = {...apiToAdminItem(saved),sourceNumbers:saved.sourceNumbers??item.sourceNumbers};
 
     if (state.news[index].status==="scheduled") showStatus("Scheduled");
     else if ((state.news[index].status || "pending") === "published") {
@@ -2483,6 +2463,7 @@ function updateReviewTabs() {
 }
 
 function setReviewTab(status) {
+  pageNumber=0;
   activeStatusFilter = status;
   renderNewsList();
 }
@@ -2572,7 +2553,7 @@ function closePreview() {
 }
 
 async function autoTranslateCurrentNews() {
-  const index = Number(fields.editingIndex.value);
+  const index = Number(fields.editingIndex.value || -1);
   const item = Number.isInteger(index) && index >= 0 ? state.news[index] : null;
 
   if (!item?._id) {
@@ -2587,7 +2568,7 @@ async function autoTranslateCurrentNews() {
       method: "POST",
       body: JSON.stringify({ force: true })
     });
-    state.news[index] = apiToAdminItem(saved);
+    state.news[index] = {...apiToAdminItem(saved),sourceNumbers:saved.sourceNumbers??item.sourceNumbers};
     fillNewsForm(index);
     renderNewsList();
     showStatus(saved.translationStatus === "complete"
@@ -2601,7 +2582,7 @@ async function autoTranslateCurrentNews() {
 }
 
 async function runThumbnailAction(action) {
-  const index = Number(fields.editingIndex.value);
+  const index = Number(fields.editingIndex.value || -1);
   const item = Number.isInteger(index) && index >= 0 ? state.news[index] : null;
 
   if (!item?._id) {
@@ -2624,7 +2605,7 @@ async function runThumbnailAction(action) {
       }),
       loadingMessage: action === "use-source" ? "Source image thumbnail ban raha hai..." : "AI thumbnail generate ho raha hai..."
     });
-    state.news[index] = apiToAdminItem(saved);
+    state.news[index] = {...apiToAdminItem(saved),sourceNumbers:saved.sourceNumbers??item.sourceNumbers};
     fillNewsForm(index);
     renderNewsList();
     showStatus(action === "use-source" ? "Source image thumbnail applied." : "AI thumbnail generated.", "success");
@@ -2678,82 +2659,18 @@ async function bulkApprovePending() {
 function renderNewsList() {
   fields.newsList.innerHTML = "";
   updateReviewTabs();
-  const visibleNews = state.news
+  const query=queueFind.value.trim().toLowerCase();
+  const matches = state.news
     .map((item, index) => ({ item, index }))
-    .filter(({ item }) => (item.status || "pending") === activeStatusFilter);
-
-  if (!visibleNews.length) {
-    fields.newsList.innerHTML = `<div class="news-item"><strong>No ${escapeHTML(activeStatusFilter)} news found.</strong><p>Items will appear here after AI automation or admin edits.</p></div>`;
-    return;
-  }
-
-  visibleNews.forEach(({ item, index }) => {
-    const row = document.createElement("article");
-    row.className = "news-item";
-    const status = item.status || "pending";
-    const stateBadge = `<span class="news-item-state ${escapeHTML(status)}">${status === "published" ? "✓" : status === "rejected" ? "!" : "…" } ${escapeHTML(status.toUpperCase())}</span>`;
-    const articleLink = status === "published" && item.articleUrl
-      ? `<a class="ghost-btn" href="${escapeHTML(item.articleUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square"></i> View Article</a>`
-      : "";
-    const districtLabel = item.district || districtLabelFromValue(item.city) || "";
-    const superAdminActions = isSuperAdmin()
-      ? `
-        <button class="primary-btn" type="button" data-approve="${index}"><i class="fa-solid fa-check"></i> Approve & Publish</button>
-        <button class="ghost-btn" type="button" data-pending="${index}"><i class="fa-solid fa-clock"></i> Pending</button>
-        <button class="danger-btn" type="button" data-reject="${index}"><i class="fa-solid fa-ban"></i> Reject</button>
-        <button class="ghost-btn" type="button" data-breaking="${index}"><i class="fa-solid fa-bolt"></i> Breaking</button>
-        <button class="ghost-btn" type="button" data-top="${index}"><i class="fa-solid fa-star"></i> Top</button>
-        <button class="ghost-btn" type="button" data-trending="${index}"><i class="fa-solid fa-arrow-trend-up"></i> Trend</button>
-        <button class="danger-btn" type="button" data-delete="${index}"><i class="fa-solid fa-trash"></i> Delete</button>
-      `
-      : `<span class="reporter-note"><i class="fa-solid fa-user-pen"></i> Reporter edit only, approval Super Admin karega.</span>`;
-    row.innerHTML = `
-      <span>${escapeHTML(item.categoryBadge || item.tag || item.category || "UPDATE")}</span>
-      <div class="news-item-head">
-        <strong>${escapeHTML(item.title || "Untitled news")}</strong>
-        ${stateBadge}
-      </div>
-      <div class="news-item-meta">
-        <small class="status-${escapeHTML(status)}">${escapeHTML(status.toUpperCase())}</small>
-        <small>${escapeHTML(item.category || "Breaking")}</small>
-        ${districtLabel ? `<small>${escapeHTML(districtLabel)}</small>` : ""}
-        ${item.sourceCredit || item.sourceName ? `<small>SOURCE ${escapeHTML(item.sourceCredit || item.sourceName)}</small>` : ""}
-        ${item.thumbnailStatus ? `<small>THUMB ${escapeHTML(item.thumbnailStatus.toUpperCase())}</small>` : ""}
-        ${item.sourcePublishedAt ? `<small>RSS ${escapeHTML(formatDateTime(item.sourcePublishedAt))}</small>` : ""}
-        ${Number.isFinite(Number(item.freshnessScore)) ? `<small>FRESH ${Number(item.freshnessScore)}</small>` : ""}
-        ${item.translationStatus ? `<small>TRANS ${escapeHTML(item.translationStatus.toUpperCase())}</small>` : ""}
-        ${item.breaking ? "<small>BREAKING</small>" : ""}
-        ${item.trending ? "<small>TRENDING</small>" : ""}
-        ${item.featured ? "<small>TOP STORY</small>" : ""}
-      </div>
-      <p>${escapeHTML(item.summary || item.body || "No summary added.")}</p>
-      <div class="item-actions">
-        <button class="ghost-btn" type="button" data-preview="${index}"><i class="fa-solid fa-eye"></i> Preview</button>
-        <button class="ghost-btn" type="button" data-edit="${index}"><i class="fa-solid fa-pen"></i> Edit</button>
-        <button class="primary-btn" type="button" data-approve="${index}"><i class="fa-solid fa-check"></i> Approve & Publish</button>
-        <button class="ghost-btn" type="button" data-pending="${index}"><i class="fa-solid fa-clock"></i> Pending</button>
-        <button class="danger-btn" type="button" data-reject="${index}"><i class="fa-solid fa-ban"></i> Reject</button>
-        <button class="ghost-btn" type="button" data-breaking="${index}"><i class="fa-solid fa-bolt"></i> Breaking</button>
-        <button class="ghost-btn" type="button" data-top="${index}"><i class="fa-solid fa-star"></i> Top</button>
-        <button class="ghost-btn" type="button" data-trending="${index}"><i class="fa-solid fa-arrow-trend-up"></i> Trend</button>
-        ${articleLink}
-        <button class="danger-btn" type="button" data-delete="${index}"><i class="fa-solid fa-trash"></i> Delete</button>
-      </div>
-    `;
-    const stateBadgeNode = row.querySelector(".news-item-state");
-    if (stateBadgeNode) {
-      stateBadgeNode.textContent = `${status === "published" ? "✓" : status === "rejected" ? "!" : "…"} ${status.toUpperCase()}`;
-    }
-    fields.newsList.appendChild(row);
-  });
-}
-
-function renderNewsList() {
-  fields.newsList.innerHTML = "";
-  updateReviewTabs();
-  const visibleNews = state.news
-    .map((item, index) => ({ item, index }))
-    .filter(({ item }) => (item.status || "pending") === activeStatusFilter);
+    .filter(({ item }) => (item.status || "pending") === activeStatusFilter)
+    .filter(({item:n})=>[n.title,n.titleHi,n.city,n.district,n.sourceName,n.category].join(" ").toLowerCase().includes(query));
+  const size=queueSize();
+  const pages=Math.max(1,Math.ceil(matches.length/size));
+  pageNumber=Math.min(pageNumber,pages-1);
+  document.querySelector('#queuePage').textContent=(pageNumber+1)+' / '+pages;
+  document.querySelector('#prevPage').disabled=pageNumber===0;
+  document.querySelector('#nextPage').disabled=pageNumber>=pages-1;
+  const visibleNews=matches.slice(pageNumber*size,(pageNumber+1)*size);
 
   if (!visibleNews.length) {
     fields.newsList.innerHTML = `<div class="news-item"><strong>No ${escapeHTML(activeStatusFilter)} news found.</strong><p>Items will appear here after AI automation or admin edits.</p></div>`;
@@ -2778,7 +2695,7 @@ function renderNewsList() {
         <button class="ghost-btn" type="button" data-trending="${index}"><i class="fa-solid fa-arrow-trend-up"></i> Trend</button>
         <button class="danger-btn" type="button" data-delete="${index}"><i class="fa-solid fa-trash"></i> Delete</button>
       `
-      : `<span class="reporter-note"><i class="fa-solid fa-user-pen"></i> Reporter edit only, approval Super Admin karega.</span>`;
+      : `<span class="reporter-note"><i class="fa-solid fa-user-pen"></i> Sent for review</span>`;
     row.innerHTML = `
       <span>${escapeHTML(item.categoryBadge || item.tag || item.category || "UPDATE")}</span>
       <div class="news-item-head">
@@ -2806,6 +2723,17 @@ function renderNewsList() {
         ${superAdminActions}
       </div>
     `;
+    const actions=row.querySelector('.item-actions');
+    if(isReporter())actions.querySelector('[data-edit]')?.remove();
+    const more=document.createElement('details');
+    more.innerHTML='<summary>Details & actions</summary>';
+    more.append(row.querySelector('.news-item-meta'),row.querySelector('p'));
+    const extras=document.createElement('div');extras.className='item-actions';
+    for(const btn of actions.querySelectorAll('[data-breaking],[data-top],[data-trending],[data-delete],[data-pending]'))extras.append(btn);
+    if(status==='pending')extras.querySelector('[data-pending]')?.remove();
+    if(status==='published')actions.querySelector('[data-approve]')?.remove();
+    if(status==='rejected')actions.querySelector('[data-reject]')?.remove();
+    more.append(extras);row.append(more);
     fields.newsList.appendChild(row);
   });
 }
@@ -3096,6 +3024,119 @@ function bindEvents() {
     }
   });
 }
+
+// Keep actual input elements mounted across views so files and draft text survive.
+function organizeForm(id,groups){
+  const form=document.getElementById(id);
+  const grid=form.querySelector('.form-grid');
+  const tabs=document.createElement('div');
+  tabs.className='field-tabs';grid.before(tabs);
+  const sections=Object.entries(groups).map(([label,selector])=>{
+    const nodes=[...form.querySelectorAll(selector)];
+    const button=document.createElement('button');
+    button.type='button';button.textContent=label;tabs.append(button);
+    return {nodes,button};
+  });
+  function choose(i){
+    sections.forEach(({nodes,button},j)=>{
+      for(const node of nodes)node.hidden=i!==j;
+      button.setAttribute('aria-pressed',String(i===j));
+    });
+    form.scrollTop=0;
+  }
+  sections.forEach(({button,nodes},i)=>{
+    button.onclick=()=>choose(i);
+    for(const node of nodes)node.addEventListener('invalid',()=>choose(i),true);
+  });
+  form.startWriting=()=>choose(0);
+  choose(0);
+}
+organizeForm('siteSettings',{
+ 'Content':'.form-grid>label:has(#weatherSettings,#marketSettings,#videoSettings)',
+ 'Ad slots':'.form-grid>label:has(#headerAdCode,#sidebarAdCode,#articleAdCode,#footerAdCode)',
+ 'Alerts':'.form-grid>label:has(#notificationTitle,#notificationDescription)'
+});
+organizeForm('topStory',{
+ 'Story':'.form-grid>label:has(#topTitle,#topTitleHi,#topBody,#topSummary)',
+ 'Image & tags':'.form-grid>label:has(#topKicker,#topKickerHi,#topImage)'
+});
+organizeForm('newsForm',{
+ 'हिंदी':'.form-grid>label:has(#newsTitleHi,#newsSummaryHi,#newsBodyHi)',
+ 'English':'.form-grid>label:has(#newsTitle,#newsSummary,#newsBody)',
+ 'Photo':'.stock-tools,.thumbnail-tools,.form-grid>label:has(#newsImage,#newsUpload)',
+ 'Settings':'.form-grid>label:has(#newsTag,#newsCategory,#newsCity),.inline-checks'
+});
+organizeForm('manualNewsForm',{
+ 'हिंदी':'.form-grid>label:has(#manualTitleHi,#manualSummaryHi,#manualBodyHi)',
+ 'English':'.form-grid>label:has(#manualTitleEn,#manualSummaryEn,#manualBodyEn)',
+ 'Photo & SEO':'.form-grid>label:has(#manualImage,#manualUpload,#manualSlug,#manualMetaTitle,#manualMetaDescription)',
+ 'Settings':'.form-grid>label:has(#manualCategory,#manualCity),.inline-checks'
+});
+const adGrid=document.querySelector('#adForm .form-grid');
+adGrid.append(...document.querySelectorAll('#adForm>label'));
+organizeForm('adForm',{
+ 'Campaign':'.form-grid>label:has(#adTitle,#adPosition,#adTarget,#adEnabled,#adLinkUrl)',
+ 'Banner':'.form-grid>label:has(#adImage,#adUpload,#adCode)',
+ 'Billing':'.form-grid>label:has(#clientName,#fee,#paid,#startDay,#endDay)'
+});
+for(const id of ['manualCms','adManager']){
+  const section=document.getElementById(id),form=section.querySelector('form'),list=section.querySelector('.news-list');
+  const toggle=document.createElement('button');toggle.className='ghost-btn';
+  section.querySelector('.panel-head').append(toggle);
+  const view=listing=>{
+    form.hidden=listing;list.hidden=!listing;toggle.textContent=listing?'Editor':'List';
+    section.querySelector('.editor-layout').classList.toggle('listing',listing);
+  };
+  toggle.onclick=()=>view(!form.hidden);
+  section.querySelector('.panel-head button').addEventListener('click',()=>{view(false);form.startWriting()});
+  list.addEventListener('click',e=>{
+    if(e.target.closest('[data-ad-edit],[data-manual-edit]')){view(false);form.startWriting()}
+  });
+  view(false);
+}
+
+const picker=document.querySelector('#panelPicker');
+const queueFind=document.querySelector('#queueFind');
+const queueSize=()=>innerWidth<700?(innerHeight<640?1:2):innerWidth<=1000?3:innerHeight<800?4:6;
+let previousSize=queueSize(),pageNumber=0;
+window.addEventListener('resize',()=>{
+  const next=queueSize();
+  if(next===previousSize)return;
+  pageNumber=Math.floor(pageNumber*previousSize/next);
+  previousSize=next;
+  if(!document.body.classList.contains('locked'))renderNewsList();
+});
+queueFind.oninput=()=>{pageNumber=0;renderNewsList()};
+document.querySelector('#prevPage').onclick=()=>{pageNumber=Math.max(0,pageNumber-1);renderNewsList()};
+document.querySelector('#nextPage').onclick=()=>{pageNumber++;renderNewsList()};
+document.querySelector('#saveNotes').onclick=()=>{syncTicker();saveLocalState('Saved on this device')};
+function switchPanel(){
+  if(document.body.classList.contains('locked'))return;
+  const links=Array.from(document.querySelectorAll('.admin-sidebar nav a')).filter(a=>!a.hidden);
+  const selected=links.find(a=>a.hash&&a.hash===location.hash)||links.find(a=>a.hash===(isReporter()?'#newsEditor':'#dashboardPanel'));
+  if(!selected)return;
+  picker.replaceChildren(...links.map(a=>new Option(a.textContent.trim(),a.getAttribute('href'))));
+  picker.value=selected.hash;
+  for(const a of links)a.setAttribute('aria-current',a===selected?'page':'false');
+  for(const panel of document.querySelectorAll('.admin-main>.panel'))panel.hidden='#'+panel.id!==selected.hash;
+  document.querySelector('.desk-tools').open=false;
+  closeNewsEditorPanel();
+  window.scrollTo(0,0);
+  if(isSuperAdmin() && selected.hash==="#dashboardPanel" && document.querySelector("#dashboardStats strong"))loadDashboard();
+  if(selected.hash==='#ticker'){
+    const list=document.querySelector('#liveHeadlines');
+    fetch('/updates.json').then(r=>r.json()).then(rows=>list.replaceChildren(...rows.map(n=>{
+      const li=document.createElement('li');li.textContent=n.titleHi||n.title;return li;
+    }))).catch(()=>list.textContent='Feed unavailable');
+  }
+}
+picker.onchange=()=>location.href=picker.value;
+window.addEventListener('hashchange',switchPanel);
+document.querySelector('.admin-sidebar nav').onclick=e=>{
+  const link=e.target.closest('a');
+  if(link?.hash){e.preventDefault();history.pushState(null,'',link.hash);switchPanel()}
+};
+
 
 populateCmsTaxonomy();
 bindEvents();

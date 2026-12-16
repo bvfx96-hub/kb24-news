@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="admin.css?v=cb1" />
+  <link rel="stylesheet" href="admin.css?v=desk6" />
 </head>
 <body class="locked">
   <section class="login-screen" id="loginScreen">
     <form class="login-card" id="adminLoginForm">
-      <img src="assets/cb-icon.svg" alt="Comment बाज़ logo">
+      <img src="/assets/cb-amber.svg" alt="Comment बाज़ logo">
       <span>Secure access</span>
       <h1>Admin Login</h1>
       <label>
@@ -27,7 +27,7 @@
       <p class="login-error" id="loginError"></p>
       <button class="primary-btn" type="submit"><i class="fa-solid fa-lock-open"></i> Open Admin Panel</button>
       <small class="login-hint">Superadmin full access, Reporter draft submission only.</small>
-      <a href="index.html">Back to website</a>
+      <a href="/">Back to website</a>
     </form>
   </section>
 
@@ -41,14 +41,14 @@
 
   <aside class="admin-sidebar">
     <div class="admin-brand">
-      <img src="assets/cb-icon.svg" alt="Comment बाज़ logo">
+      <img src="/assets/cb-amber.svg" alt="Comment बाज़ logo">
       <div>
         <strong>Comment बाज़</strong>
         <span>Admin Panel</span>
       </div>
     </div>
 
-    <nav aria-label="Admin sections">
+    <select id="panelPicker" aria-label="Choose workspace"></select><nav aria-label="Admin sections">
       <a href="#dashboardPanel" data-superadmin-only><i class="fa-solid fa-chart-line"></i> Dashboard</a>
       <a href="#topStory" data-superadmin-only><i class="fa-solid fa-bolt"></i> Top Story</a>
       <a href="#ticker" data-superadmin-only><i class="fa-solid fa-lines-leaning"></i> Breaking Ticker</a>
@@ -58,27 +58,27 @@
       <a href="#siteSettings" data-superadmin-only><i class="fa-solid fa-sliders"></i> Site Settings</a>
       <a href="#notificationPanel" data-superadmin-only><i class="fa-solid fa-bell"></i> Notifications</a>
       <a href="#automationPanel" data-superadmin-only><i class="fa-solid fa-robot"></i> AI Automation</a>
-      <a href="index.html"><i class="fa-solid fa-house"></i> Website Preview</a>
+      <a href="/"><i class="fa-solid fa-house"></i> Website Preview</a>
     </nav>
   </aside>
 
   <main class="admin-main">
     <header class="admin-header">
       <div>
-        <p>Website editor</p>
-        <h1>News Update Panel <span class="role-badge" id="adminRoleBadge">Admin</span></h1>
+        
+        <h1>News Desk <span class="role-badge" id="adminRoleBadge">Admin</span></h1>
       </div>
       <div class="admin-actions">
         <button class="primary-btn" id="cb-open" data-superadmin-only type="button">रिपोर्ट और समीक्षा</button><button class="ghost-btn" id="logoutAdmin" type="button"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
-        <button class="ghost-btn" id="resetAll" type="button" data-superadmin-only><i class="fa-solid fa-rotate-left"></i> Reset</button>
+        <details data-superadmin-only class="desk-tools"><summary>More</summary><div>        <button class="ghost-btn" id="resetAll" type="button" data-superadmin-only><i class="fa-solid fa-rotate-left"></i> Reset</button>
         <button class="danger-btn" id="clearAllPosts" type="button" data-superadmin-only><i class="fa-solid fa-trash-can"></i> Delete All Posts</button>
-        <button class="primary-btn" id="publishAll" type="button" data-superadmin-only><i class="fa-solid fa-floppy-disk"></i> Publish Changes</button>
+</div></details>
       </div>
     </header>
 
     <div class="status-line" id="statusLine" data-tone="info">
       <span class="status-line-icon" aria-hidden="true">i</span>
-      <span class="status-line-text" id="statusLineText">Changes save in this browser and show on index.html preview.</span>
+      <span class="status-line-text" id="statusLineText">Connecting to news desk…</span>
     </div>
 
     <section class="panel dashboard-panel" id="dashboardPanel" data-superadmin-only>
@@ -174,7 +174,7 @@
           <input id="topImage" type="url" placeholder="https://images.unsplash.com/...">
         </label>
       </div>
-    </section>
+            <button class="primary-btn" id="publishAll" type="button" data-superadmin-only><i class="fa-solid fa-floppy-disk"></i> Publish Top Story</button></section>
 
     <section class="panel" id="ticker" data-superadmin-only>
       <div class="panel-head">
@@ -184,10 +184,10 @@
         </div>
       </div>
       <label>
-        Ticker lines
+        Live headlines come from published articles. These notes are local to this browser.
         <textarea id="tickerLines" rows="5" placeholder="Write one breaking update per line"></textarea>
       </label>
-    </section>
+    <button class="ghost-btn" id="saveNotes">Save notes</button><ol id="liveHeadlines"></ol></section>
 
     <section class="panel site-settings-panel" id="siteSettings" data-superadmin-only>
       <div class="panel-head">
@@ -483,7 +483,7 @@
 
       <div class="editor-layout">
         <form class="news-form" id="newsForm">
-          <fieldset><legend>फोटो खोजें</legend><input id="cb-keyword" placeholder="उदाहरण • library"><button type="button" id="cb-stock">Pexels / Pixabay</button><p>मूल लाइसेंस जाँचकर डाउनलोड और अपलोड करें। समीक्षा में क्रेडिट दर्ज करें।</p></fieldset>
+          <details class="stock-tools"><summary>फोटो खोजें</summary><input id="cb-keyword" placeholder="उदाहरण • library"><button type="button" id="cb-stock">Pexels / Pixabay</button><p>मूल लाइसेंस जाँचकर डाउनलोड और अपलोड करें। समीक्षा में क्रेडिट दर्ज करें।</p></details>
           <input id="editingIndex" type="hidden">
           <div class="editor-modal-head">
             <div>
@@ -600,6 +600,7 @@
           <div class="publish-result" id="publishResult" hidden></div>
         </form>
 
+        <div class="queue-tools"><input id="queueFind" type="search" placeholder="Search title, city or source" aria-label="Search news"><button id="prevPage" aria-label="Previous page">‹</button><output id="queuePage"></output><button id="nextPage" aria-label="Next page">›</button></div>
         <div class="news-list" id="newsList" aria-live="polite"></div>
       </div>
     </section>
@@ -622,6 +623,6 @@
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/desk.js"></script><script src="admin.js?v=cb1"></script>
+  <script src="/desk.js"></script><script src="admin.js?v=desk6"></script>
 </body>
 </html>
