@@ -4633,3 +4633,22 @@ body .news-card .tag{color:white;background:#001747}
   body.article-page .portal-brand span {font-size:11px}
   body.article-page .portal-card :is(h2,h3),body.article-page .portal-list-item h3 {font-size:17px;line-height:24px;font-weight:600}
 }
+
+/* One accessible, published-only news ribbon for both home layouts. */
+body .news-flash{display:none!important}
+.cb-newsline{display:flex;align-items:center;background:#1a1a1b;color:#fff;font:600 14px/1.5 "Noto Sans Devanagari UI",system-ui,sans-serif;max-width:100%;overflow:hidden}
+.cb-newsline[hidden]{display:none}
+.cb-newsline strong{padding:7px 12px;background:#ffa000;color:#141414;white-space:nowrap}
+.cb-newsline button{width:40px;align-self:stretch;background:none;color:white;border:0;cursor:pointer;font-weight:bold}
+.cb-window{min-width:0;flex:1;overflow:hidden}
+.cb-scroll,.cb-scroll>div{display:flex;align-items:center;width:max-content}
+.cb-scroll>div{min-width:100vw}
+.cb-scroll{animation:cb-slide 40s linear infinite}
+.cb-scroll a{color:#fff;white-space:nowrap;text-decoration:none;flex:1;padding:5px 16px}
+.cb-scroll a:before{content:"";display:inline-block;width:6px;height:6px;background:#ffb622;border-radius:50%;margin:0 12px 2px 0}
+.cb-scroll a:hover{color:#ffcb5c}
+.cb-window:hover .cb-scroll,.cb-newsline.paused .cb-scroll{animation-play-state:paused}
+.cb-window:focus-within .cb-scroll{animation:none}
+.cb-window:focus-within,.cb-newsline.paused .cb-window{overflow-x:auto;scrollbar-width:none}
+@keyframes cb-slide{to{transform:translateX(-50%)}}
+@media(max-width:760px){.cb-newsline{font-size:13px}.cb-newsline strong{padding:7px 9px}}

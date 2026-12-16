@@ -90,7 +90,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="style.css?v=compact2" />
+  <link rel="stylesheet" href="style.css?v=updates3" />
 </head>
 <body>
   <div class="site-loader" id="siteLoader">
@@ -647,8 +647,13 @@
   <script>
     const compactView = matchMedia("(max-width: 760px)");
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=compact2" : "/script.js?v=cb1";
+    entry.src = compactView.matches ? "/mobile.js?v=updates3" : "/script.js?v=cb1";
     entry.async = false;
+    entry.onload=()=>{
+      const headlines=document.createElement('script');
+      headlines.src='/headlines.js?v=3';
+      document.head.append(headlines);
+    };
     document.head.appendChild(entry);
     compactView.addEventListener("change", () => location.reload());
   </script>

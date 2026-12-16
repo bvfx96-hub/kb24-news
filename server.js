@@ -284,6 +284,75 @@ app.use((req, res, next) => {
   next();
 });
 
+// A Vercel reader can use the existing Render feed without database credentials.
+// Forward only published content, never requests, credentials or administrative writes.
+const remoteReader = Boolean(process.env.VERCEL && !process.env.MONGODB_URI);
+let publicFeed;
+async function renderFeed(){
+  if(publicFeed?.until>Date.now())return publicFeed.promise;
+  const promise=fetch("https://kj24-news.onrender.com/api/news?status=published&limit=60",{
+    signal:AbortSignal.timeout(10000)
+  }).then(async r=>{
+    if(!r.ok)throw Error("News feed unavailable");
+    const items=await r.json();
+    return items.filter(n=>n.status==="published" && n.slug)
+      .map(n=>{
+        const {reviewNotes,review,translationError,...article}=n;
+        return article;
+      });
+  }).catch(err=>{publicFeed=null;throw err});
+  publicFeed={promise,until:Date.now()+30000};
+  return promise;
+}
+
+app.get("/updates.json",async(req,res)=>{
+  try{
+    const recent=async col=>col.find({status:"published"},{projection:{
+      title:1,titleHi:1,titleEn:1,slug:1,category:1,categorySlug:1,city:1,publishedAt:1,createdAt:1
+    }}).sort({publishedAt:-1,createdAt:-1}).limit(12).toArray();
+    if(!remoteReader && !mongoReady)await connectToMongo();
+    const feed=remoteReader?await renderFeed():(await Promise.all([recent(newsCollection),recent(manualNewsCollection)])).flat();
+    const seen=new Set();
+    const stamp=n=>Date.parse(n.publishedAt||n.createdAt)||0;
+    const result=[];
+    for(const n of [...feed].sort((a,b)=>stamp(b)-stamp(a))){
+      if(!n.slug||seen.has(n.slug))continue;
+      seen.add(n.slug);
+      result.push({title:n.title,titleHi:n.titleHi,titleEn:n.titleEn,url:articlePath(n)});
+      if(result.length===8)break;
+    }
+    res.set("Cache-Control","public,max-age=15,s-maxage=20").json(result);
+  }catch{res.status(503).json([])}
+});
+
+if(remoteReader){
+  const fromFeed=fn=>async(req,res,next)=>{
+    try{await fn(await renderFeed(),req,res,next)}
+    catch{res.status(503).send("समाचार सेवा अभी उपलब्ध नहीं है।")}
+  };
+  const search=(items,q)=>items.filter(n=>[n.title,n.titleHi,n.titleEn,n.summary,n.body].join(" ").toLowerCase().includes(String(q||"").toLowerCase()));
+  app.get(["/api/news","/api/search","/api/news/search"],fromFeed((items,req,res)=>{
+    const {city,categorySlug,q,limit}=req.query;
+    res.json(search(items,q).filter(n=>(!city||n.city===city)&&(!categorySlug||n.categorySlug===categorySlug)).slice(0,Math.min(60,Number(limit)||50)));
+  }));
+  app.get("/search",fromFeed((items,req,res)=>res.send(renderSearchPage(search(items,req.query.q),String(req.query.q||""),req))));
+  app.get("/web-stories",fromFeed((items,req,res)=>res.send(renderWebStoriesIndex(items,req))));
+  app.get(["/category/:category/:slug","/news/:slug","/web-stories/:slug"],fromFeed((items,req,res)=>{
+    const article=items.find(n=>n.slug===req.params.slug);
+    if(!article)return res.status(404).send("खबर उपलब्ध नहीं है।");
+    if(req.path.startsWith("/web-stories/"))return res.send(renderWebStory(article,req));
+    res.send(renderArticlePage(article,items.filter(n=>n!==article).slice(0,4),req)
+      .replace(/<section id="cb-feedback"[\s\S]*?<\/section>/,''));
+  }));
+  app.get(["/category/:slug","/district/:slug"],fromFeed((items,req,res)=>{
+    const slug=req.params.slug,city=req.path.startsWith("/district/");
+    const info=city?districtDefinitionFromValue(slug):categoryFromValue(slug);
+    if(!info)return res.sendStatus(404);
+    const list=items.filter(n=>city?n.city===slug:n.categorySlug===slug||(slug==="breaking"&&n.breaking));
+    res.send(renderCategoryLandingPage({path:req.path,title:info.label,category:city?"Local News":info.label,description:info.label+" समाचार"},list,{},req));
+  }));
+}
+
 function renderHomepage(req) {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const base = publicBaseUrl(req);
@@ -304,7 +373,7 @@ app.get("/:legacy.html", (req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|portal-news|script|policy-language|reader|desk|mobile)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|portal-news|script|policy-language|reader|desk|mobile|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
     return publicFiles(req, res, next);
   }
   next();
@@ -6563,6 +6632,7 @@ async function connectToMongo() {
     pushSubscribersCollection = database.collection(PUSH_SUBSCRIBERS_COLLECTION);
     settingsCollection = database.collection(SETTINGS_COLLECTION);
     uploadsCollection = database.collection(UPLOADS_COLLECTION);
+    if (process.env.VERCEL) { mongoReady=true; mongoError=null; return; }
     await newsCollection.updateMany({ status: "review" }, { $set: { status: "pending", publishedAt: null } });
     await feedback.createIndex({kind:1,key:1,approved:1,at:-1});
     await newsCollection.createIndex({status:1,scheduledAt:1});
@@ -6648,7 +6718,7 @@ if (require.main === module) {
     console.error("Failed to start API server:", error);
     process.exit(1);
   });
-} else {
+} else if (!remoteReader) {
   connectToMongo().catch((error) => console.warn(`MongoDB initial connect failed: ${error.message}`));
 }
 
