@@ -1508,52 +1508,33 @@ section {
 }
 
 .policy-header {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+  display: flex;
   align-items: center;
-  gap: 16px;
-  min-height: 132px;
-  padding: 20px clamp(16px, 4vw, 60px);
-  color: #fff;
-  background:
-    linear-gradient(135deg, rgba(21, 24, 31, 0.96), rgba(45, 10, 14, 0.92)),
-    url("https://images.unsplash.com/photo-1495020689067-958852a7765e?q=80&w=1400&auto=format&fit=crop") center/cover;
-  box-shadow: 0 14px 32px rgba(19, 24, 33, 0.18);
+  gap: 10px;
+  padding: 10px max(14px, (100% - 1080px)/2);
+  background: #061c44;
+  border-bottom: 3px solid #ffbf00;
 }
-
 .policy-header::before {
   content: "";
-  display: block;
-  width: 82px;
-  height: 82px;
-  border: 3px solid #fff;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
-  background: #fff url("assets/logo-kj.png") center/contain no-repeat;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+  background: url("/assets/cb-round.svg") center/contain no-repeat;
 }
-
 .policy-header::after {
-  content: "KHABRI JUNCTION";
-  justify-self: start;
-  color: #fff;
-  font-size: clamp(1.2rem, 3vw, 2rem);
+  content: "Comment बाज़";
+  color: white;
+  font-size: 21px;
   font-weight: 800;
-  line-height: 1;
 }
-
 .policy-header a {
-  justify-self: end;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 7px;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
-  font-weight: 800;
+  order: 1;
+  margin-left: auto;
+  color: #ffcf32;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 9px 0;
 }
 
 .policy-wrap {
@@ -1567,18 +1548,7 @@ section {
   box-shadow: 0 18px 48px rgba(19, 24, 33, 0.1);
 }
 
-.policy-wrap::before {
-  content: "KHABRI JUNCTION";
-  display: inline-flex;
-  width: fit-content;
-  margin-bottom: 14px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  color: #fff;
-  background: var(--red);
-  font-size: 0.74rem;
-  font-weight: 800;
-}
+
 
 .policy-wrap h1 {
   margin: 0 0 12px;
@@ -1672,7 +1642,7 @@ section {
 }
 
 .policy-page::after {
-  content: "© 2026 KHABRI JUNCTION - All Rights Reserved";
+  content: "© 2026 Comment बाज़ - All Rights Reserved";
   display: block;
   padding: 16px;
   color: #b8c0cc;
@@ -3423,26 +3393,10 @@ body.ads-pending .mobile-sticky-ad:not(.adsense-ready) {
     gap: 12px;
   }
 
-  .policy-header {
-    grid-template-columns: auto 1fr;
-    min-height: 112px;
-    padding: 16px;
-  }
-
-  .policy-header::before {
-    width: 64px;
-    height: 64px;
-  }
-
-  .policy-header::after {
-    font-size: 1.15rem;
-  }
-
-  .policy-header a {
-    grid-column: 1 / -1;
-    justify-self: stretch;
-    justify-content: center;
-  }
+  .policy-header { gap: 6px; padding: 8px 10px; }
+  .policy-header::before { width: 34px; height: 34px; }
+  .policy-header::after { font-size: 16px; }
+  .policy-header a { font-size: 12px; max-width: 44%; text-align: right; }
 
   .policy-wrap {
     width: min(100% - 22px, 1080px);
@@ -4682,3 +4636,9 @@ body .news-flash{display:none!important}
 }
 .unfilled-card,
 .section-block:has(.unfilled-card):not(:has(article:not(.unfilled-card))) { display:none !important; }
+
+.policy-page .policy-wrap h1 {font-size:clamp(26px,3vw,36px)}
+.policy-page .policy-wrap h2 {font-size:clamp(19px,2vw,23px)}
+.policy-page .policy-wrap, .policy-site-footer {overflow-wrap:anywhere}
+.policy-page .policy-language-switch {width:fit-content; margin:12px auto}
+.policy-page .policy-wrap {margin-top:12px}

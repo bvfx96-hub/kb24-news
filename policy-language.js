@@ -1,5 +1,15 @@
 (function () {
   const TEXT = {
+    "Comment बाज़ offers digital ad spaces for local businesses, coaching centres, real estate, services, public campaigns, events and brand promotions targeting Chhattisgarh readers.": "Comment बाज़ पर विज्ञापन देकर छत्तीसगढ़ के पाठकों तक पहुँचें। यहाँ आप अपने कारोबार, कोचिंग सेंटर, प्रॉपर्टी, सेवाओं, जन अभियान या कार्यक्रम का प्रचार कर सकते हैं।",
+    "Available Spaces": "विज्ञापन कहाँ दिखेंगे?",
+    "Header banner and responsive display placements.": "पेज के ऊपर बैनर और स्क्रीन के आकार के अनुसार दिखने वाले विज्ञापन।",
+    "Article, sidebar and footer campaign areas.": "खबरों के बीच, साइडबार में और पेज के नीचे।",
+    "Sponsored updates or video placements where clearly labelled.": "प्रायोजित पोस्ट या वीडियो, जिन पर प्रायोजित होने का स्पष्ट उल्लेख होगा।",
+    "Ad Standards": "विज्ञापन के नियम",
+    "We do not accept misleading, illegal, hateful, adult, unsafe or deceptive promotional material. Sponsored content must be clearly distinguishable from editorial news.": "हम भ्रामक, गैरकानूनी, नफ़रत फैलाने वाले, वयस्क, असुरक्षित या धोखाधड़ी वाले विज्ञापन स्वीकार नहीं करते। प्रायोजित सामग्री की पहचान साफ़ होनी चाहिए ताकि पाठक उसे समाचार से अलग पहचान सकें।",
+    "Booking": "विज्ञापन बुक करें",
+    "Call": "फ़ोन करें",
+    "or email": "या ईमेल करें",
     "Back to Comment बाज़": "कमेंट बाज़ पर वापस जाएं",
     "About Us": "हमारे बारे में",
     "Contact Us": "संपर्क करें",
@@ -276,6 +286,7 @@
       ".policy-wrap h1",
       ".policy-wrap h2",
       ".policy-wrap p",
+      "[data-booking]",
       ".policy-wrap li",
       ".policy-links strong",
       ".policy-links a",
@@ -286,7 +297,7 @@
     ].join(",");
 
     document.querySelectorAll(selector).forEach((node) => {
-      if (node.closest("script") || node.querySelector("input, textarea, select, button")) return;
+      if (node.closest("script") || node.querySelector("input, textarea, select, button, a, [data-booking]")) return;
       const text = normalizeText(node.textContent);
       if (!text || text.includes("@") || text.startsWith("+91")) return;
       node.dataset.staticLangText = "true";
