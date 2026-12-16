@@ -226,6 +226,15 @@ const app = express();
 app.disable("x-powered-by");
 const client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
 app.set("trust proxy", true);
+app.disable("x-powered-by");
+const protection=require("./protection.cjs");
+app.use((req,res,next)=>{
+  if(req.secure)res.set("Strict-Transport-Security","max-age=31536000");
+  if(/^\/admin(?:\.html)?\/?$/i.test(req.path)){
+    res.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' https://kj24-news.onrender.com; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
+  }
+  next();
+});
 
 let newsCollection;
 let adsCollection;
@@ -240,6 +249,9 @@ let automationRunning = false;
 let automationTask;
 
 app.use(cors({ origin: ["https://kj24-news.vercel.app", "https://kj24-news.onrender.com"] }));
+app.use(protection.allowWrites);
+app.use("/api/uploads",express.json({limit:"11mb"}));
+app.use("/api/session",express.json({limit:"4kb"}));
 app.use(express.json({ limit: "30mb" }));
 app.use(express.urlencoded({ extended: false, limit: "30mb" }));
 
@@ -257,7 +269,41 @@ app.use((req, res, next) => {
 });
 
 require("./access.cjs")(app);
+app.locals.recordLogin=(entry)=>{
+  if(settingsCollection)settingsCollection.updateOne({_id:"login-history"},{$push:{logins:{$each:[entry],$slice:-30}}},{upsert:true}).catch(()=>console.warn("Login history unavailable"));
+};
+app.get("/api/login-history",requireDatabase,async(req,res,next)=>{
+  try{res.json((await settingsCollection.findOne({_id:"login-history"}))?.logins?.reverse()||[])}catch(e){next(e)}
+});
 const reportCheck=require("./report-check.js");
+app.get('/api/editor/media',requireDatabase,async(req,res,next)=>{
+  try{
+    const page=Math.max(0,Math.min(5000,parseInt(req.query.page,10)||0));
+    const rows=await uploadsCollection.find({},{projection:{filename:1,originalName:1,createdAt:1}})
+      .sort({_id:-1}).skip(page*12).limit(13).toArray();
+    res.json({more:rows.length>12,items:rows.slice(0,12).map(r=>({name:r.originalName||r.filename,url:'/api/uploads/'+r._id}))});
+  }catch(e){next(e)}
+});
+app.get('/api/editor/export',requireDatabase,async(req,res,next)=>{
+  const {once}=require('node:events');
+  const {EJSON}=require('mongodb').BSON;
+  const abort=new AbortController();
+  res.on('close',()=>abort.abort());
+  try{
+    res.attachment('comment-baaz-'+new Date().toISOString().slice(0,10)+'.ndjson');
+    res.type('application/x-ndjson');
+    let count=0;
+    for(const collection of [newsCollection,manualNewsCollection,adsCollection,uploadsCollection]){
+      for await(const document of collection.find({}).batchSize(5)){
+        if(res.destroyed)return;
+        const row=EJSON.stringify({collection:collection.collectionName,document},{relaxed:false});
+        if(!res.write(row+'\n'))await once(res,'drain',{signal:abort.signal});
+        count++;
+      }
+    }
+    res.end(JSON.stringify({complete:true,count})+'\n');
+  }catch(e){if(res.headersSent)res.destroy();else if(!res.destroyed)next(e)}
+});
 const studio = require("./studio.cjs");
 const publisher = studio.googleSettings(process.env);
 app.get('/ads.txt',(req,res)=>{
@@ -348,6 +394,18 @@ app.get("/updates.json",async(req,res)=>{
   }catch{res.status(503).json([])}
 });
 
+async function publicSettings(device){
+  if(!remoteReader){
+    const {ads,videos,notification}=await getSiteSettings(device);
+    return {ads:readerAds(ads),videos,notification};
+  }
+  try{
+    const result=await fetch("https://kj24-news.onrender.com/api/site-settings?device="+device,{signal:AbortSignal.timeout(4500),redirect:"error"});
+    if(!result.ok)throw Error();
+    const {ads,videos,notification}=await result.json();
+    return {ads:ads||{},videos:Array.isArray(videos)?videos:[],notification};
+  }catch{return {ads:{},videos:[]}}
+}
 if(remoteReader){
   const fromFeed=fn=>async(req,res,next)=>{
     try{await fn(await renderFeed(),req,res,next)}
@@ -360,11 +418,12 @@ if(remoteReader){
   }));
   app.get("/search",fromFeed((items,req,res)=>res.send(renderSearchPage(search(items,req.query.q),String(req.query.q||""),req))));
   app.get("/web-stories",fromFeed((items,req,res)=>res.send(renderWebStoriesIndex(items,req))));
-  app.get(["/category/:category/:slug","/news/:slug","/web-stories/:slug"],fromFeed((items,req,res)=>{
+  app.get(["/category/:category/:slug","/news/:slug","/web-stories/:slug"],fromFeed(async(items,req,res)=>{
     const article=items.find(n=>n.slug===req.params.slug);
     if(!article)return res.status(404).send("खबर उपलब्ध नहीं है।");
     if(req.path.startsWith("/web-stories/"))return res.send(renderWebStory(article,req));
-    res.send(renderArticlePage(article,items.filter(n=>n!==article).slice(0,4),req)
+    res.set("Cache-Control","private, no-store");
+    res.send(renderArticlePage(article,items.filter(n=>n!==article).slice(0,4),req,{},await publicSettings(readerDevice(req)))
       .replace(/<section id="cb-feedback"[\s\S]*?<\/section>/,''));
   }));
   app.get(["/category/:slug","/district/:slug"],fromFeed((items,req,res)=>{
@@ -2342,13 +2401,16 @@ function adHtml(ad) {
   return "";
 }
 
-async function activeAdsByPosition() {
+function readerDevice(req) {
+  return /mobile|android|iphone|ipad/i.test(req.get("user-agent")||"")?"mobile":"desktop";
+}
+async function activeAdsByPosition(device) {
   if (!adsCollection) {
     return {};
   }
 
   const ads = await adsCollection.find({ enabled: true }).sort({ updatedAt: -1 }).toArray();
-  return ads.filter(ad=>studio.active(ad)).reduce((acc, ad) => {
+  return ads.filter(ad=>studio.active(ad)&&(!device||!ad.target||ad.target==="all"||ad.target===device)).reduce((acc, ad) => {
     if (!acc[ad.position]) {
       acc[ad.position] = adHtml(ad);
     }
@@ -2523,9 +2585,9 @@ function defaultSiteSettings() {
   };
 }
 
-async function getSiteSettings() {
+async function getSiteSettings(device) {
   const existing = await settingsCollection.findOne({ _id: "site" });
-  const dynamicAds = await activeAdsByPosition();
+  const dynamicAds = await activeAdsByPosition(device);
 
   if (existing) {
     const defaults = defaultSiteSettings();
@@ -5249,16 +5311,13 @@ app.get("/api/automation/logs", requireDatabase, async (req, res, next) => {
 
 app.get("/api/site-settings", async (req, res, next) => {
   try {
-    if (!mongoReady || !settingsCollection) {
-      if(res.locals.publicReader)return res.json({ads:{},videos:[]});
-      return res.json(normalizeSiteSettings(defaultSiteSettings()));
+    if(res.locals.publicReader || req.query.device){
+      const device=["desktop","mobile"].includes(req.query.device)?req.query.device:readerDevice(req);
+      if(!remoteReader && !mongoReady)await connectToMongo();
+      return res.json(await publicSettings(device));
     }
-
+    if(!mongoReady || !settingsCollection)return res.json(normalizeSiteSettings(defaultSiteSettings()));
     const settings = await getSiteSettings();
-    if (res.locals.publicReader) {
-      const { ads, videos, notification } = settings;
-      return res.json({ ads:readerAds(ads), videos, notification });
-    }
     res.json(settings);
   } catch (error) {
     if (!mongoReady) {
@@ -5534,38 +5593,12 @@ app.get("/assets/uploads/:filename", requireDatabase, async (req, res, next) => 
   }
 });
 
-app.post("/api/uploads", async (req, res, next) => {
+app.post("/api/uploads", requireDatabase, async (req,res,next)=>{
   try {
-    const dataUrl = normalizeText(req.body?.dataUrl);
-    const originalName = normalizeText(req.body?.filename || "upload.png");
-    const match = dataUrl.match(/^data:(image\/(?:png|jpe?g|webp|gif));base64,([\s\S]+)$/i);
-
-    if (!match) {
-      return res.status(400).json({ error: "valid image dataUrl is required" });
-    }
-
-    const extByMime = { "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/webp": "webp", "image/gif": "gif" };
-    const ext = extByMime[match[1].toLowerCase()] || path.extname(originalName).replace(".", "") || "png";
-    const uploadDir = path.join(__dirname, "assets", "uploads");
-    fs.mkdirSync(uploadDir, { recursive: true });
-    const filename = `${Date.now()}-${hashValue(originalName).slice(0, 8)}.${ext}`;
-    const filePath = path.join(uploadDir, filename);
-    const imageBuffer = Buffer.from(match[2], "base64");
-    fs.writeFileSync(filePath, imageBuffer);
-    let apiUrl = "";
-
-    if (uploadsCollection) {
-      const uploadResult = await uploadsCollection.insertOne({
-        filename,
-        originalName,
-        mimeType: match[1].toLowerCase(),
-        data: imageBuffer.toString("base64"),
-        size: imageBuffer.length,
-        createdAt: new Date()
-      });
-      apiUrl = `/api/uploads/${uploadResult.insertedId}`;
-    }
-
+    const file=await protection.photo(req.body?.dataUrl);
+    const filename=file.filename;
+    const uploadResult=await uploadsCollection.insertOne({...file,originalName:path.basename(String(req.body?.filename||filename)).slice(0,180),createdAt:new Date()});
+    const apiUrl='/api/uploads/'+uploadResult.insertedId;
     const url = `/assets/uploads/${filename}`;
     const absoluteUrl = new URL(url, publicBaseUrl(req)).toString();
     const primaryUrl = apiUrl || url;
@@ -6156,7 +6189,8 @@ app.get("/news/:slug", requireDatabase, async (req, res, next) => {
     await incrementAnalytics(news, "view");
     const related = await findRelatedNews(news, 4);
     const adjacent = await findAdjacentNews(news);
-    const settings = await getSiteSettings();
+    res.set("Cache-Control","private, no-store");
+    const settings = await getSiteSettings(readerDevice(req));
     res.type("html").send(renderArticlePage(news, related, req, adjacent, settings));
   } catch (error) {
     next(error);
@@ -6180,7 +6214,8 @@ app.get("/category/:category/:slug", requireDatabase, async (req, res, next) => 
     await incrementAnalytics(news, "view");
     const related = await findRelatedNews(news, 4);
     const adjacent = await findAdjacentNews(news);
-    const settings = await getSiteSettings();
+    res.set("Cache-Control","private, no-store");
+    const settings = await getSiteSettings(readerDevice(req));
     res.type("html").send(renderArticlePage(news, related, req, adjacent, settings));
   } catch (error) {
     next(error);
@@ -6203,7 +6238,8 @@ app.get("/:category/:slug", requireDatabase, async (req, res, next) => {
     await incrementAnalytics(news, "view");
     const related = await findRelatedNews(news, 4);
     const adjacent = await findAdjacentNews(news);
-    const settings = await getSiteSettings();
+    res.set("Cache-Control","private, no-store");
+    const settings = await getSiteSettings(readerDevice(req));
     res.type("html").send(renderArticlePage(news, related, req, adjacent, settings));
   } catch (error) {
     next(error);

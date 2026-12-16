@@ -15,6 +15,8 @@
     "fast-xml-parser": "^4.5.0",
     "mongodb": "^6.5.0",
     "node-cron": "^3.0.3",
+    "otpauth": "9.4.1",
+    "sharp": "0.34.5",
     "web-push": "3.6.7"
   }
 }

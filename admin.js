@@ -596,11 +596,18 @@ async function startPanel(method = "GET") {
     headers: { "Content-Type": "application/json", "X-KJ-Request": "panel" },
     body: method === "POST" ? JSON.stringify({
       username: fields.loginUsername.value.trim(),
-      password: fields.loginPassword.value
+      otp: document.querySelector("#loginOtp").value, password: fields.loginPassword.value
     }) : undefined
   });
   const result = await response.json();
+  if(result.otp){
+    document.querySelector("#otpLabel").hidden=false;
+    document.querySelector("#loginOtp").focus();
+    throw Error("Authenticator का नया 6 अंकों का कोड डालें।");
+  }
   if (!response.ok) throw new Error(response.status === 429 ? result.error : "Login failed");
+  document.querySelector("#loginOtp").value="";
+  document.querySelector("#otpLabel").hidden=true;
   currentAdminUser = result.user;
   fields.loginPassword.value = "";
   setAccess(Boolean(currentAdminUser));
@@ -632,6 +639,7 @@ async function logoutAdmin() {
     const response = await fetch("/api/session", { method: "DELETE", headers: { "X-KJ-Request": "panel" } });
     if (!response.ok) throw new Error();
     localStorage.removeItem(ADMIN_STORAGE_KEY);
+    for(const k of Object.keys(sessionStorage))if(k.startsWith("cb-recovery:"))sessionStorage.removeItem(k);
     location.reload();
   } catch {
     showStatus("Logout failed. Please retry.", "error");
@@ -1269,6 +1277,7 @@ async function uploadAndFill(input, targetField, label) {
   try {
     const uploaded = await uploadImage(file);
     targetField.value = uploaded.url;
+    targetField.dispatchEvent(new Event("input",{bubbles:true}));
     input.value = "";
     showStatus(`${label} uploaded. Ab Save dabayein.`, "success");
     showToast(`${label} uploaded`, "success", "Save News Item dabane par article update ho jayega.");
@@ -1510,6 +1519,7 @@ async function saveManualNews(event) {
       body: JSON.stringify(manualPayload(uploadedUrl)),
       loadingMessage: "Manual news save ho raha hai..."
     });
+    clearRecovery(fields.manualNewsForm);
     if ((saved.status || "draft") === "published") {
       showStatus("Manual news published. Homepage priority is active.", "success");
       showToast("Article published successfully", "success", saved.titleHi || saved.title || "");
@@ -2326,6 +2336,7 @@ async function saveNewsItem(event) {
           body: JSON.stringify(newsPayload(item))
         });
 
+    clearRecovery(document.getElementById("newsForm"));
     savedItem = apiToAdminItem(saved);
     savedItem.sourceNumbers ??= existing?.sourceNumbers;
 
@@ -2844,6 +2855,7 @@ async function clearAllPosts() {
     });
 
     localStorage.removeItem(ADMIN_STORAGE_KEY);
+    for(const k of Object.keys(sessionStorage))if(k.startsWith("cb-recovery:"))sessionStorage.removeItem(k);
     state.topStory = {
       enabled: false,
       kicker: "BREAKING NEWS",
@@ -3182,3 +3194,100 @@ populateCmsTaxonomy();
 bindEvents();
 setAccess(false);
 startPanel().catch(() => setAccess(false));
+
+document.getElementById('historyBtn').onclick=async()=>{
+  try{
+    const rows=await apiRequest('/api/login-history');
+    const d=document.createElement('dialog');
+    d.className='cb-modal';
+    d.innerHTML='<button type="button">बंद करें</button><h2>हाल के सफल लॉगिन</h2>';
+    d.querySelector('button').onclick=()=>d.close();
+    d.onclose=()=>d.remove();
+    for(const row of rows){
+      const p=document.createElement('p');
+      p.textContent=[formatDateTime(row.at),row.role,row.twoFactor?'2FA':'Password',row.device].join(' · ');
+      d.append(p);
+    }
+    if(!rows.length)d.append('अभी कोई रिकॉर्ड नहीं है।');
+    document.body.append(d);d.showModal();
+  }catch(e){showStatus(e.message,'error')}
+};
+
+// Reuse uploaded files without loading the full archive into the editor.
+for(const prefix of ['news','manual','ad']){
+  const file=document.getElementById(prefix+'Upload');
+  const field=document.getElementById(prefix+'Image');
+  const picker=document.createElement('button');
+  picker.type='button';picker.className='ghost-btn';
+  picker.textContent='Media Library';
+  picker.dataset.superadminOnly='';
+  file.parentElement.append(picker);
+  picker.onclick=async event=>{
+    event.preventDefault();
+    const dialog=document.createElement('dialog');
+    dialog.className='cb-modal';
+    dialog.innerHTML='<button type="button">बंद करें</button> <b>Media Library</b><p>फोटो के उपयोग की अनुमति जाँचें।</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px"></div><button>‹ पिछला</button> <button>अगला ›</button>';
+    document.body.append(dialog);
+    const [close,prev,next]=dialog.querySelectorAll('button'),grid=dialog.querySelector('div');
+    close.onclick=()=>dialog.close();
+    dialog.onclose=()=>dialog.remove();
+    let page=0;
+    async function load(){
+      next.disabled=prev.disabled=true;
+      grid.textContent='लोड हो रहा है…';
+      try{
+        const data=await apiRequest('/api/editor/media?page='+page);
+        grid.textContent=data.items.length?'':'कोई फोटो नहीं है।';
+        for(const item of data.items){
+          const tile=document.createElement('button'),img=new Image();
+          img.src=item.url;img.alt=item.name;img.loading='lazy';
+          img.style.cssText='width:100%;height:80px;object-fit:contain;display:block';
+          tile.style.cssText='background:#eef3fb;overflow-wrap:anywhere;font-size:12px';
+          tile.append(img,String(item.name).slice(0,30));
+          tile.onclick=()=>{
+            file.value='';
+            field.value=new URL(item.url,location.origin).href;
+            field.dispatchEvent(new Event('input',{bubbles:true}));
+            dialog.close();
+            showStatus('फोटो चुनी गई। Preview देखकर Save करें।','success');
+          };
+          grid.append(tile);
+        }
+        prev.disabled=!page;next.disabled=!data.more;
+      }catch(e){grid.textContent=e.message}
+    }
+    prev.onclick=()=>{page--;load()};
+    next.onclick=()=>{page++;load()};
+    dialog.showModal();load();
+  };
+}
+
+// Recovery is tab-local and never submits or changes publication status.
+function recoveryKey(form){
+  const id=form===fields.manualNewsForm?fields.manualId.value:state.news[Number(fields.editingIndex.value||-1)]?._id;
+  return ['cb-recovery',currentAdminUser?.username,form.id,id||'new'].join(':');
+}
+function clearRecovery(form){try{sessionStorage.removeItem(recoveryKey(form))}catch{}}
+for(const form of [fields.manualNewsForm,document.getElementById('newsForm')]){
+  const recover=document.createElement('button');
+  recover.type='button';recover.className='ghost-btn';recover.textContent='Recover';
+  recover.title='इसी टैब में सेव हुई आखिरी कॉपी वापस लाएँ';
+  form.querySelector('.form-actions').prepend(recover);
+  const controls=()=>Array.from(form.querySelectorAll('textarea,input[type=text],input[type=url]')).filter(x=>x.id);
+  form.addEventListener('input',()=>{
+    if(!currentAdminUser)return;
+    try{
+      const data=Object.fromEntries(controls().filter(x=>!x.value.startsWith('data:')).map(x=>[x.id,x.value]));
+      sessionStorage.setItem(recoveryKey(form),JSON.stringify(data));
+    }catch{showStatus('ब्राउज़र में कॉपी सेव नहीं हुई। Save दबाएँ।','error')}
+  });
+  recover.onclick=()=>{
+    try{
+      const data=JSON.parse(sessionStorage.getItem(recoveryKey(form))||'null');
+      if(!data)return showStatus('इस खबर की कॉपी इस टैब में नहीं है।');
+      if(!confirm('इस टैब में सेव हुई कॉपी से मौजूदा टेक्स्ट बदलें?'))return;
+      for(const x of controls())if(typeof data[x.id]==='string')x.value=data[x.id];
+      showStatus('कॉपी वापस मिली। जाँचकर Save करें।','success');
+    }catch{showStatus('कॉपी नहीं मिल सकी।','error')}
+  };
+}

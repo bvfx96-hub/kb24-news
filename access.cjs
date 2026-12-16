@@ -49,6 +49,9 @@ function installAccess(app) {
       if ((!admin && username !== "reporter") || !expected || expected.length < 16 ||
           process.env.KJ_ADMIN_PASSWORD === process.env.KJ_REPORTER_PASSWORD ||
           typeof password !== "string" || !crypto.timingSafeEqual(digest(expected), digest(password))) return deny();
+      const secret=admin?process.env.KJ_ADMIN_TOTP_SECRET:process.env.KJ_REPORTER_TOTP_SECRET;
+      if(!require('./protection.cjs').totpOK(secret,req.body?.otp,admin?'admin':'reporter'))return res.status(401).json({otp:true,error:'Authenticator code required'});
+      app.locals.recordLogin?.({at:new Date(),role:admin?'Admin':'Reporter',device:String(req.get('User-Agent')||'').slice(0,180),twoFactor:Boolean(secret)});
       attempts.delete(ip);
       sessions.delete(id);
       const token = crypto.randomBytes(32).toString("hex");

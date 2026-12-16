@@ -76,7 +76,7 @@
   if(k==='city'){main.innerHTML='<h2>'+tr('शहर चुनें','Select city')+'</h2><div class="cities">'+Object.keys(cities).map(button).join('')+'</div>';return}
   main.innerHTML='<p class="note">'+tr('लोड हो रहा है…','Loading…')+'</p>';
   try{
-   const settings=get('/api/site-settings').catch(()=>({}));
+   const settings=get('/api/site-settings?device=mobile').catch(()=>({}));
    const filter=cities[k]?'&city='+k:k==='india'||k==='search'?'&q='+encodeURIComponent(k==='india'?'भारत':q):k==='home'?'':'&categorySlug='+k;
    const [raw,config]=await Promise.all([k==='saved'?saved:k==='video'?[]:get('/api/news?status=published&limit=50'+filter),settings]);
    if(id!==serial)return;

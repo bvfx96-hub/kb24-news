@@ -1452,7 +1452,7 @@ function applyAdCode(selector, code) {
 async function loadSiteSettings() {
   try {
     document.body.classList.add("ads-pending");
-    const settings = await apiRequest("/api/site-settings");
+    const settings = await apiRequest("/api/site-settings?device=desktop");
 
     if (Array.isArray(settings.market) && settings.market.length) {
       markets.splice(0, markets.length, ...settings.market);
