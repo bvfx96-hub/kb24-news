@@ -23,14 +23,14 @@
   <meta property="og:title" content="Comment बाज़: Chhattisgarh Local News">
   <meta property="og:description" content="दुर्ग, भिलाई, रायपुर और छत्तीसगढ़ की विश्वसनीय स्थानीय खबरें हिंदी और अंग्रेज़ी में।">
   <meta property="og:url" content="http://localhost:3000/">
-  <meta property="og:image" content="http://localhost:3000/assets/cb-icon.svg">
+  <meta property="og:image" content="http://localhost:3000/assets/cb-amber.svg">
   <meta property="og:image:alt" content="Comment बाज़ news logo">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Comment बाज़: Chhattisgarh Local News">
   <meta name="twitter:description" content="छत्तीसगढ़ की ताज़ा स्थानीय खबरें हिंदी और अंग्रेज़ी में।">
-  <meta name="twitter:image" content="http://localhost:3000/assets/cb-icon.svg">
-  <link rel="icon" href="/assets/cb-icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/cb-icon.svg">
+  <meta name="twitter:image" content="http://localhost:3000/assets/cb-amber.svg">
+  <link rel="icon" href="/assets/cb-amber.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/cb-amber.svg">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -42,7 +42,7 @@
         "url": "http://localhost:3000/",
         "logo": {
           "@type": "ImageObject",
-          "url": "http://localhost:3000/assets/cb-icon.svg"
+          "url": "http://localhost:3000/assets/cb-amber.svg"
         },
         "email": "khabrijunction24@gmail.com",
         "areaServed": {
@@ -86,21 +86,64 @@
     ]
   }
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="style.css?v=updates3" />
+  <style>
+    html.cb-opening {overflow:hidden;background:#fff}
+    html.cb-night.cb-opening {background:#17181a}
+    .cb-opening body > :not(#cb-intro){visibility:hidden!important}
+    #cb-intro{position:fixed;inset:0;z-index:2147483600;background:#fff;color:#18191a;display:grid;justify-items:center;align-content:center;gap:18px;transition:opacity .2s}
+    .cb-night #cb-intro{background:#17181a;color:white}
+    #mobile img.photo[src$="cb-amber.svg"],main img[src$="cb-amber.svg"]{object-fit:contain!important;padding:12px!important;box-sizing:border-box;background:#8881}
+    #cb-intro img{width:clamp(86px,24vw,116px);height:auto;display:block}
+    #cb-intro i{width:86px;height:3px;border-radius:6px;overflow:hidden;background:#aaa4}
+    #cb-intro i:after{content:"";display:block;background:#ffa000;width:46%;height:100%;animation:cb-progress .85s ease-in-out infinite alternate}
+    @keyframes cb-progress{from{transform:translateX(-25%)}to{transform:translateX(145%)}}
+    #cb-intro a{color:inherit;font:16px system-ui}
+    #cb-intro.leaving{opacity:0;pointer-events:none}
+    @media(prefers-reduced-motion:reduce){#cb-intro i:after{animation:none;width:100%}#cb-intro{transition:none}}
+  </style>
+  <script>
+    const compactView=matchMedia("(max-width:760px)");
+    let night=matchMedia("(prefers-color-scheme:dark)").matches;
+    try {night=(JSON.parse(localStorage.getItem("cb-mode"))??(night?"dark":"light"))==="dark"} catch {}
+    document.documentElement.classList.add("cb-opening");
+    document.documentElement.classList.toggle("cb-night",compactView.matches&&night);
+  </script>
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700;800&display=swap">
+  <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=launch4" onload="this.media='all'">
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <noscript><link rel="stylesheet" href="/style.css?v=launch4"><style>#cb-intro{display:none}</style></noscript>
 </head>
 <body>
-  <div class="site-loader" id="siteLoader">
-    <img src="assets/cb-icon.svg" alt="Comment बाज़ logo">
-    <strong>Comment बाज़</strong>
-    <span>Chhattisgarh</span>
-    <small id="loaderTime">Loading...</small>
-    <div class="loader-dots"><i></i><i></i><i></i></div>
+  <div id="cb-intro" role="status" aria-label="Comment बाज़ खुल रहा है">
+    <img alt="Comment बाज़" width="100" height="100" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+CjxzdmcKICAgd2lkdGg9IjUwMCIKICAgaGVpZ2h0PSI1MDAiCiAgIHZpZXdCb3g9IjAgMCA1MDAgNTAwIgogICB2ZXJzaW9uPSIxLjEiCiAgIGlkPSJzdmc1IgogICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgIHhtbG5zOnN2Zz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgogIDxkZWZzCiAgICAgaWQ9ImRlZnM1IiAvPgogIDxjaXJjbGUKICAgICBjeD0iMjUwIgogICAgIGN5PSIyNTAiCiAgICAgcj0iMjQ5IgogICAgIGZpbGw9IiMxNTE1MTUiCiAgICAgaWQ9ImNpcmNsZTEiIC8+CiAgPGNpcmNsZQogICAgIGN4PSIyNTAiCiAgICAgY3k9IjI1MCIKICAgICByPSIyMzQiCiAgICAgZmlsbD0ibm9uZSIKICAgICBzdHJva2U9IiNGRkEwMDAiCiAgICAgc3Ryb2tlLXdpZHRoPSIxMiIKICAgICBpZD0iY2lyY2xlMiIgLz4KICA8ZwogICAgIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE3MCAyOSkgc2NhbGUoMS42KSIKICAgICBpZD0iZzQiPgogICAgPHBhdGgKICAgICAgIGZpbGw9IiNGRkE5MDAiCiAgICAgICBzdHJva2U9IiMxNTE1MTUiCiAgICAgICBzdHJva2Utd2lkdGg9IjUiCiAgICAgICBzdHJva2UtbGluZWpvaW49InJvdW5kIgogICAgICAgZD0iTTE2IDcwQTQ0IDQ0IDAgMSAxIDM0IDg2TDUgOTZaIgogICAgICAgaWQ9InBhdGgyIiAvPgogICAgPGcKICAgICAgIGZpbGw9IiMxNTE1MTUiCiAgICAgICBpZD0iZzMiPgogICAgICA8cmVjdAogICAgICAgICB4PSIzOSIKICAgICAgICAgeT0iMTUiCiAgICAgICAgIHdpZHRoPSIyNCIKICAgICAgICAgaGVpZ2h0PSI0MiIKICAgICAgICAgcng9IjEyIgogICAgICAgICBpZD0icmVjdDIiIC8+CiAgICAgIDxwYXRoCiAgICAgICAgIHN0cm9rZT0iIzE1MTUxNSIKICAgICAgICAgc3Ryb2tlLXdpZHRoPSI2IgogICAgICAgICBmaWxsPSJub25lIgogICAgICAgICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgICAgICAgIGQ9Ik0zMSA0MmEyMCAyMCAwIDAgMCA0MCAwTTUxIDYydjEzTTQxIDc1aDIwIgogICAgICAgICBpZD0icGF0aDMiIC8+CiAgICA8L2c+CiAgICA8cGF0aAogICAgICAgc3Ryb2tlPSIjRkZBOTAwIgogICAgICAgc3Ryb2tlLXdpZHRoPSIzIgogICAgICAgZD0iTTM4IDI5aDltLTkgOGg5bS05IDhoOW05LTE2aDltLTkgOGg5bS05IDhoOSIKICAgICAgIGlkPSJwYXRoNCIgLz4KICA8L2c+CiAgPHBhdGgKICAgICBkPSJtIDkyLjcwNTA3OCwyNjEuODc2OTUgcSAtNC4wMzcxMDksMi4wOTQ3MyAtOC40MTY5OTIsMy4xNjExNCAtNC4zNzk4ODMsMS4wNjY0IC05LjE0MDYyNSwxLjA2NjQgLTE0LjIwNjA1NSwwIC0yMi41MDg3ODksLTcuOTIxODcgLTguMzAyNzM1LC03Ljk1OTk2IC04LjMwMjczNSwtMjEuNTU2NjQgMCwtMTMuNjM0NzcgOC4zMDI3MzUsLTIxLjU1NjY0IDguMzAyNzM0LC03Ljk1OTk3IDIyLjUwODc4OSwtNy45NTk5NyA0Ljc2MDc0MiwwIDkuMTQwNjI1LDEuMDY2NDEgNC4zNzk4ODMsMS4wNjY0MSA4LjQxNjk5MiwzLjE2MTEzIHYgMTEuNzY4NTYgcSAtNC4wNzUxOTUsLTIuNzgwMjcgLTguMDM2MTMzLC00LjA3NTIgLTMuOTYwOTM3LC0xLjI5NDkyIC04LjM0MDgyLC0xLjI5NDkyIC03Ljg0NTcwMywwIC0xMi4zMzk4NDQsNS4wMjczNSAtNC40OTQxNCw1LjAyNzM0IC00LjQ5NDE0LDEzLjg2MzI4IDAsOC43OTc4NSA0LjQ5NDE0LDEzLjgyNTE5IDQuNDk0MTQxLDUuMDI3MzUgMTIuMzM5ODQ0LDUuMDI3MzUgNC4zNzk4ODMsMCA4LjM0MDgyLC0xLjI5NDkzIDMuOTYwOTM4LC0xLjI5NDkyIDguMDM2MTMzLC00LjA3NTE5IHogbSAzMS44Mzk4NDIsLTMwLjgxMTUyIHEgLTQuNTMyMjIsMCAtNi45MzE2NCwzLjI3NTM5IC0yLjM2MTMzLDMuMjM3MyAtMi4zNjEzMyw5LjM2OTE0IDAsNi4xMzE4NCAyLjM2MTMzLDkuNDA3MjMgMi4zOTk0MiwzLjIzNzMgNi45MzE2NCwzLjIzNzMgNC40NTYwNiwwIDYuODE3MzgsLTMuMjM3MyAyLjM2MTMzLC0zLjI3NTM5IDIuMzYxMzMsLTkuNDA3MjMgMCwtNi4xMzE4NCAtMi4zNjEzMywtOS4zNjkxNCAtMi4zNjEzMiwtMy4yNzUzOSAtNi44MTczOCwtMy4yNzUzOSB6IG0gMCwtOS43NSBxIDExLjAwNjg0LDAgMTcuMTc2NzYsNS45NDE0MSA2LjIwODAxLDUuOTQxNCA2LjIwODAxLDE2LjQ1MzEyIDAsMTAuNTExNzIgLTYuMjA4MDEsMTYuNDUzMTMgLTYuMTY5OTIsNS45NDE0IC0xNy4xNzY3Niw1Ljk0MTQgLTExLjA0NDkyLDAgLTE3LjI5MTAxLC01Ljk0MTQgLTYuMjA4MDEsLTUuOTQxNDEgLTYuMjA4MDEsLTE2LjQ1MzEzIDAsLTEwLjUxMTcyIDYuMjA4MDEsLTE2LjQ1MzEyIDYuMjQ2MDksLTUuOTQxNDEgMTcuMjkxMDEsLTUuOTQxNDEgeiBtIDcyLjgyMDMxLDguMTEyMyBxIDIuNTg5ODUsLTMuOTYwOTMgNi4xMzE4NCwtNi4wMTc1NyAzLjU4MDA4LC0yLjA5NDczIDcuODQ1NywtMi4wOTQ3MyA3LjM1MDU5LDAgMTEuMTk3MjcsNC41MzIyMyAzLjg0NjY4LDQuNTMyMjIgMy44NDY2OCwxMy4xNzc3MyBWIDI2NSBoIC0xMy43MTA5NCB2IC0yMi4yNDIxOSBxIDAuMDM4MSwtMC40OTUxMSAwLjAzODEsLTEuMDI4MzIgMC4wMzgxLC0wLjUzMzIgMC4wMzgxLC0xLjUyMzQ0IDAsLTQuNTMyMjIgLTEuMzMzLC02LjU1MDc4IC0xLjMzMzAxLC0yLjA1NjY0IC00LjMwMzcyLC0yLjA1NjY0IC0zLjg4NDc2LDAgLTYuMDE3NTcsMy4xOTkyMiAtMi4wOTQ3MywzLjE5OTIyIC0yLjE3MDksOS4yNTQ4OCBWIDI2NSBoIC0xMy43MTA5NCB2IC0yMi4yNDIxOSBxIDAsLTcuMDgzOTggLTEuMjE4NzUsLTkuMTAyNTQgLTEuMjE4NzUsLTIuMDU2NjQgLTQuMzQxOCwtMi4wNTY2NCAtMy45MjI4NSwwIC02LjA1NTY2LDMuMjM3MzEgLTIuMTMyODEsMy4xOTkyMiAtMi4xMzI4MSw5LjE3ODcxIFYgMjY1IGggLTEzLjcxMDk0IHYgLTQyLjY1NjI1IGggMTMuNzEwOTQgdiA2LjI0NjA5IHEgMi41MTM2NywtMy42MTgxNiA1Ljc1MDk3LC01LjQ0NjI5IDMuMjc1MzksLTEuODI4MTIgNy4xOTgyNSwtMS44MjgxMiA0LjQxNzk2LDAgNy44MDc2MSwyLjEzMjgxIDMuMzg5NjUsMi4xMzI4MSA1LjE0MTYsNS45Nzk0OSB6IG0gODEuMjc1MzksMCBxIDIuNTg5ODUsLTMuOTYwOTMgNi4xMzE4NCwtNi4wMTc1NyAzLjU4MDA4LC0yLjA5NDczIDcuODQ1NywtMi4wOTQ3MyA3LjM1MDU5LDAgMTEuMTk3MjcsNC41MzIyMyAzLjg0NjY4LDQuNTMyMjIgMy44NDY2OCwxMy4xNzc3MyBWIDI2NSBoIC0xMy43MTA5NCB2IC0yMi4yNDIxOSBxIDAuMDM4MSwtMC40OTUxMSAwLjAzODEsLTEuMDI4MzIgMC4wMzgxLC0wLjUzMzIgMC4wMzgxLC0xLjUyMzQ0IDAsLTQuNTMyMjIgLTEuMzMzLC02LjU1MDc4IC0xLjMzMzAxLC0yLjA1NjY0IC00LjMwMzcyLC0yLjA1NjY0IC0zLjg4NDc2LDAgLTYuMDE3NTcsMy4xOTkyMiAtMi4wOTQ3MywzLjE5OTIyIC0yLjE3MDksOS4yNTQ4OCBWIDI2NSBoIC0xMy43MTA5NCB2IC0yMi4yNDIxOSBxIDAsLTcuMDgzOTggLTEuMjE4NzUsLTkuMTAyNTQgLTEuMjE4NzUsLTIuMDU2NjQgLTQuMzQxOCwtMi4wNTY2NCAtMy45MjI4NSwwIC02LjA1NTY2LDMuMjM3MzEgLTIuMTMyODEsMy4xOTkyMiAtMi4xMzI4MSw5LjE3ODcxIFYgMjY1IGggLTEzLjcxMDk0IHYgLTQyLjY1NjI1IGggMTMuNzEwOTQgdiA2LjI0NjA5IHEgMi41MTM2NywtMy42MTgxNiA1Ljc1MDk3LC01LjQ0NjI5IDMuMjc1MzksLTEuODI4MTIgNy4xOTgyNSwtMS44MjgxMiA0LjQxNzk2LDAgNy44MDc2MSwyLjEzMjgxIDMuMzg5NjUsMi4xMzI4MSA1LjE0MTYsNS45Nzk0OSB6IG0gODQuMzIyMjcsMTQuMTI5ODkgdiAzLjg4NDc2IGggLTMxLjg3NzkzIHEgMC40OTUxMiw0Ljc5ODgzIDMuNDY1ODIsNy4xOTgyNCAyLjk3MDcsMi4zOTk0MiA4LjMwMjc0LDIuMzk5NDIgNC4zMDM3MSwwIDguNzk3ODUsLTEuMjU2ODQgNC41MzIyMiwtMS4yOTQ5MiA5LjI5Mjk3LC0zLjg4NDc2IHYgMTAuNTExNzIgcSAtNC44MzY5MiwxLjgyODEyIC05LjY3MzgzLDIuNzQyMTggLTQuODM2OTIsMC45NTIxNSAtOS42NzM4MywwLjk1MjE1IC0xMS41NzgxMywwIC0xOC4wMTQ2NSwtNS44NjUyMyAtNi4zOTg0NCwtNS45MDMzMiAtNi4zOTg0NCwtMTYuNTI5MyAwLC0xMC40MzU1NSA2LjI4NDE4LC0xNi40MTUwNCA2LjMyMjI3LC01Ljk3OTQ5IDE3LjM2NzE5LC01Ljk3OTQ5IDEwLjA1NDY5LDAgMTYuMDcyMjcsNi4wNTU2NiA2LjA1NTY2LDYuMDU1NjcgNi4wNTU2NiwxNi4xODY1MyB6IG0gLTE0LjAxNTYyLC00LjUzMjIzIHEgMCwtMy44ODQ3NyAtMi4yODUxNiwtNi4yNDYwOSAtMi4yNDcwNywtMi4zOTk0MiAtNS45MDMzMiwtMi4zOTk0MiAtMy45NjA5NCwwIC02LjQzNjUyLDIuMjQ3MDcgLTIuNDc1NTksMi4yMDg5OSAtMy4wODQ5Nyw2LjM5ODQ0IHogbSA2Ny4yMjE2OCwwIFYgMjY1IGggLTEzLjcxMDk0IHYgLTQuMjI3NTQgLTE1LjY1MzMyIHEgMCwtNS41MjI0NiAtMC4yNjY2LC03LjYxNzE5IC0wLjIyODUyLC0yLjA5NDcyIC0wLjgzNzg5LC0zLjA4NDk2IC0wLjc5OTgxLC0xLjMzMzAxIC0yLjE3MDksLTIuMDU2NjQgLTEuMzcxMSwtMC43NjE3MiAtMy4xMjMwNSwtMC43NjE3MiAtNC4yNjU2MiwwIC02LjcwMzEyLDMuMzEzNDggLTIuNDM3NSwzLjI3NTM5IC0yLjQzNzUsOS4xMDI1NCBWIDI2NSBoIC0xMy42MzQ3NyB2IC00Mi42NTYyNSBoIDEzLjYzNDc3IHYgNi4yNDYwOSBxIDMuMDg0OTYsLTMuNzMyNDIgNi41NTA3OCwtNS40ODQzNyAzLjQ2NTgyLC0xLjc5MDA0IDcuNjU1MjcsLTEuNzkwMDQgNy4zODg2NywwIDExLjE5NzI3LDQuNTMyMjMgMy44NDY2OCw0LjUzMjIyIDMuODQ2NjgsMTMuMTc3NzMgeiBtIDI3LjUzNjEzLC0yOC43OTI5NyB2IDEyLjExMTMzIGggMTQuMDUzNzEgdiA5Ljc1IGggLTE0LjA1MzcxIHYgMTguMDkwODIgcSAwLDIuOTcwNyAxLjE4MDY2LDQuMDM3MTEgMS4xODA2NywxLjAyODMyIDQuNjg0NTcsMS4wMjgzMiBoIDcuMDA3ODEgViAyNjUgaCAtMTEuNjkyMzggcSAtOC4wNzQyMiwwIC0xMS40NjM4NywtMy4zNTE1NiAtMy4zNTE1NiwtMy4zODk2NSAtMy4zNTE1NiwtMTEuNDYzODcgdiAtMTguMDkwODIgaCAtNi43NzkyOSB2IC05Ljc1IGggNi43NzkyOSB2IC0xMi4xMTEzMyB6IgogICAgIGlkPSJ0ZXh0NCIKICAgICBzdHlsZT0iZm9udC13ZWlnaHQ6Ym9sZDtmb250LXNpemU6NzhweDtmb250LWZhbWlseTonRGVqYVZ1IFNhbnMnO3RleHQtYW5jaG9yOm1pZGRsZTtmaWxsOiNmZmZmZmY7c3Ryb2tlOiMxNTE1MTU7c3Ryb2tlLXdpZHRoOjA7c3Ryb2tlLWxpbmVqb2luOnJvdW5kIgogICAgIGFyaWEtbGFiZWw9IkNvbW1lbnQiIC8+CiAgPHBhdGgKICAgICBkPSJtIDIxMS44ODQ4OCwzMjAuNTIgaCAtMTUuNTEgViA0MDUgaCAtMjIuMTEgdiAtMjAuNjI1IHEgLTUuNzc1LDMuMTM1IC0xMS44OCw0LjYyIC02LjEwNSwxLjQ4NSAtMTUuMTgsMS40ODUgLTkuMjQsMCAtMTYuOTk1LC0zLjMgLTcuNTksLTMuNDY1IC0xMi4yMSwtMTAuMDY1IC00LjYyLC02LjYgLTQuNjIsLTE2LjUgMCwtOS4yNCA0LjQ1NSwtMTUuODQgNC42MiwtNi43NjUgMTIuNTQsLTEwLjM5NSA4LjA4NSwtMy43OTUgMTguNDgsLTMuNzk1IDYuNzY1LDAgMTIuMjEsMC4zMyA1LjQ0NSwwLjMzIDguMDg1LDAuOTkgbCAtMS42NSwxNy42NTUgcSAtNi4xMDUsLTEuMzIgLTEzLjUzLC0xLjMyIC0xLjE1NSwwIC0yLjE0NSwwIGwgMTUuMzQ1LDE5LjMwNSBxIDEuOTgsLTEuMzIgMy42MywtMi44MDUgMS44MTUsLTEuNDg1IDMuNDY1LC0zLjMgdiAtNDAuOTIgaCAtNjYuOTkgdiAtMTguMTUgaCAxMDQuNjEgeiBtIC03Ny4wNTUsNDAuMDk1IHEgMCw3LjA5NSA0LjI5LDkuNzM1IDQuMjksMi42NCAxMC44OSwyLjY0IDMuMTM1LDAgNi4xMDUsLTAuNjYgbCAtMTYuNjY1LC0yMC45NTUgcSAtNC42MiwzLjEzNSAtNC42Miw5LjI0IHogTSAyNDQuODg1MDIsMzIwLjUyIFYgNDA1IGggLTIyLjExIHYgLTg0LjQ4IGggLTEzLjIgdiAtMTguMTUgaCA1MC45ODUgdiAxOC4xNSB6IG0gMTM0LjY0MDEsMCBWIDQwNSBoIC0yMi4xMSB2IC01NC42MTUgaCAtMTQuMTkgcSAtNi42LDAgLTEwLjA2NSwtMC4zMyA0LjI5LDQuNDU1IDYuNiw5LjczNSAyLjQ3NSw1LjExNSAyLjQ3NSwxMC44OSAwLDcuOTIgLTMuNzk1LDEzLjM2NSAtMy42Myw1LjQ0NSAtMTAuMDY1LDguMjUgLTYuNDM1LDIuODA1IC0xNC4zNTUsMi44MDUgLTkuOSwwIC0xOS4zMDUsLTQuNDU1IC05LjQwNSwtNC42MiAtMTcuODIsLTE2LjE3IC04LjI1LC0xMS41NSAtMTUuNTEsLTMyLjgzNSBsIDE4LjgxLC02LjkzIHEgNy4wOTUsMjAuNDYgMTQuNjg1LDMxLjE4NSA3Ljc1NSwxMC41NiAxNy4xNiwxMC41NiAzLjc5NSwwIDUuOTQsLTEuOTggMi4zMSwtMi4xNDUgMi4zMSwtNi4xMDUgMCwtNS45NCAtNC4yOSwtMTEuMjIgLTQuMTI1LC01LjI4IC0xMS41NSwtOS41NyBsIDcuMDk1LC0xNS4zNDUgaCA0NS44NyBWIDMyMC41MiBoIC05OS4zMyB2IC0xOC4xNSBoIDEzNy4xMTUgdiAxOC4xNSB6IG0gLTgzLjY1NSw5Ny4xODUgcSAwLC01LjI4IDMuNDY1LC04LjkxIDMuNjMsLTMuNDY1IDguNzQ1LC0zLjQ2NSA1LjI4LDAgOC41OCwzLjQ2NSAzLjQ2NSwzLjYzIDMuNDY1LDguOTEgMCw1LjI4IC0zLjQ2NSw4Ljc0NSAtMy4zLDMuNjMgLTguNTgsMy42MyAtNS4xMTUsMCAtOC43NDUsLTMuNjMgLTMuNDY1LC0zLjQ2NSAtMy40NjUsLTguNzQ1IHoiCiAgICAgaWQ9InRleHQ1IgogICAgIHN0eWxlPSJmb250LXdlaWdodDpib2xkO2ZvbnQtc2l6ZToxNjVweDtmb250LWZhbWlseTonTm90byBTYW5zIERldmFuYWdhcmknO3RleHQtYW5jaG9yOm1pZGRsZTtmaWxsOiNmZmNjMDA7c3Ryb2tlOiMxNTE1MTU7c3Ryb2tlLXdpZHRoOjA7c3Ryb2tlLWxpbmVqb2luOnJvdW5kIgogICAgIGFyaWEtbGFiZWw9IuCkrOCkvuCknOCkvCIgLz4KPC9zdmc+Cg==">
+    <i aria-hidden="true"></i>
+    <a hidden href="/">फिर कोशिश करें</a>
   </div>
-
+  <script>
+    (()=>{
+      const intro=document.querySelector('#cb-intro');
+      const wait=ms=>new Promise(done=>setTimeout(done,ms));
+      const minimum=wait(700);
+      const base=document.querySelector('#base-style');
+      const styled=new Promise(resolve=>{
+        if(base.media==="all")resolve();
+        else base.addEventListener("load",resolve,{once:true});
+      });
+      let done=false;
+      const timeout=setTimeout(()=>{intro.querySelector('a').hidden=false},8000);
+      window.cbReady=async(extra)=>{
+        if(done)return;
+        done=true;
+        await Promise.all([minimum,styled,extra]);
+        const photo=document.querySelector('#mobile .photo');
+        if(photo)await Promise.race([photo.decode().catch(()=>{}),wait(450)]);
+        clearTimeout(timeout);
+        document.documentElement.classList.remove("cb-opening");
+        intro.classList.add("leaving");
+        setTimeout(()=>intro.remove(),220);
+      };
+    })();
+  </script>
   <div class="news-flash">
     <strong data-en="BREAKING" data-hi="ताजा">BREAKING</strong>
     <div class="flash-track" aria-label="Live news updates">
@@ -577,7 +620,7 @@
   <footer class="footer" id="contact">
     <div class="footer-grid">
       <div>
-        <img src="assets/cb-icon.svg" alt="Comment बाज़ logo">
+        <img src="assets/cb-amber.svg" alt="Comment बाज़ logo">
         <p data-en="Modern digital news platform for Chhattisgarh and India." data-hi="छत्तीसगढ़ और भारत के लिए आधुनिक डिजिटल न्यूज़ प्लेटफॉर्म।">Modern digital news platform for Chhattisgarh and India.</p>
         <div class="social-icons" aria-label="Social links">
           <a href="/contact" aria-label="Twitter"><i class="fa-brands fa-x-twitter"></i></a>
@@ -645,10 +688,11 @@
   </div>
 
   <script>
-    const compactView = matchMedia("(max-width: 760px)");
+
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=updates3" : "/script.js?v=cb1";
+    entry.src = compactView.matches ? "/mobile.js?v=launch4" : "/script.js?v=launch4";
     entry.async = false;
+    entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
       const headlines=document.createElement('script');
       headlines.src='/headlines.js?v=3';

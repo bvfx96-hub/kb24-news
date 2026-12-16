@@ -1,10 +1,12 @@
 (()=>{
  const stylesheet=document.createElement('link');
- stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=compact2';
+ stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=launch4';
+ const styled=new Promise(resolve=>stylesheet.addEventListener('load',resolve,{once:true}));
  document.head.append(stylesheet);
  const root=document.createElement('div');root.id='mobile';
  document.body.className='cb-mobile';
- document.body.replaceChildren(root);
+ const intro=document.querySelector('#cb-intro');
+ document.body.replaceChildren(...(intro?[intro]:[]),root);
  const paths={
  search:'M18 18l4 4 M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
@@ -61,7 +63,7 @@
  function route(){
   const [k,q]=location.hash.slice(1).split('/');
   let query='';try{query=decodeURIComponent(q||'')}catch{}
-  render(Object.hasOwn(labels,k)||k==='search'?k:'home',query);
+  return render(Object.hasOwn(labels,k)||k==='search'?k:'home',query);
  }
  function go(k,q=''){const next='#'+k+(q?'/'+encodeURIComponent(q):'');if(location.hash===next)route();else location.hash=next}
  async function render(k,q){
@@ -106,5 +108,5 @@
    else window.open('https://wa.me/?text='+encodeURIComponent(title+' '+link),'_blank','noopener');
   }
  };
- window.addEventListener('hashchange',route);route();
+ window.addEventListener('hashchange',route);route().finally(()=>window.cbReady(styled));
 })();

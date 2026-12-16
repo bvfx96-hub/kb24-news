@@ -14,7 +14,7 @@ const NEWS_SYNC_KEY = "khabriJunctionNewsSync";
 const newsSyncChannel = typeof BroadcastChannel === "function"
   ? new BroadcastChannel("khabri-junction-news-sync")
   : null;
-const FALLBACK_NEWS_IMAGE = "https://images.unsplash.com/photo-1495020689067-958852a7765e?q=80&w=900&auto=format&fit=crop";
+const FALLBACK_NEWS_IMAGE = "/assets/cb-amber.svg";
 const CATEGORY_LINKS = {
   "breaking.html": "/category/breaking-news",
   "durg.html": "/district/durg",
@@ -1080,31 +1080,6 @@ function duplicateTicker() {
   items.forEach((item) => track.appendChild(item.cloneNode(true)));
 }
 
-function initLoader() {
-  const loader = document.getElementById("siteLoader");
-  const loaderTime = document.getElementById("loaderTime");
-
-  if (!loader || !loaderTime) {
-    return;
-  }
-
-  loaderTime.textContent = new Date().toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit"
-  });
-
-  const hideLoader = () => {
-    window.setTimeout(() => loader.classList.add("hidden"), 1100);
-  };
-
-  if (document.readyState === "complete") {
-    hideLoader();
-  } else {
-    window.addEventListener("load", hideLoader, { once: true });
-  }
-}
-
 function formatNumber(value) {
   return Math.round(value).toLocaleString("en-IN");
 }
@@ -2137,7 +2112,6 @@ function createStickySubscribeCta() {
   toggle();
 }
 
-initLoader();
 normalizeCategoryLinks();
 applyAdminData();
 duplicateTicker();
@@ -2152,7 +2126,7 @@ createStickySubscribeCta();
 bindFooterLinks();
 setupMobileFooterAccordion();
 startLiveUpdates();
-loadMongoNews();
+loadMongoNews().finally(()=>window.cbReady?.());
 loadSiteSettings();
 
 let homepageNewsSyncTimer = null;
