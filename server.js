@@ -257,6 +257,7 @@ app.use((req, res, next) => {
 });
 
 require("./access.cjs")(app);
+const reportCheck=require("./report-check.js");
 const studio = require("./studio.cjs");
 const publisher = studio.googleSettings(process.env);
 app.get('/ads.txt',(req,res)=>{
@@ -399,7 +400,7 @@ app.get("/:legacy.html", (req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|portal-news|script|policy-language|reader|desk|mobile|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|portal-news|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
     return publicFiles(req, res, next);
   }
   next();
@@ -2243,7 +2244,7 @@ function stripBodyImages(value = "") {
 
 function validatePublishableNews(news) {
   const details = [];
-  if ([news.bodyHi,news.body,news.titleHi,news.title].some(v=>/CB_NEEDS_REPORT|समीक्षा बाकी •/.test(v||""))) details.push("Write an original report before approval");
+  if (reportCheck.incomplete(news)) details.push("घटना के तथ्य और स्रोत जाँचकर रिपोर्ट पूरी करें।");
   const bodyLength = Math.max(
     normalizeText(news.body).length,
     normalizeText(news.bodyHi).length,
@@ -3271,14 +3272,14 @@ async function fetchAutomationFeedItems(settings, options = {}) {
 
   const localItems = await fetchPlans(localAutomationFeedPlans(settings), "cg-local");
   let deduped = dedupeFetchedItems(localItems, sourceStats);
-  let selected = balanceItemsBySource(deduped, limit);
+  let selected = balanceItemsBySource(deduped.filter(reportCheck.usableSource), limit);
   let usedFallback = false;
 
   if (selected.length < Math.min(limit, MIN_LOCAL_ITEMS_BEFORE_FALLBACK)) {
     usedFallback = true;
     const fallbackItems = await fetchPlans(NATIONAL_FALLBACK_NEWS_SOURCES, "national-fallback");
     deduped = dedupeFetchedItems([...deduped, ...fallbackItems], sourceStats);
-    selected = balanceItemsBySource(deduped, limit);
+    selected = balanceItemsBySource(deduped.filter(reportCheck.usableSource), limit);
   }
 
   return {
@@ -3304,6 +3305,7 @@ function parseGeneratedArticle(outputText, fallback) {
 
   try {
     const parsed = JSON.parse(jsonText);
+    if(parsed.insufficient===true)return {insufficient:true};
     if(![parsed.title,parsed.summary,parsed.body].every(v=>typeof v==='string'&&v.trim()))return buildFallbackHindiArticle(fallback);
     return {
       title: cleanNewsCopyText(parsed.title, { targetLanguage: "hi", sourceName: fallback.sourceName, feedSourceName: fallback.feedSourceName }) || fallback.title,
@@ -3364,11 +3366,11 @@ Rewrite rules:
 - Do not use the source headline as the final title; change the phrase structure completely.
 - Rewrite the story in original Hindi language while keeping only the verified facts.
 - Write in clean professional Hindi newsroom style.
-- Follow 5W structure naturally: क्या, कहाँ, कब, कौन, कैसे.
+- Report only supported facts. Omit missing details. Never fill a 5W checklist.
 - Do not reuse more than 7 consecutive words from the source text.
 - Do not translate word-for-word; paraphrase naturally for local Hindi readers.
 - Change sentence order, paragraph order, and wording so the story is clearly original.
-- If the source has only a headline or very short summary, write a short cautious update instead of expanding with copied filler.
+- If the source lacks a concrete event, action or decision, return only {"insufficient":true}. Dates, editions and places alone are not news.
 - Do not add fake quotes, fake names, fake numbers, or unverified allegations.
 - Do not include publisher/source names like ${item.sourceName || "source name"} inside the final headline or body.
 - Do not leave HTML entities like &nbsp; in the output.
@@ -3378,12 +3380,12 @@ Return ONLY valid JSON with:
 {
   "title": "Hindi headline",
   "summary": "2 line Hindi summary",
-  "body": "Full Hindi news body, 4-6 short paragraphs separated by blank lines, neutral and factual",
+  "body": "Concise Hindi paragraphs limited to facts supplied",
   "category": "One of: Durg, Bhilai, Raipur, Bilaspur, Sports, Astrology, Politics, Crime, Entertainment, Health, Jobs, Breaking",
   "city": "lowercase city slug if local, else empty string",
   "breaking": true or false
 }
-If exact details are unavailable, use careful wording and keep the article neutral.
+Never write a placeholder about waiting for information.
 `;
 
   const payload=await ai.run({
@@ -3404,6 +3406,7 @@ If exact details are unavailable, use careful wording and keep the article neutr
     feedSourceName: item.feedSourceName
   });
 
+  if(generated.insufficient)return generated;
   if (generatedArticleLooksCopied(generated, item)) {
     await addAutomationLog("rewrite-guard", "AI output source ke bahut close tha, draft skipped", {
       sourceUrl: item.sourceUrl,
@@ -3779,7 +3782,17 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
 
         item.sourceImage = ""; // Do not automatically republish feed photography.
 
+        if(!reportCheck.usableSource(item)){
+          result.skipped++;
+          await addAutomationLog("source-skipped","स्रोत में पर्याप्त जानकारी नहीं है",{runId});
+          continue;
+        }
         const article = await generateHindiArticle(item);
+        if(article?.insufficient || (article?.body!=="CB_NEEDS_REPORT" && reportCheck.incomplete(article))){
+          result.skipped++;
+          await addAutomationLog("report-skipped","अधूरी रिपोर्ट छोड़ी गई: "+item.title,{runId});
+          continue;
+        }
         if(!article?.body || article.body==="CB_NEEDS_REPORT" || article.title?.includes("समीक्षा बाकी"))throw new Error("Rewrite incomplete or too similar to source");
         result.generated += 1;
         updateSourceStat(sourceStats, statName, "generated");
@@ -4156,6 +4169,7 @@ async function repairNewsLocalization(limit = 40) {
         sourcePublishedAt: doc.sourcePublishedAt
       });
 
+      if(regenerated.insufficient || reportCheck.incomplete(regenerated))continue;
       nextInput = {
         ...nextInput,
         title: regenerated.title,

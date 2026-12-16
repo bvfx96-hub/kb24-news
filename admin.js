@@ -2675,7 +2675,7 @@ async function bulkApprovePending() {
 
 function needsReport(n) {
   return !String(n.bodyHi || n.body || '').trim() ||
-    [n.bodyHi,n.body,n.titleHi,n.title].some(v=>/CB_NEEDS_REPORT|समीक्षा बाकी\s*•/.test(v||''));
+    window.reportCheck.incomplete(n);
 }
 function pendingOrder(a,b) {
   return Number(needsReport(a.item))-Number(needsReport(b.item)) ||
