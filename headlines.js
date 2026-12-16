@@ -55,6 +55,72 @@
     dialog.showModal();
   }
   bell.onclick=settings;
+  const pushButton=document.createElement('button');
+  pushButton.type='button';
+  pushButton.style.cssText='display:block;margin-top:14px;background:#061c44;border:none;color:white;border-radius:7px;padding:10px;cursor:pointer';
+  const note=document.createElement('p');
+  note.setAttribute('role','status');
+  note.style.cssText='font-size:13px;margin-top:8px';
+  dialog.append(pushButton,note);
+  const supported='serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const endpoint=location.hostname==='kj24-news.vercel.app'?'https://kj24-news.onrender.com/api/push/subscribe':'/api/push/subscribe';
+  async function post(action,subscription,publicKey){
+    const r=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({action,subscription,publicKey,language:en?'en':'hi'})});
+    if(!r.ok)throw Error();
+    return r.json();
+  }
+  let current, busy=false;
+  function label(){
+    pushButton.textContent=current?(en?'Turn off push':'पुश बंद करें'):(en?'Enable push notifications':'पुश नोटिफिकेशन चालू करें');
+    pushButton.disabled=busy;
+    note.textContent=current?(en?'Push is on for this browser.':'इस ब्राउज़र में पुश चालू है।'):(en?'Get published news even when the tab is closed. Your browser subscription is saved on our server.':'टैब बंद होने पर भी प्रकाशित खबरों की सूचना पाएँ। ब्राउज़र की सदस्यता सर्वर पर सेव होगी।');
+  }
+  async function checkPush(){
+    if(busy)return;
+    if(!supported){
+      pushButton.style.display='none';
+      note.textContent=en?'Push unavailable. On iPhone open from Home Screen.':'पुश उपलब्ध नहीं है। iPhone पर होम स्क्रीन से साइट खोलें।';
+      return;
+    }
+    pushButton.disabled=true;
+    try{
+      const reg=await navigator.serviceWorker.getRegistration('/');
+      current=await reg?.pushManager.getSubscription();
+      label();
+    }catch{pushButton.disabled=true;note.textContent=en?'Push unavailable':'पुश उपलब्ध नहीं है।'}
+  }
+  bell.addEventListener('click',checkPush);
+  document.addEventListener('click',e=>{if(e.target.closest('#footerNotifyBox .read-btn'))checkPush()});
+  pushButton.onclick=async()=>{
+    if(busy)return;
+    busy=true;
+    pushButton.disabled=true;
+    note.textContent=en?'Connecting…':'कनेक्ट हो रहा है…';
+    try{
+      if(current){
+        await post('remove',current);
+        await current.unsubscribe();
+        current=null;
+      }else{
+        if(await Notification.requestPermission()!=='granted')throw Error();
+        const {publicKey}=await post('key');
+        if(!publicKey)throw Error();
+        await navigator.serviceWorker.register('/push-worker.js');
+        const reg=await navigator.serviceWorker.ready;
+        const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKey});
+        try{
+          if(!(await post('add',sub,publicKey)).active)throw Error();
+          current=sub;
+        }catch(e){await sub.unsubscribe();throw e}
+      }
+      busy=false;
+      label();
+    }catch{
+      busy=false;
+      pushButton.disabled=false;
+      note.textContent=Notification.permission==='denied'?(en?'Allow notifications in browser settings.':'ब्राउज़र सेटिंग में नोटिफिकेशन की अनुमति दें।'):(en?'Could not save. Try again.':'सेटिंग सेव नहीं हुई। दोबारा कोशिश करें।');
+    }
+  };
   document.addEventListener('click',event=>{if(event.target.closest('#footerNotifyBox .read-btn'))settings()});
   window.addEventListener('storage',sync);
   sync();

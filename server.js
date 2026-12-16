@@ -231,7 +231,7 @@ let newsCollection;
 let adsCollection;
 let manualNewsCollection;
 let newsAnalyticsCollection;
-let pushSubscribersCollection;
+let pushSubscribersCollection, browserPush;
 let settingsCollection;
 let uploadsCollection;
 let mongoReady = false;
@@ -399,7 +399,7 @@ app.get("/:legacy.html", (req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|portal-news|script|policy-language|reader|desk|mobile|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|portal-news|script|policy-language|reader|desk|mobile|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
     return publicFiles(req, res, next);
   }
   next();
@@ -2721,11 +2721,19 @@ function normalizePushSubscriber(input, existing = {}) {
 }
 
 async function sendFirebaseNotification(payload, filter = {}) {
+  const result = await browserPush.broadcast(payload,filter);
+  if (!FIREBASE_SERVER_KEY && !result.sent && !result.failed) return {...result,skipped:true,reason:"No matching Web Push subscribers"};
+  if (!FIREBASE_SERVER_KEY) return result;
+  const legacy=await legacyPush(payload,filter).catch(()=>({failed:1}));
+  return {sent:result.sent+(legacy.sent||0),failed:result.failed+(legacy.failed||0)};
+}
+
+async function legacyPush(payload, filter) {
   if (!pushSubscribersCollection) {
     return { sent: 0, skipped: true, reason: "subscriber collection unavailable" };
   }
 
-  const subscribers = await pushSubscribersCollection.find({ active: true, ...filter }).limit(500).toArray();
+  const subscribers = await pushSubscribersCollection.find({ active: true, platform:{$ne:"webpush"}, ...filter }).limit(500).toArray();
 
   if (!subscribers.length) {
     return { sent: 0, skipped: true, reason: "no subscribers" };
@@ -5621,6 +5629,12 @@ app.get("/api/push/subscribers", requireDatabase, async (req, res, next) => {
 
 app.post("/api/push/subscribe", requireDatabase, async (req, res, next) => {
   try {
+    if(req.body?.action){
+      const result=await browserPush.register(req.body);
+      if(!result)return res.status(400).json({error:"Invalid Web Push subscription"});
+      return res.json(result);
+    }
+    if(!FIREBASE_SERVER_KEY || String(req.body?.token).trim().startsWith("web:") || normalizeText(req.body?.platform)==="webpush")return res.status(400).json({error:"Use Web Push"});
     const token = normalizeText(req.body?.token);
     const existing = token ? await pushSubscribersCollection.findOne({ token }) : null;
     const subscriber = normalizePushSubscriber(req.body || {}, existing || {});
@@ -6412,6 +6426,7 @@ app.post("/api/news", requireDatabase, async (req, res, next) => {
     const result = await newsCollection.insertOne(news);
     const created = await newsCollection.findOne({ _id: result.insertedId });
 
+    if(created?.status==="published") await notifyPublishedArticle(created);
     res.status(201).json(serializeNews(created));
   } catch (error) {
     next(error);
@@ -6466,7 +6481,7 @@ app.post("/api/news/:id/approve", requireDatabase, async (req, res, next) => {
     await newsCollection.updateOne({ _id }, { $set: news });
     const updated = await newsCollection.findOne({ _id });
     await addAutomationLog(updated.status, `Reviewed: ${updated.title}`, { id: String(updated._id) });
-    if(updated.status==="published") await notifyPublishedArticle(updated);
+    if(existing.status!=="published" && updated.status==="published") await notifyPublishedArticle(updated);
 
     res.json(serializeNews(updated));
   } catch (error) {
@@ -6624,6 +6639,7 @@ async function connectToMongo() {
     manualNewsCollection = database.collection(MANUAL_NEWS_COLLECTION);
     newsAnalyticsCollection = database.collection(NEWS_ANALYTICS_COLLECTION);
     pushSubscribersCollection = database.collection(PUSH_SUBSCRIBERS_COLLECTION);
+    browserPush = require("./push.cjs").service(database,pushSubscribersCollection);
     settingsCollection = database.collection(SETTINGS_COLLECTION);
     uploadsCollection = database.collection(UPLOADS_COLLECTION);
     if (process.env.VERCEL) { mongoReady=true; mongoError=null; return; }
