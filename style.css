@@ -4650,3 +4650,22 @@ a.cb-brand img,.site-header a.cb-brand img{width:58px;height:58px;object-fit:con
 .cb-brand small:before,.cb-brand small:after{content:"";display:inline-block;width:14px;height:2px;background:#ffc414;vertical-align:middle;margin:0 6px}
 .cb-newsline{background:#04173f}.cb-newsline strong{color:#04173f;background:#ffc414}
 @media(max-width:760px){a.cb-brand{font-size:20px}a.cb-brand img,.site-header a.cb-brand img{width:43px;height:43px}}
+
+@media (min-width: 761px) {
+  body.article-page .article-main h1 {
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
+    line-height: 1.32;
+    overflow-wrap: anywhere;
+  }
+}
+.portal-site-header .portal-language-switch :is(a,button) {
+  color: #09245a;
+  background: #fff;
+}
+.portal-site-header .portal-language-switch :is(a,button):is(:hover,:focus-visible) {
+  background: #ffdf72;
+}
+.portal-site-header .portal-language-switch :is(a,button).active {
+  color: white;
+  background: #09245a;
+}
