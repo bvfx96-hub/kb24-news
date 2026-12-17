@@ -24,16 +24,29 @@
 .mk-flex button{font-size:13px;padding:7px 10px;min-height:35px;border-radius:7px}
 .mk-live,.mk-off{padding:3px 7px;border-radius:6px;background:#fff1bf;color:#704200}.mk-live{color:#07543c;background:#dbfaec}
 .mk-flex input{padding:8px;border:1px solid #becce0;border-radius:7px;font-size:16px}
+#adminLoginForm{background:#081f47;gap:12px;border-radius:16px;min-width:0}
+#adminLoginForm h1{font-size:21px;margin:0}
+.login-modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#ffffff17;border-radius:10px}
+.login-modes button{padding:10px 2px;font:700 14px system-ui;border:0;background:transparent;border-radius:7px;color:white;cursor:pointer}
+.login-modes button[aria-pressed=true]{color:#081f47;background:#ffc414}
+#adminLoginForm .login-hint{color:#dce8ff;font-size:13px}
+#adminLoginForm a{color:#ffda60}
+#adminLoginForm input{width:100%;min-width:0}
+#adminLoginForm .login-error:empty{display:none}
+#marketingTeam summary{color:#082659;background:#fff3c6;border-radius:6px;padding:8px}
 </style>
 <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml"></head>
 <body class="locked">
   <section class="login-screen" id="loginScreen">
     <form class="login-card" id="adminLoginForm">
       <img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo">
-      <span>Secure access</span>
-      <h1>Admin Login</h1>
+      <h1>Comment बाज़</h1>
+      <div class="login-modes" role="group" aria-label="लॉगिन चुनें">
+        <button type="button" data-login="admin" aria-pressed="true">Admin Login</button>
+        <button type="button" data-login="report" aria-pressed="false">Report Login</button>
+      </div>
       <label>
-        Username
+        <b id="loginIdLabel">Admin / Reporter ID</b>
         <input id="loginUsername" type="text" autocomplete="username" required>
       </label>
       <label>
@@ -43,7 +56,7 @@
       <label hidden id="otpLabel">Authenticator code<input id="loginOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
       <p class="login-error" id="loginError"></p>
       <button class="primary-btn" type="submit"><i class="fa-solid fa-lock-open"></i> Open Admin Panel</button>
-      <small class="login-hint">Admin · Reporter · Marketing (विज्ञापन रिपोर्ट)</small>
+      <small class="login-hint">एडमिन या न्यूज़ रिपोर्टर की ID से लॉगिन करें।</small>
       <a href="/">Back to website</a>
     </form>
   </section>
@@ -269,11 +282,11 @@
         <button class="ghost-btn" id="clearAdForm" type="button"><i class="fa-solid fa-plus"></i> New Ad</button>
       </div>
 
-      <details id="marketingTeam"><summary>Marketing Access · ID और पासवर्ड</summary>
+      <details id="marketingTeam"><summary>Report Access · मार्केटिंग ID और पासवर्ड बनाएँ</summary>
       <form id="marketingCreate" method="post" action="/api/marketing-users">
       <label>Login ID <input name="username" autocomplete="off" required minlength="3" maxlength="40" pattern="[a-z][a-z0-9._\-]{2,39}" placeholder="marketing01"></label>
       <label>नया पासवर्ड <input type="password" name="password" autocomplete="new-password" required minlength="16" maxlength="128" placeholder="कम से कम 16 अक्षर"></label>
-      <button class="primary-btn">Create ID</button></form>
+      <button class="primary-btn">Create Report ID</button></form>
       <p>हर ID सभी क्लाइंट के विज्ञापन, फीस और रिपोर्ट देख सकती है और विज्ञापन चालू, बंद या डिलीट कर सकती है। पासवर्ड बदलने के लिए ID हटाकर दोबारा बनाएँ।</p>
       <p role="status" id="marketingMessage"></p><div id="marketingUsers"></div></details>
       <details id="marketingReport"><summary>Ad Report · Activate / Deactivate / Delete</summary><div id="marketingList"></div></details>
@@ -654,6 +667,6 @@
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/editorial.js?v=1"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=panel30"></script><script src="admin.js?v=panel30"></script>
+  <script src="/editorial.js?v=1"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=panel30"></script><script src="admin.js?v=login32"></script>
 </body>
 </html>

@@ -595,7 +595,7 @@ async function startPanel(method = "GET") {
     method,
     headers: { "Content-Type": "application/json", "X-KJ-Request": "panel" },
     body: method === "POST" ? JSON.stringify({
-      username: fields.loginUsername.value.trim(),
+      loginMode: fields.loginForm.dataset.mode, username: fields.loginUsername.value.trim(),
       otp: document.querySelector("#loginOtp").value, password: fields.loginPassword.value
     }) : undefined
   });
@@ -605,7 +605,7 @@ async function startPanel(method = "GET") {
     document.querySelector("#loginOtp").focus();
     throw Error("Authenticator का नया 6 अंकों का कोड डालें।");
   }
-  if (!response.ok) throw new Error(response.status === 429 ? result.error : "Login failed");
+  if (!response.ok) throw new Error(response.status === 429 ? result.error : "लॉगिन विकल्प, ID और पासवर्ड जाँचें।");
   document.querySelector("#loginOtp").value="";
   document.querySelector("#otpLabel").hidden=true;
   currentAdminUser = result.user;
@@ -2917,6 +2917,27 @@ function bindEvents() {
     }
   });
 
+  function selectLogin(mode){
+    const report=mode==="report";
+    fields.loginForm.dataset.mode=mode;
+    fields.loginForm.querySelectorAll('[data-login]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.login===mode)));
+    cbField('loginIdLabel').textContent=report?'Report ID':'Admin / Reporter ID';
+    fields.loginForm.querySelector('[type=submit]').textContent=report?'Open Ad Report':'Open Admin Panel';
+    fields.loginForm.querySelector('.login-hint').textContent=report?'विज्ञापन रिपोर्ट के लिए एडमिन से मिली मार्केटिंग ID डालें।':'एडमिन या न्यूज़ रिपोर्टर की ID से लॉगिन करें।';
+    fields.loginError.textContent='';
+    cbField('otpLabel').hidden=true;
+    cbField('loginOtp').value='';
+  }
+  selectLogin(new URLSearchParams(location.search).get('login')==='report'?'report':'admin');
+  fields.loginForm.querySelectorAll('[data-login]').forEach(btn=>btn.onclick=()=>{
+    if(btn.dataset.login===fields.loginForm.dataset.mode)return;
+    fields.loginUsername.value=fields.loginPassword.value='';
+    selectLogin(btn.dataset.login);
+    const url=new URL(location.href);
+    url.searchParams.set('login',btn.dataset.login);
+    history.replaceState(null,'',url);
+    fields.loginUsername.focus();
+  });
   fields.loginForm.addEventListener("submit", handleLogin);
   fields.logoutAdmin.addEventListener("click", logoutAdmin);
   fields.refreshDashboard?.addEventListener("click", loadDashboard);

@@ -54,6 +54,8 @@ function installAccess(app) {
       const { username, password } = req.body || {};
       const admin = ["admin", "superadmin"].includes(username);
       const marketing=!admin && username!=="reporter";
+      if(req.body.loginMode && req.body.loginMode!==(marketing?'report':'admin'))
+        return res.status(401).json({error:'Login failed'});
       let version;
       if(marketing){
         try{version=await app.locals.marketingLogin(username,password)}catch{return res.sendStatus(503)}
