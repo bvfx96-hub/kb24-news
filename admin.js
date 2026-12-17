@@ -1355,6 +1355,7 @@ async function saveAd(event) {
   event.preventDefault();
   try {
     const uploadedUrl = fields.adUpload?.files?.[0] ? (await uploadImage(fields.adUpload.files[0])).url : "";
+    if(!uploadedUrl && /^https?:\/\/share\.google\//i.test(fields.adImage.value.trim()))throw Error("Google शेयर लिंक की जगह Upload Banner से फोटो चुनें।");
     const payload = {
       ...readCampaign(), title: fields.adTitle.value.trim(),
       position: fields.adPosition.value,

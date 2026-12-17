@@ -1,6 +1,6 @@
 (()=>{
  const stylesheet=document.createElement('link');
- stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=compact5';
+ stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=bar16';
  const styled=new Promise(resolve=>stylesheet.addEventListener('load',resolve,{once:true}));
  document.head.append(stylesheet);
  const root=document.createElement('div');root.id='mobile';
@@ -30,6 +30,37 @@
  const button=k=>'<button data-go="'+k+'">'+labels[k]+'</button>';
  root.innerHTML='<header class="mast"><a class="identity" href="/"><img src="/assets/cb-amber.svg" alt=""><div class="word"><strong>Comment <b>बाज़</b></strong><small>हर खबर पर आपकी राय</small></div></a><button id="find" aria-label="खोजें">'+icon('search')+'</button><button id="mode" aria-label="थीम बदलें"></button></header><form hidden><input type="search" required maxlength="90" placeholder="'+tr('खबर खोजें','Search news')+'" aria-label="Search"></form><nav class="tabs">'+tabs.map(button).join('')+'</nav><main aria-live="polite"></main><footer class="links"><a href="/about">परिचय</a><a href="/advertise">विज्ञापन</a><a href="/contact">संपर्क</a><a href="/transparency">AI नीति</a><a href="/privacy-policy">Privacy</a><a href="/?lang='+tr('en','hi')+'">'+tr('English','हिंदी')+'</a></footer><nav class="nav" lang="en" aria-label="Main">'+Object.entries({home:'Home',city:'City',video:'Videos',saved:'Saved'}).map(([key,name])=>'<button data-go="'+key+'">'+icon(key)+name+'</button>').join('')+'</nav>';
  const $=q=>root.querySelector(q),main=$('main');
+ let dismissed=false;
+ function sponsorBar(markup){
+  $('#cbSponsorBar')?.remove();
+  root.classList.remove('with-sponsor');
+  if(!markup||dismissed)return;
+  const tmp=document.createElement('template');
+  tmp.innerHTML=markup;
+  const photo=tmp.content.querySelector('img');
+  if(!photo)return;
+  let src;
+  try{src=new URL(photo.getAttribute('src'),location.origin)}catch{return}
+  if((src.protocol!=='https:'&&src.origin!==location.origin)||src.hostname==='share.google')return;
+  const bar=document.createElement('aside');
+  bar.id='cbSponsorBar';bar.hidden=true;
+  bar.innerHTML='<small></small><button aria-label="Close ad" type="button">×</button>';
+  bar.firstChild.textContent=tr('विज्ञापन','Ad');
+  const img=new Image();
+  img.alt=photo.alt||bar.firstChild.textContent;
+  const link=photo.closest('a')?.getAttribute('href');
+  const box=document.createElement(/^https?:\/\//i.test(link)?'a':'span');
+  if(box.tagName==='A'){box.href=link;box.rel='sponsored noopener noreferrer';box.target='_blank'}
+  const id=tmp.content.querySelector('[data-campaign]')?.dataset.campaign;
+  if(id)bar.dataset.campaign=id;
+  box.append(img);
+  bar.lastChild.onclick=()=>{dismissed=true;sponsorBar('')};
+  bar.insertBefore(box,bar.lastChild);
+  root.append(bar);
+  img.onload=()=>{if(bar.isConnected){bar.style.bottom=$(".nav").offsetHeight+"px";bar.hidden=false;root.classList.add('with-sponsor')}};
+  img.onerror=()=>bar.remove();
+  img.src=src.href;
+ }
  function theme(mode){
   document.body.dataset.mode=mode;
   $('#mode').innerHTML=icon(mode==='dark'?'moon':'sun');
@@ -68,6 +99,7 @@
  function go(k,q=''){const next='#'+k+(q?'/'+encodeURIComponent(q):'');if(location.hash===next)route();else location.hash=next}
  async function render(k,q){
   view=k;const id=++serial;
+  sponsorBar("");
   root.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.go===k||(b.dataset.go==='city'&&!!cities[k]))));
   $('.tabs [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   $('form').hidden=k!=='search';
@@ -80,6 +112,7 @@
    const filter=cities[k]?'&city='+k:k==='india'||k==='search'?'&q='+encodeURIComponent(k==='india'?'भारत':q):k==='home'?'':'&categorySlug='+k;
    const [raw,config]=await Promise.all([k==='saved'?saved:k==='video'?[]:get('/api/news?status=published&limit=50'+filter),settings]);
    if(id!==serial)return;
+   if(k==="home")sponsorBar(config.ads?.["mobile-sticky"]);
    if(k==='video'){
     main.innerHTML='<h2>'+labels.video+'</h2>'+(config.videos||[]).filter(v=>/^https?:\/\//i.test(v.url)).map(v=>'<a class="movie" href="'+esc(v.url)+'">'+(v.thumbnail?'<img src="'+esc(v.thumbnail)+'" alt="">':'')+esc(v.title)+'</a>').join('')+'<a class="movie" href="/web-stories">Web Stories →</a>';return;
    }
