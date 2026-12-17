@@ -15,15 +15,15 @@
   bell.type='button';
   bell.id='cb-alerts';
   bell.style.cssText='display:inline-grid;place-items:center;min-width:32px;height:36px;border:0;border-radius:50%;position:relative;background:transparent;color:inherit;cursor:pointer';
-  bell.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 6-2.5 8h17C20.5 15 18 15 18 9ZM10 20q2 3 4 0"/></svg><span style="position:absolute;top:5px;right:4px;width:9px;height:9px;background:#ffb500;border-radius:50%"></span>';
+  bell.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 6-2.5 8h17C20.5 15 18 15 18 9ZM10 20q2 3 4 0"/></svg><span style="position:absolute;top:5px;right:4px;width:9px;height:9px;background:#ffc414;border-radius:50%"></span>';
   (document.querySelector('.mast #find')||document.querySelector('.site-search'))?.before(bell);
   const dialog=document.createElement('dialog');
-  dialog.style.cssText='margin:auto;padding:20px;border:none;border-radius:14px;max-width:min(360px,90vw);background:white;color:#061c44;box-shadow:0 8px 60px #00173555;line-height:1.55';
-  dialog.innerHTML='<form method="dialog" style="display:block"><strong style="font-size:19px"></strong><p style="margin:10px 0 16px;font-size:15px"></p><button type="button" style="background:#ffc400;color:#061c44;font-weight:bold;padding:9px 14px;border:none;border-radius:7px;cursor:pointer"></button> <button style="padding:9px;border:none;background:transparent;color:#061c44;cursor:pointer"></button></form>';
+  dialog.style.cssText='margin:auto;padding:20px;border:none;border-radius:14px;max-width:min(360px,90vw);background:white;color:#06205f;box-shadow:0 8px 60px #00173555;line-height:1.55';
+  dialog.innerHTML='<form method="dialog" style="display:block"><strong style="font-size:19px"></strong><p style="margin:10px 0 16px;font-size:15px"></p><button type="button" style="background:#ffc414;color:#06205f;font-weight:bold;padding:9px 14px;border:none;border-radius:7px;cursor:pointer"></button> <button style="padding:9px;border:none;background:transparent;color:#06205f;cursor:pointer"></button></form>';
   document.body.append(dialog);
   const alertBox=document.createElement('aside');
   alertBox.setAttribute('role','status');
-  alertBox.style.cssText='position:fixed;z-index:99999;bottom:80px;left:50%;transform:translateX(-50%);width:min(430px,92vw);background:#061c44;border-left:5px solid #ffc400;padding:14px 40px 14px 16px;border-radius:10px;box-shadow:0 6px 30px #0003;font-size:15px;line-height:1.5';
+  alertBox.style.cssText='position:fixed;z-index:99999;bottom:80px;left:50%;transform:translateX(-50%);width:min(430px,92vw);background:#06205f;border-left:5px solid #ffc414;padding:14px 40px 14px 16px;border-radius:10px;box-shadow:0 6px 30px #0003;font-size:15px;line-height:1.5';
   alertBox.innerHTML='<a style="color:white;display:block"></a><button style="position:absolute;right:0;top:0;padding:10px;color:white;background:none;border:none;font-size:20px;cursor:pointer">×</button>';
   alertBox.lastChild.onclick=()=>alertBox.remove();
   let latest='';
@@ -57,7 +57,7 @@
   bell.onclick=settings;
   const pushButton=document.createElement('button');
   pushButton.type='button';
-  pushButton.style.cssText='display:block;margin-top:14px;background:#061c44;border:none;color:white;border-radius:7px;padding:10px;cursor:pointer';
+  pushButton.style.cssText='display:block;margin-top:14px;background:#06205f;border:none;color:white;border-radius:7px;padding:10px;cursor:pointer';
   const note=document.createElement('p');
   note.setAttribute('role','status');
   note.style.cssText='font-size:13px;margin-top:8px';

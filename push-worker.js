@@ -3,7 +3,7 @@ self.addEventListener('push', event=>{
   try{data=event.data.json()||{}}catch{}
   const path=String(data.path||'');
   event.waitUntil(self.registration.showNotification(data.title||'Comment बाज़',{
-    body:data.body||'नई खबर पढ़ें',icon:'/assets/cb-round.svg',
+    body:data.body||'नई खबर पढ़ें',icon:'/assets/Comment_Baaz_Premium.svg',
     data:path.startsWith('/category/')?path:'/'
   }));
 });

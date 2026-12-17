@@ -10,7 +10,7 @@ const NEWS_SYNC_KEY = "khabriJunctionNewsSync";
 const newsSyncChannel = typeof BroadcastChannel === "function"
   ? new BroadcastChannel("khabri-junction-news-sync")
   : null;
-const FALLBACK_NEWS_IMAGE = "/assets/cb-amber.svg";
+const FALLBACK_NEWS_IMAGE = "/assets/Comment_Baaz_Premium.svg";
 const CATEGORY_LINKS = {
   "breaking.html": "/category/breaking-news",
   "durg.html": "/district/durg",

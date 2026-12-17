@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Thumbnail Check | Khabri Junction</title>
-  <link rel="icon" href="/assets/logo-kj.png" type="image/png">
+  <title>Thumbnail Check | Comment बाज़</title>
+  <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/png">
   <link rel="stylesheet" href="/style.css">
   <style>
     body.thumbnail-check-page {
@@ -284,7 +284,7 @@
   <main class="thumb-check-shell">
     <section class="thumb-check-header">
       <div class="thumb-brand">
-        <img src="/assets/logo-kj.png" alt="Khabri Junction logo">
+        <img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo">
         <div>
           <h1>Thumbnail Check Page</h1>
           <p>Yahan se tum existing news cards ke thumbnail system ko easily verify kar sakte ho. Source image, AI thumbnail, fallback status aur article link sab ek jagah dikh raha hai.</p>
@@ -394,7 +394,7 @@
       }
 
       grid.innerHTML = list.map((item) => {
-        const thumb = item.optimizedThumbnail || item.aiThumbnail || item.sourceImage || item.image || "/assets/logo-kj.png";
+        const thumb = item.optimizedThumbnail || item.aiThumbnail || item.sourceImage || item.image || "/assets/Comment_Baaz_Premium.svg";
         const statusClass = "status-" + (item.thumbnailStatus || "fallback");
         const publishedAt = item.publishedAt || item.createdAt;
         const metaDate = publishedAt ? new Date(publishedAt).toLocaleString("en-IN") : "N/A";
@@ -412,7 +412,7 @@
               <p>${escapeHtml(normalizeSummary(item))}</p>
               <dl>
                 <dt>Source</dt>
-                <dd>${escapeHtml(item.sourceName || "Khabri Junction")}</dd>
+                <dd>${escapeHtml(item.sourceName || "Comment बाज़")}</dd>
                 <dt>City</dt>
                 <dd>${escapeHtml(item.city || "-")}</dd>
                 <dt>Date</dt>

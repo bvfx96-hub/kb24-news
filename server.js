@@ -481,7 +481,7 @@ const publicFiles = express.static(__dirname, {
 });
 
 app.get("/favicon.ico", (req, res) => {
-  res.type("svg").sendFile(`${__dirname}/assets/cb-amber.svg`);
+  res.type("svg").sendFile(`${__dirname}/assets/Comment_Baaz_Premium.svg`);
 });
 
 const CP1252_REVERSE = {
@@ -1200,7 +1200,7 @@ function thumbnailPalette(input = {}) {
   };
 
   if (["durg", "bhilai", "raipur", "bilaspur", "rajnandgaon", "kawardha", "khairagarh"].includes(category) || input.city) {
-    return ["#001747", "#15468a", "#ffcc00"];
+    return ["#06205f", "#15468a", "#ffc414"];
   }
 
   return palettes[category] || palettes.breaking;
@@ -2125,7 +2125,7 @@ async function requireDatabase(req, res, next) {
   <meta name="google" content="notranslate">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>Loading News | Comment बाज़</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=premium24">
 </head>
 <body class="article-page">
   <main class="portal-shell">
@@ -4406,14 +4406,14 @@ function renderNewsSchema(news, related, req) {
     author: {
       "@type": "Organization", name: "Comment बाज़ Desk",
       url: `${publicBaseUrl(req)}/authors/comment-baaj`,
-      logo: { "@type": "ImageObject", url: `${publicBaseUrl(req)}/assets/cb-amber.svg` }
+      logo: { "@type": "ImageObject", url: `${publicBaseUrl(req)}/assets/Comment_Baaz_Premium.svg` }
     },
     publisher: {
       "@type": "Organization",
       name: "Comment बाज़",
       logo: {
         "@type": "ImageObject",
-        url: `${publicBaseUrl(req)}/assets/cb-amber.svg`
+        url: `${publicBaseUrl(req)}/assets/Comment_Baaz_Premium.svg`
       }
     },
     articleSection: news.category,
@@ -4832,16 +4832,16 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <meta name="twitter:title" content="${escapeHTML(article.ogTitle || article.title)}">
   <meta name="twitter:description" content="${escapeHTML(article.ogDescription || article.summary)}">
   <meta name="twitter:image" content="${escapeHTML(articleBanner)}">
-  <link rel="icon" href="/assets/cb-amber.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/assets/cb-amber.svg">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/Comment_Baaz_Premium.svg">
+  <link rel="stylesheet" href="/style.css?v=premium24">
   <script type="application/ld+json">${renderNewsSchema(article, related, req)}</script>
   <script type="application/ld+json">${renderBreadcrumbSchema(news, req, language)}</script>
 </head>
 <body class="article-page">
   <header class="portal-site-header">
     <a class="portal-brand" href="/index.html" aria-label="Comment बाज़ home">
-      <img src="/assets/cb-amber.svg" alt="Comment बाज़ logo">
+      <img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo">
       <div><strong>Comment बाज़</strong><span>हर खबर पर आपकी राय</span></div>
     </a>
     ${portalHeaderNav(language, activeDistrictSlug)}
@@ -4935,13 +4935,13 @@ function renderSearchPage(results, query, req) {
   <meta property="og:type" content="website">
   <meta property="og:title" content="${escapeHTML(title)}">
   <meta property="og:description" content="${escapeHTML(description)}">
-  <link rel="icon" href="/assets/cb-amber.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css?v=premium24">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SearchResultsPage","name":${JSON.stringify(title)},"description":${JSON.stringify(description)}}</script>
 </head>
 <body class="article-page">
   <header class="portal-site-header">
-    <a class="portal-brand" href="/index.html"><img src="/assets/cb-amber.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>हर खबर पर आपकी राय</span></div></a>
+    <a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>हर खबर पर आपकी राय</span></div></a>
     ${portalHeaderNav(language, "")}
   </header>
   <main class="search-shell">
@@ -5066,14 +5066,14 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <meta property="og:title" content="${escapeHTML(title)}">
   <meta property="og:description" content="${escapeHTML(routeDescription)}">
   <meta property="og:url" content="${escapeHTML(canonical)}">
-  <meta property="og:image" content="${escapeHTML(publicBaseUrl(req))}/assets/cb-amber.svg">
-  <link rel="icon" href="/assets/cb-amber.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css">
+  <meta property="og:image" content="${escapeHTML(publicBaseUrl(req))}/assets/Comment_Baaz_Premium.svg">
+  <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css?v=premium24">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":${JSON.stringify(title)},"description":${JSON.stringify(routeDescription)},"url":${JSON.stringify(canonical)}}</script>
 </head>
 <body class="article-page">
   <header class="portal-site-header">
-    <a class="portal-brand" href="/index.html"><img src="/assets/cb-amber.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>${ui.brandTagline}</span></div></a>
+    <a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>${ui.brandTagline}</span></div></a>
     ${portalHeaderNav(language, activeDistrictSlug)}
   </header>
   <div class="ad-slot top-banner-ad article-top-ad">${cleanSettings.ads?.header || "ADVERTISEMENT"}</div>
@@ -5136,19 +5136,19 @@ function renderWebStory(news, req) {
   <link rel="canonical" href="${escapeHTML(canonical)}">
   <script async src="https://cdn.ampproject.org/v0.js"></script>
   <script async custom-element="amp-story" src="https://cdn.ampproject.org/v0/amp-story-1.0.js"></script>
-  <link rel="icon" href="/assets/cb-amber.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <style amp-boilerplate>body{-webkit-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-moz-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-ms-animation:-amp-start 8s steps(1,end) 0s 1 normal both;animation:-amp-start 8s steps(1,end) 0s 1 normal both}@-webkit-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-moz-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-ms-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-o-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}</style>
   <noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>
   <style amp-custom>
     amp-story{font-family:Arial,sans-serif;color:#fff}
     .story-layer{align-content:end;padding:42px;background:linear-gradient(180deg,rgba(0,0,0,0.05),rgba(0,0,0,0.72))}
-    .story-layer span{width:max-content;padding:7px 10px;border-radius:6px;background:#001747;font-weight:800;font-size:13px}
+    .story-layer span{width:max-content;padding:7px 10px;border-radius:6px;background:#06205f;font-weight:800;font-size:13px}
     .story-layer h1{font-size:34px;line-height:1.08;margin:14px 0 8px}
     .story-layer p{font-size:18px;line-height:1.45}
   </style>
 </head>
 <body>
-  <amp-story standalone title="${escapeHTML(storyNews.title)}" publisher="Comment बाज़" publisher-logo-src="${publicBaseUrl(req)}/assets/cb-amber.svg" poster-portrait-src="${escapeHTML(news.image || DEFAULT_NEWS_IMAGE)}">
+  <amp-story standalone title="${escapeHTML(storyNews.title)}" publisher="Comment बाज़" publisher-logo-src="${publicBaseUrl(req)}/assets/Comment_Baaz_Premium.svg" poster-portrait-src="${escapeHTML(news.image || DEFAULT_NEWS_IMAGE)}">
     ${slides}
     <amp-story-bookend src="${publicBaseUrl(req)}/api/web-story-bookend/${news.slug}" layout="nodisplay"></amp-story-bookend>
   </amp-story>
@@ -5179,11 +5179,11 @@ function renderWebStoriesIndex(news, req) {
   <title>Comment बाज़ Web Stories</title>
   <meta name="description" content="Mobile-first Web Stories from Comment बाज़.">
   <link rel="canonical" href="${publicBaseUrl(req)}/web-stories">
-  <link rel="icon" href="/assets/cb-amber.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css?v=premium24">
 </head>
 <body class="article-page">
-  <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/cb-amber.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a></header>
+  <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a></header>
   <main class="web-stories-shell"><h1>Web Stories</h1><div class="web-story-grid">${cards || "<p>No published stories yet.</p>"}</div></main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
 <script defer src="/reader.js"></script></body>
@@ -5896,8 +5896,8 @@ app.get("/district/:slug", requireDatabase, (req, res, next) => {
 
 app.get("/authors/comment-baaj", (req, res) => {
   const base=publicBaseUrl(req), canonical=`${base}/authors/comment-baaj`;
-  const schema={"@context":"https://schema.org","@type":"ProfilePage",mainEntity:{"@type":"Organization",name:"Comment बाज़ Desk",url:canonical,logo:`${base}/assets/cb-amber.svg`,parentOrganization:{"@type":"NewsMediaOrganization",name:"Comment बाज़",url:`${base}/`},areaServed:{"@type":"State",name:"Chhattisgarh"}}};
-  res.type("html").send(`<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(canonical)}"><link rel="stylesheet" href="/style.css"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/cb-amber.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a></header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
+  const schema={"@context":"https://schema.org","@type":"ProfilePage",mainEntity:{"@type":"Organization",name:"Comment बाज़ Desk",url:canonical,logo:`${base}/assets/Comment_Baaz_Premium.svg`,parentOrganization:{"@type":"NewsMediaOrganization",name:"Comment बाज़",url:`${base}/`},areaServed:{"@type":"State",name:"Chhattisgarh"}}};
+  res.type("html").send(`<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(canonical)}"><link rel="stylesheet" href="/style.css?v=premium24"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a></header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
 });
 
 const STATIC_PAGE_ROUTES = {
@@ -6643,8 +6643,8 @@ app.use((req, res) => {
   <meta name="google" content="notranslate">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>Page Not Found | Comment बाज़</title>
-  <link rel="icon" href="/assets/cb-amber.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css?v=premium24">
 </head>
 <body class="article-page">
   <main class="portal-shell">

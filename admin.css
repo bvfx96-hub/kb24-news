@@ -4,8 +4,8 @@
   --paper: #f4f6f8;
   --card: #ffffff;
   --line: #dde3eb;
-  --red: #001747;
-  --red-dark: #001747;
+  --red: #06205f;
+  --red-dark: #06205f;
   --dark: #161a22;
   --shadow: 0 16px 38px rgba(19, 24, 33, 0.1);
 }
@@ -1457,20 +1457,20 @@ body.news-editor-modal-open #newsEditor #newsForm .editor-modal-head {
   }
 }
 
-.cb-modal{margin:auto;width:min(92vw,680px);max-height:85vh;overflow:auto;border:0;border-radius:16px;padding:24px;color:#001747;font:16px/1.6 system-ui}
+.cb-modal{margin:auto;width:min(92vw,680px);max-height:85vh;overflow:auto;border:0;border-radius:16px;padding:24px;color:#06205f;font:16px/1.6 system-ui}
 .cb-modal::backdrop{background:#001747ad}
 .cb-modal :is(label,p,strong){display:block;overflow-wrap:anywhere;margin:14px 0}
 .cb-modal input:not([type=checkbox]),.cb-modal select{display:block;width:100%;padding:10px;border:1px solid #92a4c0;border-radius:6px;margin:6px 0}
-.cb-modal button,#cb-open{background:#ffcc00;color:#001747;border:0;border-radius:6px;padding:8px 12px;cursor:pointer;font-weight:700}
+.cb-modal button,#cb-open{background:#ffc414;color:#06205f;border:0;border-radius:6px;padding:8px 12px;cursor:pointer;font-weight:700}
 
 /* Compact newsroom */
-:root{--dark:#071d41;--shadow:0 2px 6px #12234309}
+:root{--dark:#06205f;--shadow:0 2px 6px #12234309}
 .admin-sidebar{width:195px;padding:14px 10px;overflow:auto}
 .admin-brand{margin:0 0 14px;gap:8px}
 .admin-brand img,.login-card img{width:40px;height:40px;object-fit:contain}
 .admin-sidebar nav{gap:3px}
 .admin-sidebar a{padding:8px;min-height:37px;font-size:13px;gap:6px}
-.admin-sidebar [aria-current=page]{background:#ffb21c;color:#071d41}
+.admin-sidebar [aria-current=page]{background:#ffc414;color:#06205f}
 .admin-sidebar [aria-current=page] i{color:inherit}
 #panelPicker{display:none}
 .admin-main{margin-left:195px;padding:12px}
@@ -1478,7 +1478,7 @@ body.news-editor-modal-open #newsEditor #newsForm .editor-modal-head {
 .admin-header h1{font-size:19px}
 .admin-actions,.item-actions,.panel-tools,.form-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .admin-main :is(.ghost-btn,.primary-btn,.danger-btn),#cb-open,.desk-tools summary{width:auto;min-height:34px;padding:6px 10px;font-size:12px;line-height:1.3;gap:4px;border-radius:7px}
-#cb-open,#addNews{background:#ffb21c;color:#071d41;border:0}
+#cb-open,#addNews{background:#ffc414;color:#06205f;border:0}
 .desk-tools{position:relative}
 summary{cursor:pointer;font-size:13px;font-weight:600}
 .desk-tools div{position:absolute;right:0;top:100%;display:grid;gap:5px;background:white;padding:8px;z-index:12;width:155px;box-shadow:0 4px 20px #0003}
@@ -1488,7 +1488,7 @@ summary{cursor:pointer;font-size:13px;font-weight:600}
 .panel-head>div>span,.news-item-head .news-item-state,#newsList article>span{display:none}
 .dashboard-grid{gap:6px;grid-template-columns:repeat(6,minmax(0,1fr))}
 .dashboard-grid article{min-height:60px;padding:8px;gap:4px;overflow-wrap:anywhere}
-.dashboard-grid strong{font-size:20px;color:#071d41}
+.dashboard-grid strong{font-size:20px;color:#06205f}
 .dashboard-grid span{font-size:12px}
 .dashboard-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
 .dashboard-split h3{font-size:14px;margin:4px 0}
@@ -1525,7 +1525,7 @@ body.news-editor-modal-open #newsEditor #newsForm{padding:10px;gap:8px;align-con
  .admin-brand{margin:0;gap:5px}
  .admin-brand img{width:32px;height:32px}
  .admin-brand span,.admin-sidebar nav,.admin-header h1{display:none}
- #panelPicker{display:block;width:min(48%,240px);background:white;color:#071d41;font-size:14px;padding:6px;height:36px}
+ #panelPicker{display:block;width:min(48%,240px);background:white;color:#06205f;font-size:14px;padding:6px;height:36px}
  .admin-main{margin:0;padding:7px}
  .admin-actions{width:100%;justify-content:space-between}
  .admin-header{margin-bottom:6px}
@@ -1555,7 +1555,7 @@ body.news-editor-modal-open #newsEditor #newsForm{padding:10px;gap:8px;align-con
 }
 .field-tabs{display:flex;align-items:center;gap:3px;background:#eef2f7;border-radius:7px;padding:3px;grid-column:1/-1}
 .field-tabs button{flex:1;background:transparent;color:#344360;font:600 12px/1.2 system-ui;border:0;min-height:34px;cursor:pointer;border-radius:5px;padding:3px}
-.field-tabs button[aria-pressed=true]{color:white;background:#071d41}
+.field-tabs button[aria-pressed=true]{color:white;background:#06205f}
 #newsForm .stock-tools{order:1}
 #newsForm .form-actions{order:2}
 #newsForm .publish-result{order:3}

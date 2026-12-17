@@ -6,8 +6,8 @@
   --paper: #f5f6f8;
   --card: #ffffff;
   --line: #e1e6ee;
-  --red: #001747;
-  --red-dark: #001747;
+  --red: #06205f;
+  --red-dark: #06205f;
   --blue: #135fc5;
   --green: #13865b;
   --gold: #ba7a00;
@@ -1512,15 +1512,15 @@ section {
   align-items: center;
   gap: 10px;
   padding: 10px max(14px, (100% - 1080px)/2);
-  background: #061c44;
-  border-bottom: 3px solid #ffbf00;
+  background: #06205f;
+  border-bottom: 3px solid #ffc414;
 }
 .policy-header::before {
   content: "";
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: url("/assets/cb-round.svg") center/contain no-repeat;
+  background: url("/assets/Comment_Baaz_Premium.svg") center/contain no-repeat;
 }
 .policy-header::after {
   content: "Comment बाज़";
@@ -3131,7 +3131,7 @@ body.ads-pending .mobile-sticky-ad:not(.adsense-ready) {
     justify-content: center;
     padding: 12px 14px;
     font-size: 1.05rem;
-    background: #001747;
+    background: #06205f;
   }
 
   .menu-links {
@@ -3180,7 +3180,7 @@ body.ads-pending .mobile-sticky-ad:not(.adsense-ready) {
   .menu-links a {
     text-align: center;
     padding: 12px 10px;
-    background: #001747;
+    background: #06205f;
     border: 1px solid rgba(255, 255, 255, 0.08);
     font-size: 0.95rem;
     white-space: normal;
@@ -3603,7 +3603,7 @@ body.ads-pending .mobile-sticky-ad:not(.adsense-ready) {
   border: 0;
   border-radius: 999px;
   color: #fff;
-  background: linear-gradient(135deg, #001747, #871019);
+  background: linear-gradient(135deg, #06205f, #871019);
   font: inherit;
   font-size: 0.86rem;
   font-weight: 750;
@@ -3652,7 +3652,7 @@ body.ads-pending .mobile-sticky-ad:not(.adsense-ready) {
   .news-flash {
     min-height: 32px;
     gap: 9px;
-    background: linear-gradient(90deg, #001747 0%, #a70512 28%, #11151d 29%, #11151d 100%);
+    background: linear-gradient(90deg, #06205f 0%, #a70512 28%, #11151d 29%, #11151d 100%);
   }
 
   .news-flash strong {
@@ -4549,8 +4549,8 @@ body.ads-pending .mobile-sticky-ad:not(.adsense-ready) {
 
 .cb-brand img{width:min(340px,78vw);height:auto;display:block}
 .site-header{background:white}
-body .main-menu,body .portal-footer,body .site-footer,body .news-flash{background:#001747;color:white}
-body .news-flash strong,body .language-switch .active,#cb-feedback button{background:#ffcc00;color:#001747}
+body .main-menu,body .portal-footer,body .site-footer,body .news-flash{background:#06205f;color:white}
+body .news-flash strong,body .language-switch .active,#cb-feedback button{background:#ffc414;color:#06205f}
 body .article-body{font:18px/1.85 "Noto Sans Devanagari",sans-serif;color:#1e293b}
 #cb-feedback{padding:22px 0;border-top:4px solid #fc0;margin-top:24px;overflow-wrap:anywhere}
 #cb-feedback textarea{display:block;width:100%;min-height:90px;margin:9px 0;padding:10px}
@@ -4560,10 +4560,10 @@ body .article-body{font:18px/1.85 "Noto Sans Devanagari",sans-serif;color:#1e293
 .managed-ad-stack small{display:block;font:12px system-ui}
 @media(max-width:760px){body .site-header{display:flex;flex-wrap:wrap;justify-content:center}.cb-brand img{max-width:290px}}
 
-body .main-menu .menu-toggle{background:#ffcc00;color:#001747}
+body .main-menu .menu-toggle{background:#ffc414;color:#06205f}
 body .ad-slot:has(.managed-ad-stack){background:#fff;border:1px solid #dce2ec}
-body .main-menu a:hover,body .main-menu a.active{color:#ffcc00}
-body .news-card .tag{color:white;background:#001747}
+body .main-menu a:hover,body .main-menu a.active{color:#ffc414}
+body .news-card .tag{color:white;background:#06205f}
 
 /* Local Noto Sans Devanagari UI Regular, SIL OFL. */
 @font-face {
@@ -4589,16 +4589,16 @@ body .news-card .tag{color:white;background:#001747}
 
 /* One accessible, published-only news ribbon for both home layouts. */
 body .news-flash{display:none!important}
-.cb-newsline{display:flex;align-items:center;background:#1a1a1b;color:#fff;font:600 14px/1.5 "Noto Sans Devanagari UI",system-ui,sans-serif;max-width:100%;overflow:hidden}
+.cb-newsline{display:flex;align-items:center;background:#06205f;color:#fff;font:600 14px/1.5 "Noto Sans Devanagari UI",system-ui,sans-serif;max-width:100%;overflow:hidden}
 .cb-newsline[hidden]{display:none}
-.cb-newsline strong{padding:7px 12px;background:#ffa000;color:#141414;white-space:nowrap}
+.cb-newsline strong{padding:7px 12px;background:#ffc414;color:#141414;white-space:nowrap}
 .cb-newsline button{width:40px;align-self:stretch;background:none;color:white;border:0;cursor:pointer;font-weight:bold}
 .cb-window{min-width:0;flex:1;overflow:hidden}
 .cb-scroll,.cb-scroll>div{display:flex;align-items:center;width:max-content}
 .cb-scroll>div{min-width:100vw}
 .cb-scroll{animation:cb-slide 40s linear infinite}
 .cb-scroll a{color:#fff;white-space:nowrap;text-decoration:none;flex:1;padding:5px 16px}
-.cb-scroll a:before{content:"";display:inline-block;width:6px;height:6px;background:#ffb622;border-radius:50%;margin:0 12px 2px 0}
+.cb-scroll a:before{content:"";display:inline-block;width:6px;height:6px;background:#ffc414;border-radius:50%;margin:0 12px 2px 0}
 .cb-scroll a:hover{color:#ffcb5c}
 .cb-window:hover .cb-scroll,.cb-newsline.paused .cb-scroll{animation-play-state:paused}
 .cb-window:focus-within .cb-scroll{animation:none}
@@ -4642,3 +4642,11 @@ body .news-flash{display:none!important}
 .policy-page .policy-wrap, .policy-site-footer {overflow-wrap:anywhere}
 .policy-page .policy-language-switch {width:fit-content; margin:12px auto}
 .policy-page .policy-wrap {margin-top:12px}
+
+a.cb-brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#06205f;font:900 26px/1.2 Arial,system-ui,sans-serif;letter-spacing:-.7px}
+a.cb-brand img,.site-header a.cb-brand img{width:58px;height:58px;object-fit:contain}
+.cb-brand b,#mobile .word b{background:#ffc414;color:#04173f;padding:1px 4px;border-radius:4px}
+.cb-brand small{display:block;text-align:center;font:700 12px/1.5 system-ui;margin-top:4px;letter-spacing:0}
+.cb-brand small:before,.cb-brand small:after{content:"";display:inline-block;width:14px;height:2px;background:#ffc414;vertical-align:middle;margin:0 6px}
+.cb-newsline{background:#04173f}.cb-newsline strong{color:#04173f;background:#ffc414}
+@media(max-width:760px){a.cb-brand{font-size:20px}a.cb-brand img,.site-header a.cb-brand img{width:43px;height:43px}}

@@ -1,6 +1,6 @@
 (()=>{
  const stylesheet=document.createElement('link');
- stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=bar16';
+ stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=premium24';
  const styled=new Promise(resolve=>stylesheet.addEventListener('load',resolve,{once:true}));
  document.head.append(stylesheet);
  const root=document.createElement('div');root.id='mobile';
@@ -28,7 +28,7 @@
  const labels={home:tr('होम','Home'),...Object.fromEntries(Object.entries(cities).map(([k,v])=>[k,tr(v,k[0].toUpperCase()+k.slice(1))])),india:tr('देश','India'),sports:tr('खेल','Sports'),technology:tr('टेक','Tech'),jobs:tr('नौकरी','Jobs'),education:tr('शिक्षा','Education'),city:tr('शहर','City'),video:tr('वीडियो','Videos'),saved:tr('सेव','Saved')};
  const tabs=['home','bhilai','raipur','india','sports','durg','technology','jobs','education'];
  const button=k=>'<button data-go="'+k+'">'+labels[k]+'</button>';
- root.innerHTML='<header class="mast"><a class="identity" href="/"><img src="/assets/cb-amber.svg" alt=""><div class="word"><strong>Comment <b>बाज़</b></strong><small>हर खबर पर आपकी राय</small></div></a><button id="find" aria-label="खोजें">'+icon('search')+'</button><button id="mode" aria-label="थीम बदलें"></button></header><form hidden><input type="search" required maxlength="90" placeholder="'+tr('खबर खोजें','Search news')+'" aria-label="Search"></form><nav class="tabs">'+tabs.map(button).join('')+'</nav><main aria-live="polite"></main><footer class="links"><a href="/about">परिचय</a><a href="/advertise">विज्ञापन</a><a href="/contact">संपर्क</a><a href="/transparency">AI नीति</a><a href="/privacy-policy">Privacy</a><a href="/?lang='+tr('en','hi')+'">'+tr('English','हिंदी')+'</a></footer><nav class="nav" lang="en" aria-label="Main">'+Object.entries({home:'Home',city:'City',video:'Videos',saved:'Saved'}).map(([key,name])=>'<button data-go="'+key+'">'+icon(key)+name+'</button>').join('')+'</nav>';
+ root.innerHTML='<header class="mast"><a class="identity" href="/"><img src="/assets/Comment_Baaz_Premium.svg" alt=""><div class="word"><strong>Comment <b>बाज़</b></strong><small>हर खबर पर आपकी राय</small></div></a><button id="find" aria-label="खोजें">'+icon('search')+'</button><button id="mode" aria-label="थीम बदलें"></button></header><form hidden><input type="search" required maxlength="90" placeholder="'+tr('खबर खोजें','Search news')+'" aria-label="Search"></form><nav class="tabs">'+tabs.map(button).join('')+'</nav><main aria-live="polite"></main><footer class="links"><a href="/about">परिचय</a><a href="/advertise">विज्ञापन</a><a href="/contact">संपर्क</a><a href="/transparency">AI नीति</a><a href="/privacy-policy">Privacy</a><a href="/?lang='+tr('en','hi')+'">'+tr('English','हिंदी')+'</a></footer><nav class="nav" lang="en" aria-label="Main">'+Object.entries({home:'Home',city:'City',video:'Videos',saved:'Saved'}).map(([key,name])=>'<button data-go="'+key+'">'+icon(key)+name+'</button>').join('')+'</nav>';
  const $=q=>root.querySelector(q),main=$('main');
  let dismissed=false;
  function sponsorBar(markup){
@@ -82,8 +82,8 @@
  };
  const local=u=>typeof u==='string'&&/^\/[a-z0-9_-]+\//i.test(u)&&!u.includes('\\');
  const url=a=>esc(a.articleUrl)+(english?'?lang=en':'');
- const image=a=>/^(https?:\/\/|\/|data:image\/)/i.test(a.image||'')?a.image:'/assets/cb-amber.svg';
- root.addEventListener('error',e=>{if(e.target.tagName==='IMG'&&!e.target.src.endsWith('cb-amber.svg'))e.target.src='/assets/cb-amber.svg'},true);
+ const image=a=>/^(https?:\/\/|\/|data:image\/)/i.test(a.image||'')?a.image:'/assets/Comment_Baaz_Premium.svg';
+ root.addEventListener('error',e=>{if(e.target.tagName==='IMG'&&!e.target.src.endsWith('Comment_Baaz_Premium.svg'))e.target.src='/assets/Comment_Baaz_Premium.svg'},true);
  const isSaved=a=>saved.some(b=>b.articleUrl===a.articleUrl);
  function card(a,i,hero){
   const title=esc(a.title),place=esc(labels[a.districtSlug]||a.district||a.city||a.category);
