@@ -114,7 +114,7 @@
    if(id!==serial)return;
    if(k==="home")sponsorBar(config.ads?.["mobile-sticky"]);
    if(k==='video'){
-    main.innerHTML='<h2>'+labels.video+'</h2>'+(config.videos||[]).filter(v=>/^https?:\/\//i.test(v.url)).map(v=>'<a class="movie" href="'+esc(v.url)+'">'+(v.thumbnail?'<img src="'+esc(v.thumbnail)+'" alt="">':'')+esc(v.title)+'</a>').join('')+'<a class="movie" href="/web-stories">Web Stories →</a>';return;
+    const movies=(config.videos||[]).filter(v=>/^https?:\/\//i.test(v.url)).map(v=>'<a class="movie" href="'+esc(v.url)+'">'+(v.thumbnail?'<img src="'+esc(v.thumbnail)+'" alt="">':'')+esc(v.title)+'</a>').join('');main.innerHTML=(movies||tr('अभी कोई वीडियो नहीं है।','No videos yet.'))+'<a class="movie" href="/web-stories">Web Stories →</a>';return;
    }
    items=raw.filter(a=>local(a.articleUrl)).map(a=>({...a,title:(english?a.titleEn:a.titleHi)||a.title}));
    if(!items.length){main.innerHTML='<p class="note">'+(k==='saved'?tr('बुकमार्क दबाकर खबर यहाँ सेव करें।','Bookmark a story to save it here.'):tr('अभी कोई खबर नहीं मिली।','No stories found.'))+'</p>';return}
@@ -122,6 +122,7 @@
    main.innerHTML=(lead?card(items[0],0,true)+'<div id="sponsor"></div>':'')+
     (items.length>Number(lead)?'<h2>'+esc(lead?tr('ताज़ा खबरें','Latest news'):labels[k]||q)+'</h2>':'')+
     items.map((a,i)=>lead&&!i?'':card(a,i,false)).join('');
+   if(lead)main.insertAdjacentHTML('beforeend',window.newsHighlights(items,english));
    if(lead)$('#sponsor').innerHTML=ad||'<a href="/advertise" class="promo"><div><small>विज्ञापन</small><strong>अपने शहर तक पहुँचें</strong></div><b>विज्ञापन दें ›</b></a>';
   }catch{if(id===serial)main.innerHTML='<p class="note">खबरें लोड नहीं हुईं। <button id="retry">फिर कोशिश करें</button></p>'}
  }

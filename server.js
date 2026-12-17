@@ -45,6 +45,7 @@ const DEFAULT_NEWS_IMAGE = "https://images.unsplash.com/photo-1495020689067-9588
 const THUMBNAIL_WIDTH = 1200;
 const THUMBNAIL_HEIGHT = 675;
 const MIN_SOURCE_IMAGE_LENGTH = 18;
+const editions=require("./editions.cjs");
 const taxonomy=require("./editorial.js");
 const CATEGORY_DEFINITIONS = [
   {label:"News",slug:"general-news",page:"general-news",badge:"NEWS",keywords:[]},
@@ -410,7 +411,7 @@ async function publicSettings(device){
     const result=await fetch(KB24_API_ORIGIN + "/api/site-settings?device="+device,{signal:AbortSignal.timeout(4500),redirect:"error"});
     if(!result.ok)throw Error();
     const {ads,videos,notification}=await result.json();
-    return {ads:ads||{},videos:Array.isArray(videos)?videos:[],notification};
+    return {ads:ads||{},videos:Array.isArray(videos)?videos.filter(editions.videoOK):[],notification};
   }catch{return {ads:{},videos:[]}}
 }
 if(remoteReader){
@@ -424,9 +425,14 @@ if(remoteReader){
     res.json(search(items,q).filter(n=>(!city||n.city===city)&&(!categorySlug||n.categorySlug===categorySlug)).slice(0,Math.min(60,Number(limit)||50)));
   }));
   app.get("/search",fromFeed((items,req,res)=>res.send(renderSearchPage(search(items,req.query.q),String(req.query.q||""),req))));
+  app.get("/api/web-story-bookend/:slug",fromFeed((items,req,res)=>{
+    const related=items.filter(n=>n.slug!==req.params.slug).slice(0,3);
+    res.json({bookendVersion:"v1.0",components:related.map(n=>({type:"small",title:n.title,url:articleUrl(n,req),image:n.image}))});
+  }));
   app.get("/web-stories",fromFeed((items,req,res)=>res.send(renderWebStoriesIndex(items,req))));
   app.get(["/category/:category/:slug","/news/:slug","/web-stories/:slug"],fromFeed(async(items,req,res)=>{
-    const article=items.find(n=>n.slug===req.params.slug);
+    const article=items.find(n=>n.slug===req.params.slug||editions.publicSlug(n)===req.params.slug);
+    if(article && redirectOldArticle(req,res,article))return;
     if(!article)return res.status(404).send("खबर उपलब्ध नहीं है।");
     if(req.path.startsWith("/web-stories/"))return res.send(renderWebStory(article,req));
     res.set("Cache-Control","private, no-store");
@@ -467,7 +473,7 @@ app.get("/:legacy.html", (req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|marketing|editorial|portal-news|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|marketing|highlights|editorial|portal-news|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
     return publicFiles(req, res, next);
   }
   next();
@@ -855,7 +861,7 @@ function normalizeSiteSettings(settings = {}) {
         }))
       : [],
     videos: Array.isArray(settings.videos)
-      ? settings.videos.map((item) => normalizeVideoSetting(item))
+      ? settings.videos.filter(editions.videoOK).map((item) => normalizeVideoSetting(item))
       : [],
     notification: {
       ...(settings.notification || {}),
@@ -1879,7 +1885,7 @@ function articleUrl(doc, req) {
 }
 
 function articlePath(doc) {
-  return `${categoryRoutePath(routeSlugForNews(doc))}/${doc.slug || toSlug(doc.title)}`;
+  return `${categoryRoutePath(routeSlugForNews(doc))}/${editions.publicSlug(doc) || toSlug(doc.title)}`;
 }
 
 function normalizeNews(input, existing = {}) {
@@ -2071,6 +2077,7 @@ function serializeNews(doc) {
     thumbnailHash: doc.thumbnailHash,
     thumbnailStatus: doc.thumbnailStatus,
     slug: doc.slug,
+    publicSlug: editions.publicSlug(doc),
     articleUrl: articlePath(doc),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
@@ -2546,10 +2553,7 @@ function defaultSiteSettings() {
       { match: "Ranji Update", score: "CG 248/7", status: "Stumps" },
       { match: "Local League", score: "Durg XI 126/3", status: "Live" }
     ],
-    videos: [
-      { title: "लोकल मार्केट रील वायरल", url: "", type: "Reel", thumbnail: DEFAULT_NEWS_IMAGE },
-      { title: "शहर ट्रैफिक अपडेट वीडियो", url: "", type: "Video", thumbnail: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=900&auto=format&fit=crop" }
-    ],
+    videos: [],
     ads: {
       header: "",
       sidebar: "",
@@ -3303,7 +3307,9 @@ async function fetchAutomationFeedItems(settings, options = {}) {
           priority: plan.priority
         });
 
-        const relevantItems = rssResult.items.filter(isChhattisgarhRelevant);
+        const relevantItems = stage==="topics"
+          ? rssResult.items.map(row=>({...row,feedTopic:plan.name}))
+          : rssResult.items.filter(isChhattisgarhRelevant);
         const nonLocalSkipped = rssResult.items.length - relevantItems.length;
         collected.push(...relevantItems);
         mergeSourceStats(sourceStats, rssResult.stats.sources);
@@ -3311,7 +3317,7 @@ async function fetchAutomationFeedItems(settings, options = {}) {
           updateSourceStat(sourceStats, plan.name, "nonLocalSkipped", nonLocalSkipped);
         }
 
-        await addAutomationLog("source-fetched", `${plan.name}: ${relevantItems.length} CG fresh, ${rssResult.stats.stale} stale`, {
+        await addAutomationLog("source-fetched", `${plan.name}: ${relevantItems.length} fresh, ${rssResult.stats.stale} stale`, {
           query: plan.query,
           stage,
           total: rssResult.stats.total,
@@ -3353,6 +3359,9 @@ async function fetchAutomationFeedItems(settings, options = {}) {
     selected = balanceItemsBySource(deduped.filter(reportCheck.usableSource), limit);
   }
 
+  const topics=await fetchPlans(editions.feeds,"topics");
+  deduped=dedupeFetchedItems([...deduped,...topics],sourceStats);
+  selected=editions.mix(selected,deduped.filter(row=>row.feedTopic && reportCheck.usableSource(row)),limit,now);
   return {
     items: selected,
     stats: {
@@ -3807,7 +3816,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
         sourceStats[stat.sourceName] = { ...stat };
       }
 
-      await addAutomationLog("fetched", `Fetched ${items.length} balanced fresh CG/local RSS items`, {
+      await addAutomationLog("fetched", `Fetched ${items.length} fresh local and topic RSS items`, {
         localFirst: true,
         fallbackUsed: rssResult.stats.usedFallback,
         total: rssResult.stats.total,
@@ -4112,7 +4121,20 @@ async function getTrendingNews(limit = 12) {
   return combined.slice(0, limit);
 }
 
+function redirectOldArticle(req,res,article){
+  const clean=editions.publicSlug(article);
+  if(!clean||clean===req.params.slug||clean===article.slug)return false;
+  const path=req.path.startsWith('/web-stories/')?'/web-stories/'+clean:articlePath(article);
+  res.redirect(301,path+(req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):''));
+  return true;
+}
 async function findPublishedArticleBySlug(slug, category = "") {
+  const id=slug.match(/-kb([a-f0-9]{24})$/)?.[1];
+  if(id){
+    const filter={_id:new ObjectId(id),status:"published"};
+    const item=(manualNewsCollection&&await manualNewsCollection.findOne(filter))||await newsCollection.findOne(filter);
+    if(item && editions.publicSlug(item)===slug)return item;
+  }
   const categorySlug = category ? toSlug(category) : "";
   const categoryFilter = categorySlug
     ? { $or: [{ categorySlug }, { city: categorySlug }] }
@@ -5119,8 +5141,7 @@ function storySlides(news) {
 function renderWebStory(news, req) {
   const language = requestedLanguage(req);
   const storyNews = localizedNews(news, language);
-  const canonical = articleUrl(news, req);
-  const storyUrl = `${publicBaseUrl(req)}/web-stories/${news.slug}?lang=${language}`;
+  const storyUrl = `${publicBaseUrl(req)}/web-stories/${editions.publicSlug(news)}?lang=${language}`;
   const slides = storySlides(storyNews).map((slide, index) => `
     <amp-story-page id="page-${index + 1}">
       <amp-story-grid-layer template="fill">
@@ -5141,7 +5162,7 @@ function renderWebStory(news, req) {
   <meta name="viewport" content="width=device-width,minimum-scale=1,initial-scale=1">
   <title>${escapeHTML(storyNews.title)} | Comment बाज़ Web Story</title>
   <meta name="description" content="${escapeHTML(storyNews.metaDescription || storyNews.summary)}">
-  <link rel="canonical" href="${escapeHTML(canonical)}">
+  <link rel="canonical" href="${escapeHTML(storyUrl)}">
   <script async src="https://cdn.ampproject.org/v0.js"></script>
   <script async custom-element="amp-story" src="https://cdn.ampproject.org/v0/amp-story-1.0.js"></script>
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
@@ -5170,7 +5191,7 @@ function renderWebStoriesIndex(news, req) {
     const item = localizedNews(rawItem, language);
 
     return `
-      <a class="web-story-card" href="/web-stories/${escapeHTML(item.slug)}?lang=${language}">
+      <a class="web-story-card" href="/web-stories/${escapeHTML(editions.publicSlug(item))}?lang=${language}">
         <img src="${escapeHTML(item.image || DEFAULT_NEWS_IMAGE)}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async">
         <span>${escapeHTML(item.categoryBadge || item.category || "NEWS")}</span>
         <strong>${escapeHTML(item.title)}</strong>
@@ -6086,7 +6107,7 @@ app.get("/sitemap.xml", publishedFeedAccess, async (req, res, next) => {
       ...staticPages.map((page) => ({ loc: `${publicBaseUrl(req)}/${page}`, lastmod: new Date() })),
       ...news.flatMap((item) => [
         { loc: articleUrl(item, req), lastmod: item.updatedAt || item.publishedAt || item.createdAt },
-        { loc: `${publicBaseUrl(req)}/web-stories/${item.slug}`, lastmod: item.updatedAt || item.publishedAt || item.createdAt }
+        { loc: `${publicBaseUrl(req)}/web-stories/${editions.publicSlug(item)}`, lastmod: item.updatedAt || item.publishedAt || item.createdAt }
       ])
     ];
 
@@ -6163,6 +6184,7 @@ app.get("/web-stories/:slug", requireDatabase, async (req, res, next) => {
       return res.status(404).send("Story not found");
     }
 
+    if(redirectOldArticle(req,res,news))return;
     res.type("html").send(renderWebStory(news, req));
   } catch (error) {
     next(error);
@@ -6207,6 +6229,7 @@ app.get("/news/:slug", requireDatabase, async (req, res, next) => {
       return res.status(404).send("News not found");
     }
 
+    if(redirectOldArticle(req,res,news))return;
     await incrementAnalytics(news, "view");
     const related = await findRelatedNews(news, 4);
     const adjacent = await findAdjacentNews(news);
@@ -6232,6 +6255,7 @@ app.get("/category/:category/:slug", requireDatabase, async (req, res, next) => 
       return next();
     }
 
+    if(redirectOldArticle(req,res,news))return;
     await incrementAnalytics(news, "view");
     const related = await findRelatedNews(news, 4);
     const adjacent = await findAdjacentNews(news);
@@ -6256,6 +6280,7 @@ app.get("/:category/:slug", requireDatabase, async (req, res, next) => {
       return next();
     }
 
+    if(redirectOldArticle(req,res,news))return;
     await incrementAnalytics(news, "view");
     const related = await findRelatedNews(news, 4);
     const adjacent = await findAdjacentNews(news);

@@ -1,0 +1,33 @@
+const {slug}=require('./editorial.js');
+function publicSlug(row){
+  const original=row.slug||'';
+  if(!/[\u0900-\u097f]/.test(original)||!(/^[a-f0-9]{24}$/.test(String(row._id))))return original;
+  const title=slug(row.titleEn||row.titleHi||row.title)||'news';
+  return title+'-kb'+row._id;
+}
+function videoOK(item){
+  try{
+    const link=new URL(item.url);
+    return ['https:','http:'].includes(link.protocol)&&!link.username&&!link.password&&link.pathname!=='/'&&!/\.(?:webp|gif|png|jpe?g|svg)$/i.test(link.pathname);
+  }catch{return false}
+}
+const feeds=[
+  ['India','भारत राष्ट्रीय समाचार केंद्र सरकार'],
+  ['World','अंतरराष्ट्रीय दुनिया समाचार'],
+  ['Cricket','क्रिकेट मैच भारतीय टीम'],
+  ['Bollywood','बॉलीवुड फिल्म सिनेमा'],
+  ['Trending','ट्रेंडिंग वायरल खबरें']
+].map(([name,query])=>({name:name+' Hindi',query:query+' when:12h',priority:3}));
+function mix(local,other,limit,now){
+  const buckets=feeds.map(f=>other.filter(n=>n.feedTopic===f.name));
+  const start=Math.floor(+now/1800000)%buckets.length;
+  const ordered=buckets.slice(start).concat(buckets.slice(0,start));
+  const extra=[];
+  while(ordered.some(b=>b.length)&&extra.length<limit){
+    for(const b of ordered)if(b.length)extra.push(b.shift());
+  }
+  const reserve=Math.max(1,Math.ceil(limit*0.625));
+  const head=local.slice(0,reserve);
+  return [...head,...extra,...local.slice(reserve)].slice(0,limit);
+}
+module.exports={feeds,mix,publicSlug,videoOK};

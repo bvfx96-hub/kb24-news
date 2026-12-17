@@ -573,6 +573,7 @@ function renderHomepageEmptyState() {
   document.querySelector(".flash-track")?.replaceChildren();
   document.querySelector(".admin-updates-section")?.remove();
   homepageLiveNews = [];
+  document.getElementById("homeWebStories")?.remove();
   setSectionTitleForGrid(".latest-grid", "Trending News", "ट्रेंडिंग न्यूज़");
   document.querySelectorAll("main .section-block article").forEach(card => {
     if (!card.closest('[data-custom-videos="true"]')) card.classList.add("unfilled-card");
@@ -902,6 +903,7 @@ async function loadMongoNews() {
       return;
     }
     hydrateHomepageSections(news);
+    renderWebStoriesSegment();
     bindNewsOpenButtons();
     applyUiLanguage(currentLanguage);
     addCardMeta();
@@ -1187,10 +1189,13 @@ function normalizeHomepageVideoItem(video = {}) {
 function renderAdminVideos(videos = []) {
   const grid = document.querySelector(".video-grid");
   const usableVideos = Array.isArray(videos)
-    ? videos.map((video) => normalizeHomepageVideoItem(video)).filter((video) => video && (video.url || video.thumbnail || video.title))
+    ? videos.map((video) => normalizeHomepageVideoItem(video)).filter((video) => video && /^https?:\/\/[^/]+\/.+/i.test(video.url))
     : [];
 
-  if (!grid || !usableVideos.length) {
+  if(!grid)return;
+  grid.closest("section").hidden=!usableVideos.length;
+  if (!usableVideos.length) {
+    grid.innerHTML="";
     return;
   }
 
@@ -1214,33 +1219,14 @@ function renderAdminVideos(videos = []) {
 }
 
 function renderWebStoriesSegment() {
-  if (document.getElementById("homeWebStories")) {
-    return;
-  }
-
-  const main = document.querySelector("main");
-  const bottomAd = document.querySelector(".bottom-ad");
-
-  if (!main || !bottomAd) {
-    return;
-  }
-
-  const section = document.createElement("section");
-  section.id = "homeWebStories";
-  section.className = "section-block reveal visible";
-  section.innerHTML = `
-    <div class="section-title"><span></span><strong>Web Stories</strong></div>
-    <div class="page-link-grid">
-      <a href="/web-stories">ताजा वेब स्टोरी</a>
-      <a href="/category/viral-videos">वायरल वीडियो</a>
-      <a href="/category/raipur">रायपुर न्यूज</a>
-      <a href="/category/market">मार्केट न्यूज</a>
-      <a href="/category/weather">मौसम अपडेट</a>
-      <a href="/category/mp-shahdol">MP Shahdol</a>
-    </div>
-  `;
-  main.insertBefore(section, bottomAd);
-  applyUiLanguage(currentLanguage);
+  const ad=document.querySelector(".bottom-ad");
+  if(!ad)return;
+  const section=document.getElementById("homeWebStories")||document.createElement("section");
+  section.id="homeWebStories";
+  section.className="section-block";
+  section.innerHTML=window.newsHighlights(homepageLiveNews,currentLanguage==="en");
+  section.hidden=!section.innerHTML;
+  if(!section.isConnected)ad.before(section);
 }
 
 function renderNotificationFooter(notification = {}) {

@@ -1110,8 +1110,8 @@ function renderAutomationSettings(settings) {
       <span>Freshness window: ${Number(settings.freshnessWindowHours || 12)} hours</span>
     </div>
     <div>
-      <strong>CG local first</strong>
-      <span>${Number(settings.localSourceCount || 0)} sources, ${Number(settings.districtSourceCount || 0)} district feeds</span>
+      <strong>छत्तीसगढ़ पहले · 5 अन्य फीड</strong>
+      <span>${Number(settings.localSourceCount || 0)} sources, ${Number(settings.districtSourceCount || 0)} district feeds</span><span>भारत · दुनिया · क्रिकेट · बॉलीवुड · ट्रेंडिंग</span>
     </div>
     <div>
       <strong>Next run</strong>

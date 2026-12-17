@@ -109,11 +109,24 @@
     document.documentElement.classList.toggle("cb-night",compactView.matches&&night);
   </script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700;800&display=swap">
-  <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=premium24" onload="this.media='all'">
+  <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=premium38" onload="this.media='all'">
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <noscript><link rel="stylesheet" href="/style.css?v=premium24"><style>#cb-intro{display:none}</style></noscript>
+  <noscript><link rel="stylesheet" href="/style.css?v=premium38"><style>#cb-intro{display:none}</style></noscript>
 <link rel="preload" as="image" href="/assets/Comment_Baaz_Premium.svg">
-</head>
+<style>
+#realVideos[hidden]{display:none!important}
+.kb-feature{margin:18px 0;min-width:0;max-width:100%;overflow:hidden}
+.kb-feature strong{display:flex;align-items:center;justify-content:space-between;border-left:4px solid #ffb400;padding-left:9px;font-size:18px;margin-bottom:10px}
+.kb-feature strong a{font-size:13px}
+.kb-photos{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 50px)/6);gap:10px;overflow-x:auto;scroll-snap-type:x proximity}
+.kb-photos a{position:relative;aspect-ratio:3/4;overflow:hidden;border-radius:10px;background:#082154;scroll-snap-align:start}
+.kb-photos img{position:absolute;width:100%;height:100%;object-fit:cover}
+.kb-photos b{position:absolute;inset:0;display:flex;align-items:flex-end;padding:11px;background:linear-gradient(transparent,#001233eb);color:white;font-size:15px;line-height:1.4;overflow:hidden}
+.kb-ranked a{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #879bb744;font-size:15px;line-height:1.5;color:inherit}
+.kb-ranked em{font:800 18px Arial;color:#5073ad}
+.kb-ranked small{margin-left:auto;white-space:nowrap}
+@media(max-width:1000px){.kb-photos{grid-auto-columns:154px}.kb-photos b{font-size:14px}}
+</style></head>
 <body>
   <div id="cb-intro" role="status" aria-label="Comment बाज़ खुल रहा है">
     <img alt="Comment बाज़" width="100" height="100" src="/assets/Comment_Baaz_Premium.svg">
@@ -457,46 +470,13 @@
       </div>
     </section>
 
-    <section class="section-block reveal">
+    <section id="realVideos" hidden class="section-block reveal">
       <div class="section-title">
         <span></span>
         <strong data-en="VIRAL REELS & VIDEO" data-hi="वायरल रील और वीडियो">VIRAL REELS & VIDEO</strong>
       </div>
 
-      <div class="video-grid">
-        <article class="unfilled-card video-card" data-page-link="breaking.html">
-          <img loading="lazy" decoding="async" src="/assets/Comment_Baaz_Premium.svg" alt="">
-          <button class="play-btn" type="button" data-news-open aria-label="Watch reel"><i class="fa-solid fa-play"></i></button>
-          <div>
-            <span class="tag"></span>
-            <h3></h3>
-          </div>
-        </article>
-
-        <article class="unfilled-card video-card" data-page-link="durg.html">
-          <img loading="lazy" decoding="async" src="/assets/Comment_Baaz_Premium.svg" alt="">
-          <button class="play-btn" type="button" data-news-open aria-label="Watch video"><i class="fa-solid fa-play"></i></button>
-          <div>
-            <span class="tag blue">VIDEO</span>
-            <h3></h3>
-          </div>
-        </article>
-
-        <article class="unfilled-card video-card" data-page-link="durg.html">
-          <img loading="lazy" decoding="async" src="/assets/Comment_Baaz_Premium.svg" alt="">
-          <button class="play-btn" type="button" data-news-open aria-label="Watch report"><i class="fa-solid fa-play"></i></button>
-          <div>
-            <span class="tag green">LOCAL</span>
-            <h3></h3>
-          </div>
-        </article>
-
-        <div class="ad-slot video-ad-slot">
-          <strong data-en="AD SPACE" data-hi="विज्ञापन स्पेस">AD SPACE</strong>
-          <span data-en="Reserved for video sponsor or responsive ad" data-hi="वीडियो स्पॉन्सर या रेस्पॉन्सिव एड के लिए रिजर्व">Reserved for video sponsor or responsive ad</span>
-        </div>
-      </div>
-    </section>
+      <div class="video-grid" data-custom-videos="true"></div></section>
 
     <section class="section-block reveal">
       <div class="section-title">
@@ -685,10 +665,11 @@
     </div>
   </div>
 
+  <script src="/highlights.js?v=1"></script>
   <script>
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=news35" : "/script.js?v=premium24";
+    entry.src = compactView.matches ? "/mobile.js?v=news38" : "/script.js?v=premium38";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
