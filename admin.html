@@ -85,6 +85,7 @@
       <a href="#newsEditor"><i class="fa-solid fa-newspaper"></i> News Updates</a>
       <a href="#manualCms"><i class="fa-solid fa-pen-to-square"></i> Manual CMS</a>
       <a href="#adManager" data-superadmin-only><i class="fa-solid fa-rectangle-ad"></i> Ad Manager</a>
+      <a href="#reportAccess" data-superadmin-only><i class="fa-solid fa-user-lock"></i> Report Access</a>
       <a href="#siteSettings" data-superadmin-only><i class="fa-solid fa-sliders"></i> Site Settings</a>
       <a href="#notificationPanel" data-superadmin-only><i class="fa-solid fa-bell"></i> Notifications</a>
       <a href="#automationPanel" data-superadmin-only><i class="fa-solid fa-robot"></i> AI Automation</a>
@@ -282,14 +283,6 @@
         <button class="ghost-btn" id="clearAdForm" type="button"><i class="fa-solid fa-plus"></i> New Ad</button>
       </div>
 
-      <details id="marketingTeam"><summary>Report Access · मार्केटिंग ID और पासवर्ड बनाएँ</summary>
-      <form id="marketingCreate" method="post" action="/api/marketing-users">
-      <label>Login ID <input name="username" autocomplete="off" required minlength="3" maxlength="40" pattern="[a-z][a-z0-9._\-]{2,39}" placeholder="marketing01"></label>
-      <label>नया पासवर्ड <input type="password" name="password" autocomplete="new-password" required minlength="16" maxlength="128" placeholder="कम से कम 16 अक्षर"></label>
-      <button class="primary-btn">Create Report ID</button></form>
-      <p>हर ID सभी क्लाइंट के विज्ञापन, फीस और रिपोर्ट देख सकती है और विज्ञापन चालू, बंद या डिलीट कर सकती है। पासवर्ड बदलने के लिए ID हटाकर दोबारा बनाएँ।</p>
-      <p role="status" id="marketingMessage"></p><div id="marketingUsers"></div></details>
-      <details id="marketingReport"><summary>Ad Report · Activate / Deactivate / Delete</summary><div id="marketingList"></div></details>
       <div class="editor-layout compact-editor">
         <form class="news-form" id="adForm">
 <label>क्लाइंट<input id="clientName" maxlength="200"></label><label>शुरू (IST)<input id="startDay" type="date"></label><label>अंतिम दिन (IST)<input id="endDay" type="date"></label><label>कुल फीस ₹<input id="fee" type="number" min="0" step="0.01"></label><label>भुगतान मिला<input id="paid" type="checkbox"></label>
@@ -347,6 +340,17 @@
         </form>
         <div class="news-list" id="adList" aria-live="polite"></div>
       </div>
+    </section>
+    <section class="panel" id="reportAccess" data-superadmin-only hidden>
+      <div class="panel-head"><div><span>Marketing</span><h2>Report Access</h2></div></div>
+      <details id="marketingTeam"><summary>मार्केटिंग ID और पासवर्ड बनाएँ</summary>
+      <form id="marketingCreate" method="post" action="/api/marketing-users">
+      <label>Login ID <input name="username" autocomplete="off" required minlength="3" maxlength="40" pattern="[a-z][a-z0-9._\-]{2,39}" placeholder="marketing01"></label>
+      <label>नया पासवर्ड <input type="password" name="password" autocomplete="new-password" required minlength="16" maxlength="128" placeholder="कम से कम 16 अक्षर"></label>
+      <button class="primary-btn">Create Report ID</button></form>
+      <p>हर ID सभी क्लाइंट के विज्ञापन, फीस और रिपोर्ट देख सकती है और विज्ञापन चालू, बंद या डिलीट कर सकती है। पासवर्ड बदलने के लिए ID हटाकर दोबारा बनाएँ।</p>
+      <p role="status" id="marketingMessage"></p><div id="marketingUsers"></div></details>
+      <details id="marketingReport"><summary>Ad Report · Activate / Deactivate / Delete</summary><div id="marketingList"></div></details>
     </section>
 
     <section class="panel" id="manualCms">
@@ -667,6 +671,6 @@
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/editorial.js?v=1"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=panel30"></script><script src="admin.js?v=login32"></script>
+  <script src="/editorial.js?v=1"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=report33"></script><script src="admin.js?v=report33"></script>
 </body>
 </html>

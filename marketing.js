@@ -107,7 +107,7 @@ window.marketingDesk=(()=>{
       e.preventDefault();form.querySelector('button').disabled=true;
       try{
         const result=await request(team,'POST',Object.fromEntries(new FormData(form)));
-        note.textContent=result.username+' तैयार है। इसी एडमिन लिंक से लॉगिन करें।';
+        note.textContent=result.username+' तैयार है। Report Login से साइन इन करें।';
         await users();
       }catch(e){note.textContent=e.message}
       finally{form.elements.password.value='';form.querySelector('button').disabled=false}

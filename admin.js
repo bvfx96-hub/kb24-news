@@ -3213,6 +3213,12 @@ function switchPanel(){
   if(!selected)return;
   picker.replaceChildren(...links.map(a=>new Option(a.textContent.trim(),a.getAttribute('href'))));
   picker.value=selected.hash;
+  const reportsOpen=isSuperAdmin() && selected.hash==='#reportAccess';
+  cbField('marketingTeam').open=reportsOpen;
+  if(!reportsOpen){
+    cbField('marketingReport').open=false;
+    cbField('marketingCreate').reset();
+  }
   for(const a of links)a.setAttribute('aria-current',a===selected?'page':'false');
   for(const panel of document.querySelectorAll('.admin-main>.panel'))panel.hidden='#'+panel.id!==selected.hash;
   document.querySelector('.desk-tools').open=false;
