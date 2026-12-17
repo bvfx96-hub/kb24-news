@@ -13,7 +13,7 @@ window.marketingDesk=(()=>{
     btn.type='button';
     btn.onclick=async()=>{
       btn.disabled=true;
-      try{await action()}catch(err){alert(err.message)}finally{btn.disabled=false}
+      try{await action()}catch(err){panelNotice(err.message)}finally{btn.disabled=false}
     };
     return btn;
   }
@@ -60,7 +60,7 @@ window.marketingDesk=(()=>{
           await refresh();
         },'primary-btn');
         button(actions,'Delete',async()=>{
-          if(!confirm(cells[0]+' • '+cells[1]+' ('+cells[2]+')\nविज्ञापन और इसकी रिपोर्ट स्थायी रूप से हटाएँ? इसे वापस नहीं ला सकेंगे।'))return;
+          if(!await panelAsk(cells[0]+' • '+cells[1]+' ('+cells[2]+')\nविज्ञापन और इसकी रिपोर्ट स्थायी रूप से हटाएँ? इसे वापस नहीं ला सकेंगे।'))return;
           await request(ads+'/'+a._id,'DELETE',{confirm:a._id});
           await refresh();
         },'danger-btn');
@@ -95,7 +95,7 @@ window.marketingDesk=(()=>{
           const row=add(box,'div','','mk-flex');
           add(row,'strong',id);
           button(row,'Revoke',async()=>{
-            if(!confirm(id+' का मार्केटिंग एक्सेस बंद करें?'))return;
+            if(!await panelAsk(id+' का मार्केटिंग एक्सेस बंद करें?'))return;
             await request(team+'/'+encodeURIComponent(id),'DELETE');
             note.textContent='एक्सेस बंद किया गया।';await users();
           },'danger-btn');

@@ -1603,3 +1603,61 @@ body.news-editor-modal-open .admin-toast-stack{top:auto;bottom:10px}
 }
 #newsList .news-item-head strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #newsList article:has(details[open]) strong{display:block}
+
+/* Shared admin dialogs */
+body:has(dialog.cb-modal[open],.admin-preview-modal.open){overflow:hidden}
+dialog.cb-modal,.admin-preview-card{
+ --edge:16px;box-sizing:border-box;width:min(94vw,660px);max-width:96vw;
+ max-height:90dvh;padding:0 var(--edge) var(--edge);overflow:auto;overscroll-behavior:contain;
+ background:#f5f7fb;color:#142c50;border:0;border-radius:14px;box-shadow:0 18px 55px #06193542;
+ font:14px/1.55 system-ui,sans-serif;scroll-padding:58px 0 64px;overflow-wrap:anywhere
+}
+dialog.cb-modal::backdrop{background:#05163394}
+.cb-modal .panel-bar,.admin-preview-card .preview-bar{
+ position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
+ gap:10px;min-height:50px;box-sizing:border-box;margin:0 calc(-1 * var(--edge)) 12px;
+ padding:7px var(--edge);background:#081f47;color:#fff;border-bottom:3px solid #ffbf17
+}
+.cb-modal .panel-bar :is(h2,b),.preview-bar span{margin:0;color:white;font:700 17px/1.4 system-ui}
+.cb-modal .panel-bar button,.preview-bar .modal-x{order:2;position:static;padding:0;min-width:34px;width:34px;height:34px;border:1px solid #ffffff52;border-radius:8px;color:white;background:#ffffff17;font:22px/1 system-ui}
+.cb-modal :is(p,label,strong){margin:8px 0;font-size:14px;line-height:1.55}
+.cb-modal :is(p,strong),.cb-modal form section:not(:empty){padding:10px 12px;border:1px solid #dfe5ee;border-radius:9px;background:white}
+.cb-modal form section p{padding:0;border:0;margin:4px 0;font-size:13px}
+.cb-modal small{display:block;font-size:12px;color:#516681;margin:3px 0 6px}
+.cb-modal button{min-height:34px;font:650 13px/1.4 system-ui;padding:7px 12px;border-radius:7px}
+.cb-modal button+button{margin-inline-start:8px}
+.cb-modal button.danger-action{background:#ffebed;color:#a1142c}
+.cb-modal button:hover{filter:brightness(.94)}
+.cb-modal :focus-visible{outline:3px solid #4096ff;outline-offset:1px}
+.cb-modal input:not([type=checkbox]),.cb-modal select{box-sizing:border-box;min-width:0;max-width:100%;padding:8px;border:1px solid #c7d2e1;font:14px/1.4 system-ui;color:#142c50;background:white}
+.cb-modal input[type=checkbox]{accent-color:#112e5a;width:17px;height:17px;vertical-align:middle}
+.cb-modal footer{position:sticky;bottom:calc(-1 * var(--edge));background:white;padding:10px var(--edge);margin:10px calc(-1 * var(--edge)) calc(-1 * var(--edge));border-top:1px solid #dee6ef;display:flex}
+.cb-modal footer button+button,.panel-ask>button:first-of-type{background:#e5ebf4;color:#172f56}
+dialog.panel-ask{width:min(94vw,410px)}
+.panel-ask>p{white-space:pre-line;margin-bottom:14px}
+.reports-panel .panel-bar{margin-bottom:0}
+.reports-panel nav{position:sticky;top:51px;z-index:3;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:7px 0;background:#f5f7fb}
+.reports-panel nav button{margin:0;padding:6px 1px;background:#e5ebf4;color:#1c385c;white-space:nowrap}
+.reports-panel nav button[aria-pressed=true]{background:#ffc414;color:#081f47}
+.reports-panel section h2{margin:7px 0;font:700 16px/1.4 system-ui}
+.reports-panel section p button{margin-top:4px}
+.reports-panel section p button:first-of-type{background:#e0f6eb;color:#096347}
+.reports-panel section p button.danger-action{background:#ffebed;color:#a1142c}
+.admin-preview-card #previewTitle{font-size:clamp(19px,3vw,24px);line-height:1.4;margin:10px 0}
+.admin-preview-card #previewImage{height:auto;max-height:32dvh;object-fit:contain;margin:0}
+.admin-preview-card :is(#previewSummary,#previewBody,#previewBody p){font-size:15px;line-height:1.65;margin:8px 0}
+.admin-preview-card .preview-meta{margin:8px 0;gap:5px}
+.admin-preview-card .preview-language-switch{margin:6px 0;padding:3px}
+.admin-preview-card .preview-language-switch button{font-size:13px;padding:6px 11px}
+body.news-editor-modal-open #newsEditor #newsForm .editor-modal-head{font-size:15px;border-bottom:2px solid #ffc414;padding:6px 0}
+@media(max-width:520px){
+ dialog.cb-modal,.admin-preview-card{--edge:11px;width:96vw;max-height:94dvh;border-radius:11px}
+ .admin-preview-modal{padding:6px}
+ .cb-modal button{min-height:38px}
+ .cb-modal .panel-bar button{min-height:34px}
+ .reports-panel nav button{font-size:12px}
+ .cb-modal input:not([type=checkbox]),.cb-modal select{font-size:16px}
+ .cb-modal p{padding:9px}
+}
+dialog.reports-panel{height:min(76dvh,560px);scroll-padding-top:110px}
+.reports-panel section:empty{display:none}

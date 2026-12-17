@@ -1626,6 +1626,7 @@ function openPreviewModal({ credit="", badge = "PREVIEW", image = "", title = ""
   }
 
   setPreviewLanguage(localized ? defaultLanguage : "hi");
+  fields.previewModal.querySelector("article").scrollTop=0;
   fields.previewModal.classList.add("open");
   fields.previewModal.setAttribute("aria-hidden", "false");
 }
@@ -2675,7 +2676,7 @@ async function bulkApprovePending() {
     return;
   }
 
-  const confirmed = window.confirm(`Approve and publish ${pending.length} pending articles?`);
+  const confirmed = await panelAsk(`समीक्षा के लिए रखे गए सभी ${pending.length} लेख प्रकाशित करें?`);
 
   if (!confirmed) {
     return;
@@ -2810,7 +2811,7 @@ async function resetAll() {
     return;
   }
 
-  const confirmed = window.confirm("Remove all admin updates from this browser?");
+  const confirmed = await panelAsk("इस ब्राउज़र से सभी एडमिन अपडेट हटाएँ?");
 
   if (!confirmed) {
     return;
@@ -2857,7 +2858,7 @@ async function clearAllPosts() {
     return;
   }
 
-  const confirmed = window.confirm("Delete ALL AI and manual posts (including published, pending and rejected) and their news analytics from MongoDB? This cannot be undone.");
+  const confirmed = await panelAsk("MongoDB से सभी AI और मैनुअल खबरें व उनके आँकड़े स्थायी रूप से हटाएँ? इसमें प्रकाशित, लंबित और अस्वीकृत खबरें भी शामिल हैं। यह कार्रवाई वापस नहीं हो सकती।");
 
   if (!confirmed) {
     return;
@@ -2969,6 +2970,10 @@ function bindEvents() {
     }
   });
   document.addEventListener("keydown", (event) => {
+    if(event.key==="Escape"){
+      if(document.querySelector("dialog[open]"))return;
+      if(fields.previewModal.classList.contains("open"))return closePreview();
+    }
     if (event.key === "Escape" && document.body.classList.contains("news-editor-modal-open")) {
       clearNewsForm();
     }
@@ -3227,7 +3232,7 @@ document.getElementById('historyBtn').onclick=async()=>{
       d.append(p);
     }
     if(!rows.length)d.append('अभी कोई रिकॉर्ड नहीं है।');
-    document.body.append(d);d.showModal();
+    document.body.append(d);panelHeader(d);d.showModal();
   }catch(e){showStatus(e.message,'error')}
 };
 
@@ -3276,7 +3281,7 @@ for(const prefix of ['news','manual','ad']){
     }
     prev.onclick=()=>{page--;load()};
     next.onclick=()=>{page++;load()};
-    dialog.showModal();load();
+    panelHeader(dialog,'मीडिया लाइब्रेरी');dialog.showModal();load();
   };
 }
 
@@ -3299,11 +3304,11 @@ for(const form of [fields.manualNewsForm,document.getElementById('newsForm')]){
       sessionStorage.setItem(recoveryKey(form),JSON.stringify(data));
     }catch{showStatus('ब्राउज़र में कॉपी सेव नहीं हुई। Save दबाएँ।','error')}
   });
-  recover.onclick=()=>{
+  recover.onclick=async()=>{
     try{
       const data=JSON.parse(sessionStorage.getItem(recoveryKey(form))||'null');
       if(!data)return showStatus('इस खबर की कॉपी इस टैब में नहीं है।');
-      if(!confirm('इस टैब में सेव हुई कॉपी से मौजूदा टेक्स्ट बदलें?'))return;
+      if(!await panelAsk('इस टैब में सेव हुई कॉपी से मौजूदा टेक्स्ट बदलें?'))return;
       for(const x of controls())if(typeof data[x.id]==='string')x.value=data[x.id];
       showStatus('कॉपी वापस मिली। जाँचकर Save करें।','success');
     }catch{showStatus('कॉपी नहीं मिल सकी।','error')}
@@ -3329,8 +3334,8 @@ function deskStatus(user){
     const done=document.createElement('button');
     done.type='button';done.className='ghost-btn';done.dataset.confirmBackup='1';
     done.textContent='डाउनलोड पूरा हुआ';
-    done.onclick=()=>{
-      if(!confirm('क्या फ़ाइल सेव हो गई है और आखिरी लाइन में "complete":true है?'))return;
+    done.onclick=async()=>{
+      if(!await panelAsk('क्या फ़ाइल सेव हो गई है और आखिरी लाइन में "complete":true है?'))return;
       try{localStorage.setItem(key,String(Date.now()));refresh();done.remove()}
       catch{note.textContent='इस ब्राउज़र में तारीख सेव नहीं हुई।'}
     };

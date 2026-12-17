@@ -1,3 +1,33 @@
+function panelHeader(d,title){
+  const bar=document.createElement('header');
+  bar.className='panel-bar';
+  const close=d.querySelector(':scope>button:first-child')||document.createElement('button');
+  const heading=d.querySelector('h2,b')||document.createElement('h2');
+  if(title)heading.textContent=title;
+  d.setAttribute('aria-label',heading.textContent);
+  close.type='button';close.textContent='×';close.setAttribute('aria-label','बंद करें');
+  close.onclick=()=>d.close();
+  bar.append(heading,close);d.prepend(bar);
+  return bar;
+}
+function panelAsk(message,notice=false){
+  return new Promise(resolve=>{
+    const d=document.createElement('dialog');
+    d.className='cb-modal panel-ask';
+    panelHeader(d,notice?'सूचना':'पुष्टि करें');
+    const p=document.createElement('p');p.textContent=message;d.append(p);
+    const cancel=document.createElement('button');cancel.textContent=notice?'ठीक है':'रद्द करें';
+    cancel.autofocus=true;cancel.onclick=()=>d.close();d.append(cancel);
+    if(!notice){
+      const ok=document.createElement('button');ok.textContent='हाँ, आगे बढ़ें';
+      if(/हटा|डिलीट|Delete|बंद करें/.test(message))ok.className='danger-action';
+      ok.onclick=()=>d.close('yes');d.append(ok);
+    }
+    d.onclose=()=>{d.remove();resolve(d.returnValue==='yes')};
+    document.body.append(d);d.showModal();
+  });
+}
+function panelNotice(message){return panelAsk(message,true)}
 const cbField=id=>document.getElementById(id);
 const campaignFields=['clientName','fee','paid','startDay','endDay'];
 function setCampaign(ad){
@@ -63,6 +93,9 @@ function checkArticle(item,original={}){
       if(data.when)data.when=new Date(data.when).toISOString();
       resolve({...data,facts:true,rights:true});d.close();
     };
+    panelHeader(d);
+    const actions=document.createElement('footer');
+    actions.append(...form.querySelectorAll('button'));form.append(actions);
     d.showModal();
   });
 }
@@ -71,33 +104,59 @@ cbField('cb-open').onclick=async()=>{
   d.className='cb-modal';
   document.body.append(d);
   d.onclose=()=>d.remove();
+  d.classList.add('reports-panel');
+  panelHeader(d,'रिपोर्ट लोड हो रही है…');
   d.showModal();
-  const el=(tag,txt,parent=d)=>{
+  let active=0,section;
+  const el=(tag,txt,parent=section)=>{
     const n=document.createElement(tag);n.textContent=txt;parent.append(n);return n;
   };
   const send=async data=>{
     try{
       await apiRequest('/api/studio',{method:'POST',body:JSON.stringify(data)});
       if(data.action==='restore') location.reload();else await refresh();
-    } catch(e){alert(e.message);}
+    } catch(e){panelNotice(e.message);}
   };
   const refresh=async()=>{
     const {queue,ads,comments,entries,usage}=await apiRequest('/api/studio');
     d.replaceChildren();
-    el('button','बंद करें').onclick=()=>d.close();
+    const bar=panelHeader(d,'रिपोर्ट और समीक्षा');
+    const tabs=el('nav','',d);
+    const labels=['खबरें','राय','विज्ञापन','AI खर्च','हिसाब'];
+    const panels=labels.map(()=>el('section','',d));
+    const select=i=>{
+      active=i;
+      panels.forEach((p,j)=>{
+        p.hidden=i!==j;
+        tabs.children[j].setAttribute('aria-pressed',String(i===j));
+      });
+      d.scrollTop=0;
+    };
+    labels.forEach((label,i)=>{
+      const tab=el('button',label,tabs);
+      tab.onclick=()=>select(i);
+    });
+    select(active);
+    section=panels[0];
     el('h2','प्रकाशन और आर्काइव');
     if(!queue.length)el('p','कोई लेख नहीं है।');
     for(const a of queue){
       const row=el('p',a.title+' · '+(a.scheduledAt?new Date(a.scheduledAt).toLocaleString():'आर्काइव')+' ');
       el('button','वापस समीक्षा में',row).onclick=()=>send({action:'restore',key:a._id,manual:a.manual});
     }
+    section=panels[1];
     el('h2','पाठकों की राय');
+    if(!comments.length)el('p','अभी कोई प्रतिक्रिया नहीं है।');
     for(const c of comments){
-      const row=el('p',c.message+' · '+c.key+' ');
+      const row=el('p',c.message);
+      const ref=el('small','लेख #'+String(c.key).slice(-6)+(c.approved?' · स्वीकृत':' · समीक्षा बाकी'),row);
+      ref.title=c.key;
       if(!c.approved)el('button','स्वीकार',row).onclick=()=>send({action:'accept',key:c._id});
-      el('button','हटाएँ',row).onclick=()=>send({action:'remove',key:c._id});
+      const remove=el('button','हटाएँ',row);remove.className='danger-action';
+      remove.onclick=async()=>{if(await panelAsk('यह प्रतिक्रिया हटाएँ?'))send({action:'remove',key:c._id})};
     }
-    el('h2','क्लाइंट रिपोर्ट');
+    section=panels[2];
+    el('h2','विज्ञापन रिपोर्ट');
     const direct=ads.filter(a=>!a.isGoogle);
     const today=new Date(Date.now()+19800000).toISOString().slice(0,10);
     const status=a=>!a.enabled?'बंद':a.endDay&&a.endDay<today?'समाप्त':a.startDay&&a.startDay>today?'आगामी':'चालू';
@@ -111,12 +170,15 @@ cbField('cb-open').onclick=async()=>{
       const report=[a.clientName,a.title,a.startDay||'शुरू',a.endDay||'जारी','₹'+(a.fee||0),a.paid?'प्राप्त':'बाकी',a.isGoogle?'AdSense':(status(a)+' · CTR '+ctr(a)+' · '+a.impressions||0)+' व्यू / '+(a.clicks||0)+' क्लिक'].filter(Boolean).join(' · ');
       const row=el('p',report+' ');
       if(!a.isGoogle)el('button','CSV',row).onclick=()=>deskExport([headings,rowFor(a)]);
-      el('button','कॉपी',row).onclick=()=>navigator.clipboard.writeText(report).catch(()=>prompt('रिपोर्ट',report));
+      el('button','कॉपी',row).onclick=()=>navigator.clipboard.writeText(report).catch(()=>panelNotice(report));
     }
-    el('h2','AI इस्तेमाल • अनुमान');
+    section=panels[3];
+    el('h2','AI उपयोग और अनुमानित लागत');
     el('p','दरें सेट होने पर ही लागत दिखेगी। वास्तविक बिल अलग से दर्ज करें।');
-    for(const u of usage)el('p',u.month+' · '+u.model+' · '+u.kind+' · '+u.calls+' बार · '+(u.input+u.output)+' टोकन · '+(u.estimated?'₹'+u.estimated.toFixed(2):'दर उपलब्ध नहीं'));
-    el('h2','हिसाब • सभी बैनर और अंतिम 100 प्रविष्टियाँ');
+    for(const u of usage)el('p',u.month+' · '+u.model+' · '+({article:'लेख',translation:'अनुवाद',test:'जाँच'}[u.kind]||u.kind)+' · '+u.calls+' बार · '+(u.input+u.output).toLocaleString('en-IN')+' टोकन · '+(u.estimated?'₹'+u.estimated.toFixed(2):'दर उपलब्ध नहीं'));
+    section=panels[4];
+    el('h2','आय और खर्च');
+    el('small','सभी बैनर और पिछली 100 प्रविष्टियाँ');
     const total=k=>entries.reduce((s,e)=>s+(e.action===k?e.amount:0),0);
     el('p','क्लाइंट ₹'+paid+' • AdSense ₹'+total('AdSense')+' • AI ₹'+total('AI')+' • अन्य खर्च ₹'+total('Expense')+' • शेष ₹'+(paid+total('AdSense')-total('AI')-total('Expense')).toFixed(2));
     const form=el('form','');
@@ -124,16 +186,16 @@ cbField('cb-open').onclick=async()=>{
     form.onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(form));send({...data,amount:Number(data.amount)});};
     for(const i of entries)el('p',new Date(i.at).toLocaleDateString()+' · '+i.action+' ₹'+i.amount+' '+i.note);
   };
-  try{await refresh();}catch(e){d.close();alert(e.message);}
+  try{await refresh();}catch(e){d.close();panelNotice(e.message);}
 };
 cbField('cb-stock').onclick=async()=>{
  const q=encodeURIComponent(cbField('cb-keyword').value.trim());
- if(!q)return alert('फोटो का विषय लिखें');
+ if(!q)return panelNotice('फोटो का विषय लिखें');
  const d=document.createElement('dialog');
  d.className='cb-modal';
  d.innerHTML='<button>बंद करें</button><h2>फोटो और लाइसेंस देखें</h2>';
  d.querySelector('button').onclick=()=>d.close();
- d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+ d.onclose=()=>d.remove();document.body.append(d);panelHeader(d);d.showModal();
  function link(title,url){
    const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;
    d.append(a,document.createElement('br'));return a;

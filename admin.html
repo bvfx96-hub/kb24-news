@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="admin.css?v=premium24" />
+  <link rel="stylesheet" href="admin.css?v=panel30" />
   <style>
 #marketingTeam,#marketingReport,.mk-root section{padding:10px;border:1px solid #dce3ee;border-radius:10px;margin-bottom:8px;background:white;font-size:14px;overflow-wrap:anywhere}
 #marketingTeam summary,#marketingReport summary{cursor:pointer;font-weight:700;color:#06205f}
@@ -520,7 +520,7 @@
               <span>AI News Editor</span>
               <strong id="newsEditorMode">Edit news</strong>
             </div>
-            <button class="modal-x" id="closeNewsEditor" type="button" aria-label="Close editor">&times;</button>
+            <header class="preview-bar"><button class="modal-x" id="closeNewsEditor" type="button" aria-label="Close editor">&times;</button>
           </div>
           <div class="form-grid">
             <label>
@@ -639,8 +639,8 @@
 
   <div class="admin-preview-modal" id="adminPreviewModal" aria-hidden="true">
     <article class="admin-preview-card" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
-      <button class="modal-x" id="closePreview" type="button" aria-label="Close preview">&times;</button>
-      <span id="previewBadge">PREVIEW</span>
+      <header class="preview-bar"><button class="modal-x" id="closePreview" type="button" aria-label="Close preview">&times;</button>
+      <span id="previewBadge">PREVIEW</span></header>
       <img id="previewImage" src="" alt=""><small id="previewCredit" style="font-size:12px;overflow-wrap:anywhere"></small>
       <h2 id="previewTitle"></h2>
       <p id="previewSummary"></p>
@@ -654,6 +654,6 @@
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/editorial.js?v=1"></script><script src="/desk.js?v=credit1"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=1"></script><script src="admin.js?v=credit1"></script>
+  <script src="/editorial.js?v=1"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=panel30"></script><script src="admin.js?v=panel30"></script>
 </body>
 </html>
