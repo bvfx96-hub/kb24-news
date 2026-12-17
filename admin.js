@@ -575,6 +575,7 @@ function setAccess(isAllowed) {
   if (isAllowed) {
     applyRoleAccess();
     deskStatus(currentAdminUser);
+    if(isSuperAdmin())window.marketingDesk.setup();
     switchPanel();
     fields.loginError.textContent = "";
     showStatus(isReporter()
@@ -608,6 +609,7 @@ async function startPanel(method = "GET") {
   document.querySelector("#otpLabel").hidden=true;
   currentAdminUser = result.user;
   fields.loginPassword.value = "";
+  if(currentAdminUser?.role==="marketing")return window.marketingDesk.open(currentAdminUser);
   setAccess(Boolean(currentAdminUser));
   if (isSuperAdmin()) {
     loadState();
@@ -3135,7 +3137,7 @@ organizeForm('adForm',{
  'Billing':'.form-grid>label:has(#clientName,#fee,#paid,#startDay,#endDay)'
 });
 for(const id of ['manualCms','adManager']){
-  const section=document.getElementById(id),form=section.querySelector('form'),list=section.querySelector('.news-list');
+  const section=document.getElementById(id),form=section.querySelector('.editor-layout form'),list=section.querySelector('.news-list');
   const toggle=document.createElement('button');toggle.className='ghost-btn';
   section.querySelector('.panel-head').append(toggle);
   const view=listing=>{

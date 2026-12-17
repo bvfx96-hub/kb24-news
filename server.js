@@ -240,7 +240,7 @@ app.use((req,res,next)=>{
 });
 
 let newsCollection;
-let adsCollection;
+let adsCollection,marketingAccounts;
 let manualNewsCollection;
 let newsAnalyticsCollection;
 let pushSubscribersCollection, browserPush;
@@ -272,6 +272,7 @@ app.use((req, res, next) => {
 });
 
 require("./access.cjs")(app);
+require("./marketing.cjs")(app,requireDatabase,()=>({accounts:marketingAccounts,ads:adsCollection}));
 app.locals.recordLogin=(entry)=>{
   if(settingsCollection)settingsCollection.updateOne({_id:"login-history"},{$push:{logins:{$each:[entry],$slice:-30}}},{upsert:true}).catch(()=>console.warn("Login history unavailable"));
 };
@@ -464,7 +465,7 @@ app.get("/:legacy.html", (req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|portal-news|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|marketing|portal-news|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
     return publicFiles(req, res, next);
   }
   next();
@@ -6693,6 +6694,7 @@ async function connectToMongo() {
     ledger = database.collection("cbLedger");
     newsCollection = database.collection(NEWS_COLLECTION);
     adsCollection = database.collection(ADS_COLLECTION);
+    marketingAccounts=database.collection("marketing_accounts");
     manualNewsCollection = database.collection(MANUAL_NEWS_COLLECTION);
     newsAnalyticsCollection = database.collection(NEWS_ANALYTICS_COLLECTION);
     pushSubscribersCollection = database.collection(PUSH_SUBSCRIBERS_COLLECTION);

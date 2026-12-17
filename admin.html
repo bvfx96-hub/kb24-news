@@ -9,6 +9,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <link rel="stylesheet" href="admin.css?v=premium24" />
+  <style>
+#marketingTeam,#marketingReport,.mk-root section{padding:10px;border:1px solid #dce3ee;border-radius:10px;margin-bottom:8px;background:white;font-size:14px;overflow-wrap:anywhere}
+#marketingTeam summary,#marketingReport summary{cursor:pointer;font-weight:700;color:#06205f}
+#marketingCreate,.mk-flex{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:6px 0}
+#marketingCreate label,.mk-flex input{flex:1 1 150px;min-width:0}
+.mk-body{display:block;background:#f1f5fa;color:#04173f;font:15px system-ui;margin:0}
+.mk-root{max-width:980px;margin:auto;padding:8px}
+.mk-root header{background:#06205f;color:white;padding:9px;border-radius:10px;margin:0 0 8px}
+.mk-root header strong,.mk-card strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.mk-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:8px}
+.mk-card{border:1px solid #dce3ee;border-radius:9px;padding:8px;min-width:0}
+.mk-card p,.mk-total{margin:7px 0;font-size:14px}
+.mk-flex button{font-size:13px;padding:7px 10px;min-height:35px;border-radius:7px}
+.mk-live,.mk-off{padding:3px 7px;border-radius:6px;background:#fff1bf;color:#704200}.mk-live{color:#07543c;background:#dbfaec}
+.mk-flex input{padding:8px;border:1px solid #becce0;border-radius:7px;font-size:16px}
+</style>
 <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml"></head>
 <body class="locked">
   <section class="login-screen" id="loginScreen">
@@ -27,7 +43,7 @@
       <label hidden id="otpLabel">Authenticator code<input id="loginOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
       <p class="login-error" id="loginError"></p>
       <button class="primary-btn" type="submit"><i class="fa-solid fa-lock-open"></i> Open Admin Panel</button>
-      <small class="login-hint">Superadmin full access, Reporter draft submission only.</small>
+      <small class="login-hint">Admin · Reporter · Marketing (विज्ञापन रिपोर्ट)</small>
       <a href="/">Back to website</a>
     </form>
   </section>
@@ -253,6 +269,14 @@
         <button class="ghost-btn" id="clearAdForm" type="button"><i class="fa-solid fa-plus"></i> New Ad</button>
       </div>
 
+      <details id="marketingTeam"><summary>Marketing Access · ID और पासवर्ड</summary>
+      <form id="marketingCreate" method="post" action="/api/marketing-users">
+      <label>Login ID <input name="username" autocomplete="off" required minlength="3" maxlength="40" pattern="[a-z][a-z0-9._\-]{2,39}" placeholder="marketing01"></label>
+      <label>नया पासवर्ड <input type="password" name="password" autocomplete="new-password" required minlength="16" maxlength="128" placeholder="कम से कम 16 अक्षर"></label>
+      <button class="primary-btn">Create ID</button></form>
+      <p>हर ID सभी क्लाइंट के विज्ञापन, फीस और रिपोर्ट देख सकती है और विज्ञापन चालू, बंद या डिलीट कर सकती है। पासवर्ड बदलने के लिए ID हटाकर दोबारा बनाएँ।</p>
+      <p role="status" id="marketingMessage"></p><div id="marketingUsers"></div></details>
+      <details id="marketingReport"><summary>Ad Report · Activate / Deactivate / Delete</summary><div id="marketingList"></div></details>
       <div class="editor-layout compact-editor">
         <form class="news-form" id="adForm">
 <label>क्लाइंट<input id="clientName" maxlength="200"></label><label>शुरू (IST)<input id="startDay" type="date"></label><label>अंतिम दिन (IST)<input id="endDay" type="date"></label><label>कुल फीस ₹<input id="fee" type="number" min="0" step="0.01"></label><label>भुगतान मिला<input id="paid" type="checkbox"></label>
@@ -629,6 +653,6 @@
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/desk.js"></script><script src="/report-check.js?v=13"></script><script src="admin.js?v=solo25"></script>
+  <script src="/desk.js"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=1"></script><script src="admin.js?v=team26"></script>
 </body>
 </html>

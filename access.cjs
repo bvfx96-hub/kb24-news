@@ -16,7 +16,7 @@ function sessionId(req) {
 }
 
 function installAccess(app) {
-  app.use("/api", (req, res, next) => {
+  app.use("/api", async (req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     const id = sessionId(req);
     const entry = sessions.get(id);
@@ -27,6 +27,14 @@ function installAccess(app) {
     if (!read && req.get("X-KJ-Request") !== "panel" &&
         !(req.method === "POST" && ["/push/subscribe", "/news-analytics/click"].includes(path))) return deny();
 
+    if(user?.role==='marketing' && !(path==='/session' && req.method!=='GET')){
+      try{
+        if(!await app.locals.marketingActive(user.username,entry.version)){
+          sessions.delete(id);
+          return res.status(401).json({error:"Access revoked"});
+        }
+      }catch{return res.sendStatus(503)}
+    }
     if (path === "/session") {
       if (read) return res.json({ user });
       if (req.method === "DELETE") {
@@ -45,23 +53,31 @@ function installAccess(app) {
       if (++bucket.count > 10) return res.status(429).json({ error: "Try again in 10 minutes" });
       const { username, password } = req.body || {};
       const admin = ["admin", "superadmin"].includes(username);
+      const marketing=!admin && username!=="reporter";
+      let version;
+      if(marketing){
+        try{version=await app.locals.marketingLogin(username,password)}catch{return res.sendStatus(503)}
+        if(!version)return deny();
+      }
       const expected = admin ? process.env.KJ_ADMIN_PASSWORD : process.env.KJ_REPORTER_PASSWORD;
-      if ((!admin && username !== "reporter") || !expected || expected.length < 16 ||
+      if (!marketing && (!expected || expected.length < 16 ||
           process.env.KJ_ADMIN_PASSWORD === process.env.KJ_REPORTER_PASSWORD ||
-          typeof password !== "string" || !crypto.timingSafeEqual(digest(expected), digest(password))) return deny();
-      const secret=admin?process.env.KJ_ADMIN_TOTP_SECRET:process.env.KJ_REPORTER_TOTP_SECRET;
+          typeof password !== "string" || !crypto.timingSafeEqual(digest(expected), digest(password)))) return deny();
+      const secret=marketing?null:admin?process.env.KJ_ADMIN_TOTP_SECRET:process.env.KJ_REPORTER_TOTP_SECRET;
       if(!require('./protection.cjs').totpOK(secret,req.body?.otp,admin?'admin':'reporter'))return res.status(401).json({otp:true,error:'Authenticator code required'});
-      app.locals.recordLogin?.({at:new Date(),role:admin?'Admin':'Reporter',device:String(req.get('User-Agent')||'').slice(0,180),twoFactor:Boolean(secret)});
+      app.locals.recordLogin?.({at:new Date(),role:marketing?'Marketing '+username:admin?'Admin':'Reporter',device:String(req.get('User-Agent')||'').slice(0,180),twoFactor:Boolean(secret)});
       attempts.delete(ip);
       sessions.delete(id);
       const token = crypto.randomBytes(32).toString("hex");
-      const account = { username, twoFactor: Boolean(secret), role: admin ? "superadmin" : "reporter", name: admin ? "Super Admin" : "News Reporter" };
+      const account = marketing ? {username,role:"marketing",name:"Marketing"} : { username, twoFactor: Boolean(secret), role: admin ? "superadmin" : "reporter", name: admin ? "Super Admin" : "News Reporter" };
       const maxAge = 8 * 3600000;
-      sessions.set(token, { user: account, until: now + maxAge });
+      sessions.set(token, { user: account, version, until: now + maxAge });
       res.cookie(cookie, token, { maxAge, httpOnly: true, secure: true, sameSite: "strict", path: "/" });
       return res.json({ user: account });
     }
     if (user?.role === "superadmin") return next();
+    if(user?.role==='marketing' && ((read&&path==='/marketing/ads') ||
+      (['PATCH','DELETE'].includes(req.method)&&/^\/marketing\/ads\/[a-f0-9]{24}$/.test(path))))return next();
     res.locals.publicReader = true;
     if (read && /^\/(?:taxonomy|site-settings|ads|uploads\/[^/]+|web-story-bookend\/[^/]+|search|news(?:\/(?:search|trending|(?:district|category)\/[^/]+))?)$/.test(path)) {
       if (Object.values(req.query).some(value => typeof value !== "string")) return deny();
