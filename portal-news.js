@@ -1,8 +1,4 @@
-const DEFAULT_REMOTE_API_BASE = "https://kj24-news.onrender.com";
-const PORTAL_API_BASE_URL = window.KJ_API_BASE_URL
-  || ((window.location.protocol === "file:" || /github\.io$|githubusercontent\.com$/i.test(window.location.hostname))
-    ? DEFAULT_REMOTE_API_BASE
-    : "");
+const PORTAL_API_BASE_URL = window.KB24_API_BASE_URL || window.KJ_API_BASE_URL || "";
 const PORTAL_FALLBACK_IMAGE = "https://images.unsplash.com/photo-1495020689067-958852a7765e?q=80&w=900&auto=format&fit=crop";
 const PORTAL_LANGUAGE_KEY = "khabriJunctionPortalLanguage";
 const requestedPortalLanguage = new URLSearchParams(window.location.search).get("lang");

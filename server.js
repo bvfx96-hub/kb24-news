@@ -9,6 +9,9 @@ const path = require("path");
 const { XMLParser } = require("fast-xml-parser");
 const { MongoClient, ObjectId } = require("mongodb");
 
+// Keep the provisioned hosts until the KB24 aliases have working DNS and TLS.
+const KB24_API_ORIGIN = new URL(process.env.KB24_API_ORIGIN || "https://kj24-news.onrender.com").origin;
+const KB24_WEB_ORIGIN = new URL(process.env.KB24_WEB_ORIGIN || "https://kj24-news.vercel.app").origin;
 const PORT = Number(process.env.PORT || 3000);
 const MONGODB_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017";
 const MONGODB_DB = process.env.MONGODB_DB || "khabri_junction";
@@ -231,7 +234,7 @@ const protection=require("./protection.cjs");
 app.use((req,res,next)=>{
   if(req.secure)res.set("Strict-Transport-Security","max-age=31536000");
   if(/^\/admin(?:\.html)?\/?$/i.test(req.path)){
-    res.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' https://kj24-news.onrender.com; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
+    res.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' " + KB24_API_ORIGIN + "; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
   }
   next();
 });
@@ -248,7 +251,7 @@ let mongoError = null;
 let automationRunning = false;
 let automationTask;
 
-app.use(cors({ origin: ["https://kj24-news.vercel.app", "https://kj24-news.onrender.com"] }));
+app.use(cors({ origin: [KB24_WEB_ORIGIN, KB24_API_ORIGIN] }));
 app.use(protection.allowWrites);
 app.use("/api/uploads",express.json({limit:"11mb"}));
 app.use("/api/session",express.json({limit:"4kb"}));
@@ -352,7 +355,7 @@ const remoteReader = Boolean(process.env.VERCEL && !process.env.MONGODB_URI);
 let publicFeed, lastGoodFeed;
 async function renderFeed(){
   if(publicFeed?.until>Date.now())return publicFeed.promise;
-  const promise=fetch("https://kj24-news.onrender.com/api/news?status=published&limit=60",{
+  const promise=fetch(KB24_API_ORIGIN + "/api/news?status=published&limit=60",{
     signal:AbortSignal.timeout(10000)
   }).then(async r=>{
     if(!r.ok)throw Error("News feed unavailable");
@@ -400,7 +403,7 @@ async function publicSettings(device){
     return {ads:readerAds(ads),videos,notification};
   }
   try{
-    const result=await fetch("https://kj24-news.onrender.com/api/site-settings?device="+device,{signal:AbortSignal.timeout(4500),redirect:"error"});
+    const result=await fetch(KB24_API_ORIGIN + "/api/site-settings?device="+device,{signal:AbortSignal.timeout(4500),redirect:"error"});
     if(!result.ok)throw Error();
     const {ads,videos,notification}=await result.json();
     return {ads:ads||{},videos:Array.isArray(videos)?videos:[],notification};
@@ -439,6 +442,7 @@ function renderHomepage(req) {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const base = publicBaseUrl(req);
   const meta = [
+    remoteReader && '<meta name="kb24-api" content="'+escapeHTML(KB24_API_ORIGIN)+'">',
     publisher.verification && '<meta name="google-site-verification" content="'+publisher.verification+'">',
     publisher.ads && '<meta name="google-adsense-account" content="'+publisher.ads+'">'
   ].filter(Boolean).join('\n');

@@ -63,7 +63,7 @@
   note.style.cssText='font-size:13px;margin-top:8px';
   dialog.append(pushButton,note);
   const supported='serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  const endpoint=location.hostname==='kj24-news.vercel.app'?'https://kj24-news.onrender.com/api/push/subscribe':'/api/push/subscribe';
+  const endpoint=(document.querySelector('meta[name="kb24-api"]')?.content || '')+'/api/push/subscribe';
   async function post(action,subscription,publicKey){
     const r=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({action,subscription,publicKey,language:en?'en':'hi'})});
     if(!r.ok)throw Error();

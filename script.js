@@ -1,4 +1,3 @@
-const DEFAULT_REMOTE_API_BASE = "https://kj24-news.onrender.com";
 const markets = [
   { name: "SENSEX", value: "77,958.52", change: "+1.22%", points: "+940.19" },
   { name: "NIFTY 50", value: "24,330.95", change: "+1.24%", points: "+298.15" },
@@ -6,10 +5,7 @@ const markets = [
 ];
 
 const ADMIN_STORAGE_KEY = "khabriJunctionAdminData";
-const API_BASE_URL = window.KJ_API_BASE_URL
-  || ((window.location.protocol === "file:" || /github\.io$|githubusercontent\.com$/i.test(window.location.hostname))
-    ? DEFAULT_REMOTE_API_BASE
-    : "");
+const API_BASE_URL = window.KB24_API_BASE_URL || window.KJ_API_BASE_URL || "";
 const NEWS_SYNC_KEY = "khabriJunctionNewsSync";
 const newsSyncChannel = typeof BroadcastChannel === "function"
   ? new BroadcastChannel("khabri-junction-news-sync")
@@ -326,88 +322,7 @@ function applyUiLanguage(language) {
   });
 }
 
-const topStories = [
-  {
-    kicker: { en: "BREAKING NEWS", hi: "ब्रेकिंग न्यूज़" },
-    title: {
-      en: "Durg civic teams review smart traffic and health work",
-      hi: "दुर्ग में स्मार्ट ट्रैफिक और हेल्थ कार्यों की समीक्षा"
-    },
-    summary: {
-      en: "Local officials reviewed road control, public safety and hospital support updates.",
-      hi: "लोकल अधिकारियों ने रोड कंट्रोल, जन सुरक्षा और अस्पताल सहायता अपडेट की समीक्षा की।"
-    },
-    body: {
-      en: "Durg civic teams reviewed smart traffic points, public safety needs and health support counters for faster local services.",
-      hi: "दुर्ग में स्मार्ट ट्रैफिक पॉइंट, जन सुरक्षा और हेल्थ सपोर्ट काउंटर की समीक्षा की गई ताकि लोकल सेवाएं तेज हों।"
-    },
-    image: "https://images.unsplash.com/photo-1495020689067-958852a7765e?q=80&w=1400&auto=format&fit=crop"
-  },
-  {
-    kicker: { en: "BREAKING NEWS", hi: "ब्रेकिंग न्यूज़" },
-    title: {
-      en: "Bhilai steel city route plan gets fresh update",
-      hi: "भिलाई स्टील सिटी रूट प्लान को नया अपडेट"
-    },
-    summary: {
-      en: "Traffic timing and busy junction movement are being checked for smoother travel.",
-      hi: "स्मूथ ट्रैवल के लिए ट्रैफिक टाइमिंग और व्यस्त चौक मूवमेंट की जांच हो रही है।"
-    },
-    body: {
-      en: "Bhilai's latest route plan focuses on market roads, school movement and signal timing at key city junctions.",
-      hi: "भिलाई का नया रूट प्लान बाजार मार्गों, स्कूल मूवमेंट और प्रमुख चौक के सिग्नल टाइमिंग पर फोकस करता है।"
-    },
-    image: "https://images.unsplash.com/photo-1519389950473-47ba0277781c?q=80&w=1400&auto=format&fit=crop"
-  },
-  {
-    kicker: { en: "BREAKING NEWS", hi: "ब्रेकिंग न्यूज़" },
-    title: {
-      en: "Raipur smart city dashboard work moves forward",
-      hi: "रायपुर स्मार्ट सिटी डैशबोर्ड कार्य आगे बढ़ा"
-    },
-    summary: {
-      en: "Public display, lighting and city information systems remain in focus.",
-      hi: "पब्लिक डिस्प्ले, लाइटिंग और सिटी सूचना सिस्टम पर फोकस है।"
-    },
-    body: {
-      en: "Raipur's smart city update includes public information boards, lighting review and better road safety visibility.",
-      hi: "रायपुर स्मार्ट सिटी अपडेट में पब्लिक सूचना बोर्ड, लाइटिंग समीक्षा और बेहतर रोड सेफ्टी विजिबिलिटी शामिल है।"
-    },
-    image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=1400&auto=format&fit=crop"
-  },
-  {
-    kicker: { en: "BREAKING NEWS", hi: "ब्रेकिंग न्यूज़" },
-    title: {
-      en: "Kawardha farming support camp planned this week",
-      hi: "कवर्धा में इस सप्ताह किसान सहायता शिविर"
-    },
-    summary: {
-      en: "Farmers may get weather, crop planning and local scheme guidance.",
-      hi: "किसानों को मौसम, फसल योजना और लोकल योजना की जानकारी मिल सकती है।"
-    },
-    body: {
-      en: "Kawardha's farming support camp will focus on weather alerts, crop planning and scheme awareness for local farmers.",
-      hi: "कवर्धा किसान सहायता शिविर में मौसम अलर्ट, फसल योजना और लोकल किसानों के लिए योजना जागरूकता पर फोकस होगा।"
-    },
-    image: "https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?q=80&w=1400&auto=format&fit=crop"
-  },
-  {
-    kicker: { en: "BREAKING NEWS", hi: "ब्रेकिंग न्यूज़" },
-    title: {
-      en: "Bilaspur travel and rail movement advisory issued",
-      hi: "बिलासपुर यात्रा और रेल मूवमेंट सलाह जारी"
-    },
-    summary: {
-      en: "Passengers are advised to check route updates before leaving.",
-      hi: "यात्रियों को निकलने से पहले रूट अपडेट देखने की सलाह दी गई है।"
-    },
-    body: {
-      en: "Bilaspur passengers should check city route and rail movement updates before travel as advisory notices are being refreshed.",
-      hi: "बिलासपुर यात्रियों को यात्रा से पहले सिटी रूट और रेल मूवमेंट अपडेट देखने चाहिए क्योंकि सलाह नोटिस अपडेट हो रहे हैं।"
-    },
-    image: "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?q=80&w=1400&auto=format&fit=crop"
-  }
-];
+const topStories = [];
 
 function readAdminData() {
   if (location.protocol!=="file:") return {};
@@ -651,96 +566,19 @@ function setSectionTitleForGrid(gridSelector, en, hi) {
   title.textContent = getLocalizedText(en, hi, currentLanguage);
 }
 
-function emptyNewsMarkup(type = "card") {
-  const badge = currentLanguage === "hi" ? "लाइव" : "LIVE";
-  const title = currentLanguage === "hi" ? "नई पोस्ट जल्द आएंगी" : "Fresh posts will appear soon";
-  const summary = currentLanguage === "hi"
-    ? "पुराने पोस्ट हटा दिए गए हैं। नई खबर publish होते ही यहां दिखाई देगी।"
-    : "Older posts have been cleared. Newly published stories will appear here.";
-
-  if (type === "district") {
-    return `
-      <article class="district-card news-empty-card" style="background: linear-gradient(135deg, rgba(20, 22, 26, 0.92), rgba(167, 12, 21, 0.92)), url('${FALLBACK_NEWS_IMAGE}') center/cover;">
-        <h3>${badge}</h3>
-        <p>${summary}</p>
-        <button class="visit-btn" type="button" disabled>${title}</button>
-      </article>
-    `;
-  }
-
-  if (type === "mini") {
-    return `
-      <article class="news-empty-card">
-        <p>${summary}</p>
-        <button type="button" disabled>${currentLanguage === "hi" ? "जल्द" : "Soon"}</button>
-      </article>
-    `;
-  }
-
-  if (type === "video") {
-    return `
-      <article class="video-card linked-news-card news-empty-card">
-        <img src="${FALLBACK_NEWS_IMAGE}" alt="${title}" loading="lazy" decoding="async">
-        <span class="play-btn"><i class="fa-solid fa-play"></i></span>
-        <div>
-          <span class="tag">${badge}</span>
-          <h3>${title}</h3>
-        </div>
-      </article>
-    `;
-  }
-
-  return `
-    <article class="news-card news-empty-card">
-      <img src="${FALLBACK_NEWS_IMAGE}" alt="${title}" loading="lazy" decoding="async">
-      <div class="card-body">
-        <span class="tag">${badge}</span>
-        <h3>${title}</h3>
-        <p>${summary}</p>
-        <button class="read-btn" type="button" disabled>${currentLanguage === "hi" ? "जल्द" : "Soon"}</button>
-      </div>
-    </article>
-  `;
-}
-
-function districtEmptyMarkupList() {
-  const placeholders = [
-    { en: "Durg", hi: "दुर्ग", href: "durg.html" },
-    { en: "Bhilai", hi: "भिलाई", href: "bhilai.html" },
-    { en: "Rajnandgaon", hi: "राजनांदगांव", href: "rajnandgaon.html" },
-    { en: "Bilaspur", hi: "बिलासपुर", href: "bilaspur.html" }
-  ];
-  const summaryEn = "Fresh district news will appear here after publish.";
-  const summaryHi = "नई खबर publish होते ही यहां दिखाई देगी।";
-
-  return placeholders.map((item) => `
-    <article class="district-card news-empty-card" data-page-link="${item.href}" data-city="${item.en.toLowerCase()}">
-      <h3 data-en="${item.en}" data-hi="${item.hi}">${currentLanguage === "hi" ? item.hi : item.en}</h3>
-      <p data-en="${summaryEn}" data-hi="${summaryHi}">${currentLanguage === "hi" ? summaryHi : summaryEn}</p>
-      <a class="visit-btn" href="${item.href}?lang=${currentLanguage}" data-en="Visit Page" data-hi="पेज देखें">${currentLanguage === "hi" ? "पेज देखें" : "Visit Page"}</a>
-    </article>
-  `).join("");
-}
-
 function renderHomepageEmptyState() {
+  topStories.length = 0;
+  storyIndex = 0;
+  renderTopStory(false);
+  document.querySelector(".flash-track")?.replaceChildren();
+  document.querySelector(".admin-updates-section")?.remove();
   homepageLiveNews = [];
   setSectionTitleForGrid(".latest-grid", "Trending News", "ट्रेंडिंग न्यूज़");
-  const replacements = [
-    [".city-grid", emptyNewsMarkup("card").repeat(3)],
-    [".district-news-grid", districtEmptyMarkupList()],
-    [".latest-grid", emptyNewsMarkup("card").repeat(3)],
-    [".entertainment-grid", emptyNewsMarkup("card").repeat(3)],
-    [".world-grid", emptyNewsMarkup("card").repeat(3)],
-    [".mini-news-grid", emptyNewsMarkup("mini").repeat(4)],
-    [".video-grid", emptyNewsMarkup("video").repeat(2)]
-  ];
-
-  replacements.forEach(([selector, html]) => {
-    const node = document.querySelector(selector);
-    if (node) {
-      node.innerHTML = html;
-    }
+  document.querySelectorAll("main .section-block article").forEach(card => {
+    if (!card.closest('[data-custom-videos="true"]')) card.classList.add("unfilled-card");
   });
+  document.getElementById("kb24-empty").hidden = false;
+
 }
 
 function applyNewsToCard(card, item, options = {}) {
@@ -866,6 +704,7 @@ function hydrateHomepageSections(news = []) {
     return;
   }
 
+  document.getElementById("kb24-empty").hidden = true;
   homepageLiveNews = published.slice();
   document.querySelectorAll(".admin-updates-section").forEach((section) => section.remove());
 
@@ -1111,6 +950,8 @@ function renderStoryDots() {
 
 function renderTopStory(animate = true) {
   const story = topStories[storyIndex];
+  document.getElementById("topStoryCard")?.classList.toggle("unfilled-card", !story);
+  if (!story) return;
   const card = document.getElementById("topStoryCard");
   const image = document.getElementById("topStoryImage");
   const kicker = document.getElementById("topStoryKicker");
@@ -1155,6 +996,7 @@ function renderTopStory(animate = true) {
 }
 
 function changeTopStory(direction) {
+  if (!topStories.length) return;
   storyIndex = (storyIndex + direction + topStories.length) % topStories.length;
   renderTopStory();
 }
@@ -1736,6 +1578,7 @@ function reorderHomepageSections() {
   }
 
   const priorityFor = (section) => {
+    if (section.id === "kb24-empty") return 0;
     if (section.classList.contains("lead-layout")) return 1;
     if (section.classList.contains("admin-updates-section")) return 2;
     if (section.querySelector(".city-grid")) return 3;
@@ -2166,77 +2009,6 @@ function setupHomepageNewsSync() {
   });
 }
 
-function emptyNewsMarkup(type = "card") {
-  const badge = currentLanguage === "hi" ? "ताजा" : "LIVE";
-  const title = currentLanguage === "hi" ? "नई पोस्ट जल्द आएगी" : "Fresh posts will appear soon";
-  const summary = currentLanguage === "hi"
-    ? "पुरानी पोस्ट हटाई जा चुकी हैं। नई खबर publish होते ही यहां दिखाई देगी।"
-    : "Older posts have been cleared. Newly published stories will appear here.";
-
-  if (type === "district") {
-    return `
-      <article class="district-card news-empty-card" style="background: linear-gradient(135deg, rgba(20, 22, 26, 0.92), rgba(167, 12, 21, 0.92)), url('${FALLBACK_NEWS_IMAGE}') center/cover;">
-        <h3>${badge}</h3>
-        <p>${summary}</p>
-        <button class="visit-btn" type="button" disabled>${title}</button>
-      </article>
-    `;
-  }
-
-  if (type === "mini") {
-    return `
-      <article class="news-empty-card">
-        <p>${summary}</p>
-        <button type="button" disabled>${currentLanguage === "hi" ? "जल्द" : "Soon"}</button>
-      </article>
-    `;
-  }
-
-  if (type === "video") {
-    return `
-      <article class="video-card linked-news-card news-empty-card">
-        <img src="${FALLBACK_NEWS_IMAGE}" alt="${title}" loading="lazy" decoding="async">
-        <span class="play-btn"><i class="fa-solid fa-play"></i></span>
-        <div>
-          <span class="tag">${badge}</span>
-          <h3>${title}</h3>
-        </div>
-      </article>
-    `;
-  }
-
-  return `
-    <article class="news-card news-empty-card">
-      <img src="${FALLBACK_NEWS_IMAGE}" alt="${title}" loading="lazy" decoding="async">
-      <div class="card-body">
-        <span class="tag">${badge}</span>
-        <h3>${title}</h3>
-        <p>${summary}</p>
-        <button class="read-btn" type="button" disabled>${currentLanguage === "hi" ? "जल्द" : "Soon"}</button>
-      </div>
-    </article>
-  `;
-}
-
-function districtEmptyMarkupList() {
-  const placeholders = [
-    { en: "Durg", hi: "दुर्ग", href: "/district/durg" },
-    { en: "Bhilai", hi: "भिलाई", href: "/district/bhilai" },
-    { en: "Rajnandgaon", hi: "राजनांदगांव", href: "/district/rajnandgaon" },
-    { en: "Bilaspur", hi: "बिलासपुर", href: "/district/bilaspur" }
-  ];
-  const summaryEn = "Fresh district news will appear here after publish.";
-  const summaryHi = "नई खबर publish होते ही यहां दिखाई देगी।";
-
-  return placeholders.map((item) => `
-    <article class="district-card news-empty-card" data-page-link="${item.href}" data-city="${item.en.toLowerCase()}">
-      <h3 data-en="${item.en}" data-hi="${item.hi}">${currentLanguage === "hi" ? item.hi : item.en}</h3>
-      <p data-en="${summaryEn}" data-hi="${summaryHi}">${currentLanguage === "hi" ? summaryHi : summaryEn}</p>
-      <a class="visit-btn" href="${item.href}?lang=${currentLanguage}" data-en="Visit Page" data-hi="पेज देखें">${currentLanguage === "hi" ? "पेज देखें" : "Visit Page"}</a>
-    </article>
-  `).join("");
-}
-
 function newsPageLink(item = {}, mode = "article") {
   if (mode === "district") {
     return safeSitePath(item.districtPage) || safeSitePath(item.categoryPage) || (item.districtSlug ? `/district/${item.districtSlug}` : (item.categorySlug ? `/category/${item.categorySlug}` : "/category/breaking"));
@@ -2376,6 +2148,7 @@ function hydrateHomepageSections(news = []) {
     return;
   }
 
+  document.getElementById("kb24-empty").hidden = true;
   homepageLiveNews = published.slice();
   document.querySelectorAll(".admin-updates-section").forEach((section) => section.remove());
 
@@ -2634,77 +2407,6 @@ applyUiLanguage = function applyUiLanguage(language) {
   });
 };
 
-emptyNewsMarkup = function emptyNewsMarkup(type = "card") {
-  const badge = currentLanguage === "hi" ? "ताज़ा" : "LIVE";
-  const title = currentLanguage === "hi" ? "नई पोस्ट जल्द आएगी" : "Fresh posts will appear soon";
-  const summary = currentLanguage === "hi"
-    ? "पुरानी पोस्ट हटाई जा चुकी हैं। नई खबर publish होते ही यहां दिखाई देगी।"
-    : "Older posts have been cleared. Newly published stories will appear here.";
-
-  if (type === "district") {
-    return `
-      <article class="district-card news-empty-card" style="background: linear-gradient(135deg, rgba(20, 22, 26, 0.92), rgba(167, 12, 21, 0.92)), url('${FALLBACK_NEWS_IMAGE}') center/cover;">
-        <h3>${badge}</h3>
-        <p>${summary}</p>
-        <button class="visit-btn" type="button" disabled>${title}</button>
-      </article>
-    `;
-  }
-
-  if (type === "mini") {
-    return `
-      <article class="news-empty-card">
-        <p>${summary}</p>
-        <button type="button" disabled>${currentLanguage === "hi" ? "जल्द" : "Soon"}</button>
-      </article>
-    `;
-  }
-
-  if (type === "video") {
-    return `
-      <article class="video-card linked-news-card news-empty-card">
-        <img src="${FALLBACK_NEWS_IMAGE}" alt="${title}" loading="lazy" decoding="async">
-        <span class="play-btn"><i class="fa-solid fa-play"></i></span>
-        <div>
-          <span class="tag">${badge}</span>
-          <h3>${title}</h3>
-        </div>
-      </article>
-    `;
-  }
-
-  return `
-    <article class="news-card news-empty-card">
-      <img src="${FALLBACK_NEWS_IMAGE}" alt="${title}" loading="lazy" decoding="async">
-      <div class="card-body">
-        <span class="tag">${badge}</span>
-        <h3>${title}</h3>
-        <p>${summary}</p>
-        <button class="read-btn" type="button" disabled>${currentLanguage === "hi" ? "जल्द" : "Soon"}</button>
-      </div>
-    </article>
-  `;
-};
-
-districtEmptyMarkupList = function districtEmptyMarkupList() {
-  const placeholders = [
-    { en: "Durg", hi: "दुर्ग", href: "/district/durg" },
-    { en: "Bhilai", hi: "भिलाई", href: "/district/bhilai" },
-    { en: "Rajnandgaon", hi: "राजनांदगांव", href: "/district/rajnandgaon" },
-    { en: "Bilaspur", hi: "बिलासपुर", href: "/district/bilaspur" }
-  ];
-  const summaryEn = "Fresh district news will appear here after publish.";
-  const summaryHi = "नई खबर publish होते ही यहां दिखाई देगी।";
-
-  return placeholders.map((item) => `
-    <article class="district-card news-empty-card" data-page-link="${item.href}" data-city="${item.en.toLowerCase()}">
-      <h3 data-en="${item.en}" data-hi="${item.hi}">${currentLanguage === "hi" ? item.hi : item.en}</h3>
-      <p data-en="${summaryEn}" data-hi="${summaryHi}">${currentLanguage === "hi" ? summaryHi : summaryEn}</p>
-      <a class="visit-btn" href="${item.href}?lang=${currentLanguage}" data-en="Visit Page" data-hi="पेज देखें">${currentLanguage === "hi" ? "पेज देखें" : "Visit Page"}</a>
-    </article>
-  `).join("");
-};
-
 setLanguage = function setLanguage(language) {
   currentLanguage = language === "en" ? "en" : "hi";
   document.documentElement.lang = currentLanguage;
@@ -2770,6 +2472,7 @@ hydrateHomepageSections = function hydrateHomepageSections(news = []) {
     return;
   }
 
+  document.getElementById("kb24-empty").hidden = true;
   homepageLiveNews = published.slice();
   document.querySelectorAll(".admin-updates-section").forEach((section) => section.remove());
 

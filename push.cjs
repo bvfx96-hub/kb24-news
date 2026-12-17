@@ -39,7 +39,7 @@ function service(db,subscribers,send=web.sendNotification.bind(web)){
     const result={sent:0,failed:0};
     let pair;
     let path='/';
-    try{const u=new URL(payload.url,'https://kj24-news.vercel.app');if(u.pathname.startsWith('/category/'))path=u.pathname}catch{}
+    try{const u=new URL(payload.url,'https://kb24.invalid');if(u.pathname.startsWith('/category/'))path=u.pathname}catch{}
     const message=JSON.stringify({title:String(payload.title).slice(0,180),body:String(payload.body||'').slice(0,220),path:path.slice(0,1100)});
     async function deliver(row){
       try{

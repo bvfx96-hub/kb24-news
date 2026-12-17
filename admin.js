@@ -1,9 +1,5 @@
-const DEFAULT_REMOTE_API_BASE = "https://kj24-news.onrender.com";
 const ADMIN_STORAGE_KEY = "khabriJunctionAdminData";
-const API_BASE_URL = window.KJ_API_BASE_URL
-  || ((window.location.protocol === "file:" || /github\.io$|githubusercontent\.com$/i.test(window.location.hostname))
-    ? DEFAULT_REMOTE_API_BASE
-    : "");
+const API_BASE_URL = window.KB24_API_BASE_URL || window.KJ_API_BASE_URL || "";
 const NEWS_SYNC_KEY = "khabriJunctionNewsSync";
 const newsSyncChannel = typeof BroadcastChannel === "function"
   ? new BroadcastChannel("khabri-junction-news-sync")
@@ -2111,6 +2107,8 @@ async function loadStateFromApi() {
 
     if (featured) {
       state.topStory = apiToTopStory(featured);
+    } else if (state.topStory?._id) {
+      state.topStory = {enabled:false, title:"", kicker:"BREAKING NEWS"};
     }
 
     state.news = news.map(apiToAdminItem);
@@ -2842,7 +2840,7 @@ async function clearAllPosts() {
     return;
   }
 
-  const confirmed = window.confirm("Delete all AI + manual posts from MongoDB? This cannot be undone.");
+  const confirmed = window.confirm("Delete ALL AI and manual posts (including published, pending and rejected) and their news analytics from MongoDB? This cannot be undone.");
 
   if (!confirmed) {
     return;
