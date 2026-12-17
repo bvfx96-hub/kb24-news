@@ -38,6 +38,8 @@ body[data-admin-role=reporter] #manualCms :is(.inline-checks,#deleteManual,.manu
 #approveManual[hidden],#reporterInbox[hidden]{display:none!important}
 #reporterRows{max-height:70dvh;overflow:auto}
 #inboxCount:not(:empty){background:#ffc414;color:#04173f;border-radius:10px;padding:1px 6px}
+button[id$=Fix][hidden]{display:none!important}
+button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;margin-top:4px}
 </style>
 <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml"></head>
 <body class="locked">
@@ -386,33 +388,11 @@ body[data-admin-role=reporter] #manualCms :is(.inline-checks,#deleteManual,.manu
             </label>
             <label>
               Category
-              <select id="manualCategory"><option value="">श्रेणी चुनें</option>
-                <option value="Durg">Durg</option>
-                <option value="Bhilai">Bhilai</option>
-                <option value="Raipur">Raipur</option>
-                <option value="Bilaspur">Bilaspur</option>
-                <option value="Sports">Sports</option>
-                <option value="Politics">Politics</option>
-                <option value="Crime">Crime</option>
-                <option value="Entertainment">Entertainment</option>
-                <option value="Health">Health</option>
-                <option value="Astrology">Astrology</option>
-                <option value="Jobs">Jobs</option>
-                <option value="Breaking">Breaking</option>
-              </select>
+              <select id="manualCategory"></select>
             </label>
             <label>
-              District
-              <select id="manualCity">
-                <option value="">Auto / None</option>
-                <option value="durg">Durg</option>
-                <option value="bhilai">Bhilai</option>
-                <option value="raipur">Raipur</option>
-                <option value="bilaspur">Bilaspur</option>
-                <option value="rajnandgaon">Rajnandgaon</option>
-                <option value="kawardha">Kawardha</option>
-                <option value="khairagarh">Khairagarh</option>
-              </select>
+              Place / स्थान
+              <select id="manualCity"></select>
             </label>
             <label>
               Status
@@ -554,41 +534,15 @@ body[data-admin-role=reporter] #manualCms :is(.inline-checks,#deleteManual,.manu
           <div class="form-grid">
             <label>
               Badge
-              <input id="newsTag" type="text" placeholder="DURG">
+              <input id="newsTag" type="text" placeholder="वैकल्पिक टैग">
             </label>
             <label>
               Category
-              <select id="newsCategory"><option value="">श्रेणी चुनें</option>
-                <option value="Durg">Durg</option>
-                <option value="Bhilai">Bhilai</option>
-                <option value="Raipur">Raipur</option>
-                <option value="Raipur Promotion">Raipur Promotion</option>
-                <option value="Market">Market</option>
-                <option value="Weather">Weather</option>
-                <option value="Viral Videos">Viral Videos</option>
-                <option value="Local News">Local News</option>
-                <option value="MP Shahdol">MP Shahdol</option>
-                <option value="World">World</option>
-                <option value="Bilaspur">Bilaspur</option>
-                <option value="Sports">Sports</option>
-                <option value="Astrology">Astrology</option>
-                <option value="Politics">Politics</option>
-                <option value="Crime">Crime</option>
-                <option value="Entertainment">Entertainment</option>
-                <option value="Health">Health</option>
-                <option value="Jobs">Jobs</option>
-                <option value="Breaking">Breaking</option>
-              </select>
+              <select id="newsCategory"></select>
             </label>
             <label>
-              District
-              <select id="newsCity">
-                <option value="">Auto / None</option>
-                <option value="durg">Durg</option>
-                <option value="bhilai">Bhilai</option>
-                <option value="raipur">Raipur</option>
-                <option value="bilaspur">Bilaspur</option>
-              </select>
+              Place / स्थान
+              <select id="newsCity"></select>
             </label>
             <label>
               Status
@@ -683,6 +637,6 @@ body[data-admin-role=reporter] #manualCms :is(.inline-checks,#deleteManual,.manu
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/editorial.js?v=1"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=news35"></script><script src="admin.js?v=news35"></script>
+  <script src="/editorial.js?v=tax36"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=news35"></script><script src="admin.js?v=tax36"></script>
 </body>
 </html>

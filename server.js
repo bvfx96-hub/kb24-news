@@ -45,7 +45,9 @@ const DEFAULT_NEWS_IMAGE = "https://images.unsplash.com/photo-1495020689067-9588
 const THUMBNAIL_WIDTH = 1200;
 const THUMBNAIL_HEIGHT = 675;
 const MIN_SOURCE_IMAGE_LENGTH = 18;
+const taxonomy=require("./editorial.js");
 const CATEGORY_DEFINITIONS = [
+  {label:"News",slug:"general-news",page:"general-news",badge:"NEWS",keywords:[]},
   { label: "Raipur Promotion", slug: "raipur-promotion", page: "raipur-promotion-news", badge: "RAIPUR PROMO", keywords: ["raipur promotion", "promotion", "brand promotion", "sponsored", "advertorial"] },
   { label: "Market", slug: "market", page: "market-news", badge: "MARKET", keywords: ["market", "sensex", "nifty", "stock", "share market", "business", "trading"] },
   { label: "Weather", slug: "weather", page: "weather-update", badge: "WEATHER", keywords: ["weather", "temperature", "rain", "heat", "cold", "mausam"] },
@@ -1025,8 +1027,8 @@ function deriveNewsTagString(input = {}, existing = {}, category = "", city = ""
   const tags = Array.from(new Set([
     ...normalizeTagList(input.tags),
     ...normalizeTagList(input.tag),
-    ...normalizeTagList(existing.tags),
-    ...normalizeTagList(existing.tag),
+    ...normalizeTagList(existing.tags).filter(t=>!taxonomy.placeKey(t)&&t!==existing.category),
+    ...normalizeTagList(existing.tag).filter(t=>!taxonomy.placeKey(t)&&t!==existing.category),
     normalizeText(category),
     normalizeText(city),
     "Comment बाज़"
@@ -1970,7 +1972,7 @@ function normalizeNews(input, existing = {}) {
     translationStatus: normalizeText(input.translationStatus || existing.translationStatus),
     translationError: normalizeText(input.translationError || existing.translationError),
     tag,
-    tags: normalizeTagList(input.tags || existing.tags || tag),
+    tags: normalizeTagList(tag),
     author: normalizeText(input.author || existing.author || "Comment बाज़ Desk"),
     sourceCredit: cmsUploadedImage ? "" : normalizeText(input.sourceCredit || existing.sourceCredit || input.sourceName || existing.sourceName || input.feedSourceName || existing.feedSourceName),
     imageAlt: normalizeText(input.imageAlt || existing.imageAlt || title),
@@ -2059,7 +2061,7 @@ function serializeNews(doc) {
     categoryPage: landingPageForNews(doc),
     categoryBadge: doc.categoryBadge,
     city: doc.city,
-    district: district?.label || "",
+    district: district?.label || (doc.city==="chhattisgarh"?"Chhattisgarh":doc.city||""),
     districtSlug: district?.slug || normalizeText(doc.city || ""),
     districtPage: district ? districtRoutePath(district.slug) : "",
     image: doc.image,
@@ -2317,7 +2319,7 @@ function validatePublishableNews(news) {
     normalizeText(news.bodyEn).length
   );
   const categorySlug = normalizeText(news.categorySlug || toSlug(news.category));
-  const districtRequired = (categorySlug === "local-news" && news.city !== "chhattisgarh") || Boolean(districtDefinitionFromValue(categorySlug));
+  const districtRequired = Boolean(districtDefinitionFromValue(categorySlug));
 
   if (bodyLength < 100) {
     details.push("body minimum 100 characters is required");
@@ -3450,7 +3452,7 @@ Return ONLY valid JSON with:
   "title": "Hindi headline",
   "summary": "2 line Hindi summary",
   "body": "Concise Hindi paragraphs limited to facts supplied",
-  "category": "One of: Durg, Bhilai, Raipur, Bilaspur, Sports, Astrology, Politics, Crime, Entertainment, Health, Jobs, Breaking",
+  "category": "Topic only, never a city. One of: News, Weather, Education, Business, Agriculture, Technology, Sports, Astrology, Politics, Crime, Entertainment, Health, Jobs, Breaking",
   "city": "lowercase city slug if local, else empty string",
   "breaking": true or false
 }
@@ -3526,9 +3528,10 @@ async function saveGeneratedNews(item, article) {
     || await manualNewsCollection.findOne(recentTitle,{projection:{_id:1}});
   if(prior)return {skipped:true,reason:"recent-duplicate",id:String(prior._id)};
   const combinedText = `${item.title} ${item.summary} ${articleToSave.title} ${articleToSave.summary} ${articleToSave.body} ${articleToSave.category}`;
-  const detectedCategory = categoryFromValue(articleToSave.category) || categoryFromValue(inferCategory(combinedText));
-  const category = detectedCategory?.label || inferCategory(combinedText);
-  const city = articleToSave.city || inferCity(combinedText);
+  const guess=taxonomy.suggest(articleToSave.title,articleToSave.summary,articleToSave.body);
+  const topic=categoryFromValue(articleToSave.category);
+  const category=guess.category || (topic && !taxonomy.placeKey(topic.label) && topic.label!=="Raipur Promotion" ? topic.label : "News");
+  const city=guess.city || (guess.ambiguous?"":taxonomy.placeKey(articleToSave.city)||taxonomy.placeKey(item.districtHint));
   const slug = await uniqueArticleSlug(articleToSave.titleEn || articleToSave.title, sourceHash);
   const thumbnailFields = await buildThumbnailFields({
     title: articleToSave.title,
@@ -5216,7 +5219,7 @@ app.get("/api/health", (req, res) => {
 
 app.get("/api/taxonomy", (req, res) => {
   res.json({
-    categories: CATEGORY_DEFINITIONS.map((category) => ({
+    categories: CATEGORY_DEFINITIONS.filter(c=>!taxonomy.placeKey(c.label)&&c.label!=="Raipur Promotion").map((category) => ({
       label: category.label,
       slug: category.slug,
       page: category.page,

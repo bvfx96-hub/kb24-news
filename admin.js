@@ -7,19 +7,10 @@ const newsSyncChannel = typeof BroadcastChannel === "function"
 const fallbackImage = "https://images.unsplash.com/photo-1495020689067-958852a7765e?q=80&w=900&auto=format&fit=crop";
 const CMS_CATEGORIES = [
   "Breaking",
-  "Durg",
-  "Bhilai",
-  "Raipur",
-  "Bilaspur",
-  "Rajnandgaon",
-  "Kawardha",
-  "Khairagarh",
-  "Raipur Promotion",
   "Market",
   "Weather",
   "Viral Videos",
   "Local News",
-  "MP Shahdol",
   "World",
   "Sports",
   "Astrology",
@@ -38,32 +29,11 @@ const CMS_CATEGORIES = [
   "Movie",
   "Music",
   "Events",
-  "Balod",
-  "Bemetara",
-  "Dhamtari",
-  "Mahasamund",
-  "Gariaband",
-  "Mungeli",
-  "Korba",
-  "Raigarh",
-  "Janjgir-Champa",
-  "Sakti",
-  "Sarangarh",
-  "Surguja",
-  "Bastar",
-  "Kanker",
-  "Kondagaon",
-  "Dantewada",
-  "Sukma",
-  "Bijapur",
-  "Narayanpur",
-  "Jashpur",
-  "Koriya",
-  "Balrampur",
-  "Surajpur"
 ];
 const CMS_DISTRICTS = [
-  { label: "स्थान चुनें", value: "" },
+  { label:"Auto",value:"" },
+  {label:"None · कोई स्थान नहीं",value:"none"},
+  {label:"Shahdol",value:"shahdol" },
   { label: "Chhattisgarh", value: "chhattisgarh" },
   { label: "Balod", value: "balod" },
   { label: "Baloda Bazar-Bhatapara", value: "baloda-bazar-bhatapara" },
@@ -347,18 +317,80 @@ function ensureSelectValue(select, value) {
   }
 }
 
+function storyTaxonomy(prefix,render=false){
+  const read=key=>cbField(prefix+key)?.value.trim()||'';
+  const guess=editorial.suggest(...['Title','Summary','Body'].map(k=>read(k+'Hi')||read(k)||read(k+'En')));
+  const category=cbField(prefix+'Category'),place=cbField(prefix+'City');
+  const name=value=>CMS_DISTRICTS.find(d=>d.value===value)?.label||value;
+  if(render){
+    for(const [select,value] of [[category,guess.category],[place,guess.city]]){
+      const auto=select.options[0];
+      auto.textContent='Auto · '+(name(value)||(select===place&&guess.ambiguous?'कई जगहें मिलीं':'सुझाव नहीं मिला'));
+      const fix=cbField(select.id+'Fix');
+      fix.hidden=!value||!select.value||['News','none'].includes(select.value)||select.value===value;
+      fix.textContent='सुझाव अपनाएँ · '+name(value);
+    }
+  }
+  return {category:category.value||guess.category||'News',city:place.value==='none'?'':place.value||guess.city};
+}
+function loadTaxonomy(prefix,item){
+  const category=cbField(prefix+'Category'),place=cbField(prefix+'City');
+  cbField(prefix+'OtherPlace').value='';
+  const legacy=editorial.placeKey(item.category);
+  const city=editorial.placeKey(item.city)||item.city||legacy||'none';
+  ensureSelectValue(place,city);
+  place.value=city;
+  category.value=CMS_CATEGORIES.includes(item.category)||item.category==='News'?item.category:'';
+}
+function setupTaxonomy(prefix){
+  const form=cbField(prefix==='manual'?'manualNewsForm':'newsForm');
+  const draw=()=>storyTaxonomy(prefix,true);
+  for(const field of ['Category','City']){
+    const select=cbField(prefix+field);
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='ghost-btn';btn.id=select.id+'Fix';btn.hidden=true;
+    btn.onclick=()=>{select.value='';select.dispatchEvent(new Event('change',{bubbles:true}));};
+    select.after(btn);
+    if(field==='City'){
+      const other=document.createElement('input');
+      other.id=prefix+'OtherPlace';other.maxLength=64;
+      other.placeholder='अन्य जगह लिखें और जोड़ें';
+      other.setAttribute('aria-label','अन्य जगह');
+      const add=document.createElement('button');
+      add.type='button';add.className='ghost-btn';add.textContent='जगह जोड़ें';
+      const commit=()=>{
+        const text=other.value.trim();
+        if(!text)return;
+        const value=editorial.placeKey(text)||text;
+        ensureSelectValue(select,value);select.value=value;other.value='';
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+      };
+      add.onclick=commit;
+      other.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commit()}};
+      other.onchange=commit;
+      btn.after(other,add);
+    }
+  }
+  let timer;
+  form.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(draw,180)});
+  form.addEventListener('change',draw);
+  form.querySelector('.field-tabs').addEventListener('click',draw);
+  draw();
+}
+
 function populateCmsTaxonomy() {
-  const categoryOptions = [{label:"श्रेणी चुनें",value:""},...CMS_CATEGORIES.map(category=>({label:category,value:category}))];
+  const categoryOptions = [{label:"Auto",value:""},{label:"None · कोई श्रेणी नहीं",value:"News"},...CMS_CATEGORIES.map(category=>({label:category,value:category}))];
   setSelectOptions(fields.newsCategory, categoryOptions);
   setSelectOptions(fields.manualCategory, categoryOptions);
   setSelectOptions(fields.newsCity, CMS_DISTRICTS);
   setSelectOptions(fields.manualCity, CMS_DISTRICTS);
-  setSelectOptions(fields.pushDistrict, [{ label: "All districts", value: "" }, ...CMS_DISTRICTS.filter((district) => district.value && district.value!=="chhattisgarh")]);
+  setSelectOptions(fields.pushDistrict, [{ label: "All districts", value: "" }, ...CMS_DISTRICTS.filter((district) => district.value && !["none","chhattisgarh","shahdol"].includes(district.value))]);
 }
 
 function districtLabelFromValue(value = "") {
+  if(!value||value==="none")return "";
   const match = CMS_DISTRICTS.find((district) => district.value === value);
-  return match?.label || "";
+  return match?.label || value;
 }
 
 function categorySlug(value = "") {
@@ -367,7 +399,7 @@ function categorySlug(value = "") {
 
 function districtRequiredForCategory(category = "") {
   const slug = categorySlug(category);
-  return slug === "local-news" || CMS_DISTRICTS.some((district) => district.value && district.value === slug);
+  return CMS_DISTRICTS.some((district) => district.value && district.value === slug);
 }
 
 function validateNewsEditorItem(item, options = {}) {
@@ -413,7 +445,7 @@ function publishResultMarkup(item = {}) {
   const title = escapeHTML(item.titleHi || item.title || "Published article");
   const summary = escapeHTML(item.summaryHi || item.summary || "Article is now live on the website.");
   const category = escapeHTML(item.category || "News");
-  const district = escapeHTML(item.district || districtLabelFromValue(item.city) || "Chhattisgarh");
+  const district = escapeHTML(item.district || districtLabelFromValue(item.city) || "—");
   const articleUrl = item.articleUrl ? absolutizeBackendUrl(item.articleUrl) : "";
 
   return `
@@ -1425,10 +1457,7 @@ function fillManualForm(item) {
   fields.manualId.value = item._id || "";
   fields.manualTitleHi.value = item.titleHi || item.title || "";
   fields.manualTitleEn.value = item.titleEn || "";
-  ensureSelectValue(fields.manualCategory, item.category);
-  ensureSelectValue(fields.manualCity, item.city);
-  fields.manualCategory.value = item.category || "";
-  fields.manualCity.value = item.city || "";
+  loadTaxonomy("manual",item);
   fields.manualStatus.value = item.status || "draft";
   cbField("approveManual").hidden=!isSuperAdmin()||item.status!=="pending";
   fields.manualSlug.value = item.slug || ""; fields.manualSlug.dataset.custom="1";
@@ -1460,8 +1489,7 @@ function manualPayload(imageUrl = "") {
     body: fields.manualBodyHi.value.trim(),
     bodyHi: fields.manualBodyHi.value.trim(),
     bodyEn: fields.manualBodyEn?.value.trim() || "",
-    category: fields.manualCategory.value,
-    city: fields.manualCity.value,
+    ...storyTaxonomy("manual"),
     status: reporterDraft ? "pending" : fields.manualStatus.value,
     slug: fields.manualSlug.value.trim() || editorial.slug(fields.manualTitleEn.value.trim() || titleHi),
     image,
@@ -1671,12 +1699,11 @@ function previewManualNews() {
 }
 
 function previewNewsDraft() {
-  const badge = fields.newsTag.value.trim() || fields.newsCategory.value || "PREVIEW";
+  const badge = fields.newsTag.value.trim() || storyTaxonomy("news").category;
   const status = fields.newsStatus.value || "pending";
   const meta = previewMetaMarkup({
     status,
-    category: fields.newsCategory.value || badge,
-    city: fields.newsCity.value || ""
+    ...storyTaxonomy("news")
   });
 
   openPreviewModal({
@@ -2264,11 +2291,8 @@ function fillNewsForm(index) {
   }
 
   fields.editingIndex.value = String(index);
-  fields.newsTag.value = item.categoryBadge || item.tag || "";
-  ensureSelectValue(fields.newsCategory, item.category);
-  ensureSelectValue(fields.newsCity, item.city);
-  fields.newsCategory.value = item.category || detectCategory(`${item.title} ${item.summary} ${item.tag}`);
-  if (fields.newsCity) fields.newsCity.value = item.city || "";
+  fields.newsTag.value = editorial.placeKey(item.categoryBadge)||String(item.categoryBadge||"").toLowerCase()===String(item.category||"").toLowerCase()?"":item.categoryBadge||"";
+  loadTaxonomy("news",item);
   fields.newsStatus.value = item.status || "published";
   cbField("newsCredit").value=item.imageCredit||"";
   fields.newsImage.value = item.sourceImage || item.optimizedThumbnail || item.aiThumbnail || item.image || "";
@@ -2291,8 +2315,7 @@ function fillNewsForm(index) {
 async function saveNewsItem(event) {
   event.preventDefault();
   const submitButton = fields.newsFormSubmit;
-  const detectedCategory = detectCategory(`${fields.newsTitle.value} ${fields.newsSummary.value} ${fields.newsBody.value} ${fields.newsTag.value}`);
-  const category = fields.newsCategory.value || detectedCategory;
+  const {category,city}=storyTaxonomy("news");
   const titleInput = fields.newsTitleHi.value.trim() || fields.newsTitle.value.trim();
   const summaryInput = fields.newsSummaryHi.value.trim() || fields.newsSummary.value.trim();
   const bodyInput = fields.newsBodyHi.value.trim() || fields.newsBody.value.trim();
@@ -2302,7 +2325,7 @@ async function saveNewsItem(event) {
     tag: fields.newsTag.value.trim() || category,
     categoryBadge: fields.newsTag.value.trim() || category,
     category,
-    city: fields.newsCity.value,
+    city,
     image: fields.newsImage.value.trim() || fallbackImage,
     imageCredit: cbField("newsCredit").value.trim(),
     sourceImage: fields.newsImage.value.trim(),
@@ -3284,6 +3307,7 @@ document.querySelector('.admin-sidebar nav').onclick=e=>{
 
 
 populateCmsTaxonomy();
+setupTaxonomy("manual");setupTaxonomy("news");
 bindEvents();
 setAccess(false);
 startPanel().catch(() => setAccess(false));

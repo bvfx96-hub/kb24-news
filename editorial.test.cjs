@@ -9,3 +9,13 @@ test('deduplicate place labels without merging distinct categories',()=>{
  assert.deepEqual(unique(['Durg','DURG ','']),['Durg']);
  assert.deepEqual(unique(['Crime','Chhattisgarh']),['Crime','Chhattisgarh']);
 });
+const {suggest,placeKey}=require('./editorial.js');
+test('separate topics from places, prioritize headline and avoid substring guesses',()=>{
+ assert.deepEqual(suggest('रायपुर में चोरी'),{category:'Crime',city:'raipur',ambiguous:false});
+ assert.equal(suggest('Durg cricket match','Health news from Raipur').city,'durg');
+ assert.equal(suggest('दुर्गा पूजा').city,'');
+ assert.equal(suggest('दुर्ग और रायपुर में बारिश').city,'');
+ assert.equal(suggest('छत्तीसगढ़ में मौसम').city,'chhattisgarh');
+ assert.equal(suggest('नई खबर','भिलाई में क्रिकेट मैच').category,'Sports');
+ assert.equal(placeKey('MP Shahdol'),'shahdol');
+});
