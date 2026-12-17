@@ -359,7 +359,7 @@
             </label>
             <label>
               Category
-              <select id="manualCategory">
+              <select id="manualCategory"><option value="">श्रेणी चुनें</option>
                 <option value="Durg">Durg</option>
                 <option value="Bhilai">Bhilai</option>
                 <option value="Raipur">Raipur</option>
@@ -397,9 +397,9 @@
               </select>
             </label>
             <label>
-              Slug
-              <input id="manualSlug" type="text" placeholder="auto generated">
+              English Slug<input id="manualSlug" type="text" placeholder="india-vs-sri-lanka" dir="ltr"><small>खाली छोड़ने पर शीर्षक से बनेगा।</small>
             </label>
+            <label>Image Caption / Photo Credit<input id="manualCredit" maxlength="200" placeholder="साभार: BCCI या AI सूचना"></label>
             <label class="wide">
               Thumbnail URL
               <input id="manualImage" type="url" placeholder="/assets/uploads/thumb.jpg">
@@ -529,7 +529,7 @@
             </label>
             <label>
               Category
-              <select id="newsCategory">
+              <select id="newsCategory"><option value="">श्रेणी चुनें</option>
                 <option value="Durg">Durg</option>
                 <option value="Bhilai">Bhilai</option>
                 <option value="Raipur">Raipur</option>
@@ -569,6 +569,7 @@
                 <option value="rejected">Rejected</option>
               </select>
             </label>
+            <label>Image Caption / Photo Credit<input id="newsCredit" maxlength="200" placeholder="साभार: BCCI या AI सूचना"></label>
             <label>
               Image URL
               <input id="newsImage" type="url" placeholder="https://images.unsplash.com/...">
@@ -640,7 +641,7 @@
     <article class="admin-preview-card" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
       <button class="modal-x" id="closePreview" type="button" aria-label="Close preview">&times;</button>
       <span id="previewBadge">PREVIEW</span>
-      <img id="previewImage" src="" alt="">
+      <img id="previewImage" src="" alt=""><small id="previewCredit" style="font-size:12px;overflow-wrap:anywhere"></small>
       <h2 id="previewTitle"></h2>
       <p id="previewSummary"></p>
       <div class="preview-language-switch" id="previewLanguageSwitch" hidden>
@@ -653,6 +654,6 @@
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/desk.js"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=1"></script><script src="admin.js?v=team26"></script>
+  <script src="/editorial.js?v=1"></script><script src="/desk.js?v=credit1"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=1"></script><script src="admin.js?v=credit1"></script>
 </body>
 </html>

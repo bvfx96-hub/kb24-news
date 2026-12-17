@@ -465,7 +465,7 @@ app.get("/:legacy.html", (req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|marketing|portal-news|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|marketing|editorial|portal-news|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
     return publicFiles(req, res, next);
   }
   next();
@@ -1893,7 +1893,7 @@ function normalizeNews(input, existing = {}) {
   const automated = normalizeBoolean(input.automated || existing.automated);
   const categoryDefinition = categoryDefinitionForNews(input, existing);
   const combinedText = `${input.title} ${input.titleEn} ${input.titleHi} ${input.summary} ${input.summaryEn} ${input.summaryHi} ${input.body} ${input.bodyEn} ${input.bodyHi} ${input.sourceTitle} ${input.category} ${input.tag}`;
-  const directDistrict = normalizeText(input.city || existing.city || input.districtHint || existing.districtHint || inferCity(combinedText));
+  const directDistrict = normalizeText(input.city ?? (existing.city || input.districtHint || existing.districtHint || inferCity(combinedText)));
   const fallbackDistrict = districtDefinitionFromValue(categoryDefinition.slug);
   const districtDefinition = districtDefinitionFromValue(directDistrict) || fallbackDistrict;
   const city = normalizeText(districtDefinition?.slug || directDistrict);
@@ -1974,7 +1974,7 @@ function normalizeNews(input, existing = {}) {
     author: normalizeText(input.author || existing.author || "Comment बाज़ Desk"),
     sourceCredit: cmsUploadedImage ? "" : normalizeText(input.sourceCredit || existing.sourceCredit || input.sourceName || existing.sourceName || input.feedSourceName || existing.feedSourceName),
     imageAlt: normalizeText(input.imageAlt || existing.imageAlt || title),
-    imageCredit: normalizeText(input.imageCredit || existing.imageCredit),
+    imageCredit: normalizeText(input.imageCredit ?? existing.imageCredit).slice(0,200),
     imageSource: normalizeText(input.imageSource || existing.imageSource || sourceUrl),
     imageCrop,
     reviewNotes: normalizeText(input.reviewNotes || existing.reviewNotes),
@@ -1983,7 +1983,7 @@ function normalizeNews(input, existing = {}) {
     sourceName: normalizeText(input.sourceName || existing.sourceName),
     feedSourceName: normalizeText(input.feedSourceName || existing.feedSourceName),
     sourcePriority: Number(input.sourcePriority ?? existing.sourcePriority ?? 9),
-    districtHint: normalizeText(input.districtHint || existing.districtHint),
+    districtHint: input.city === "" ? "" : normalizeText(input.districtHint || existing.districtHint),
     sourcePublishedAt,
     sourceHash,
     storyHash,
@@ -2195,7 +2195,7 @@ function normalizeAd(input, existing = {}) {
 }
 
 async function uniqueSlugAcrossCollections(title, sourceHash = "", existingId = null, collection = newsCollection) {
-  const baseSlug = toSlug(title);
+  const baseSlug = require("./editorial.js").slug(title)||"news-update";
   const suffix = normalizeText(sourceHash).slice(0, 8) || hashValue(`${baseSlug}:${Date.now()}`).slice(0, 8);
   let candidate = baseSlug;
   let counter = 1;
@@ -2224,7 +2224,7 @@ async function normalizeManualNews(input, existing = {}, options = {}) {
   const requestedSlug = normalizeText(input.slug || existing.slug);
   const slug = requestedSlug && requestedSlug === existing.slug
     ? requestedSlug
-    : await uniqueSlugAcrossCollections(requestedSlug || normalized.title, normalized.duplicateKey, existingId, manualNewsCollection);
+    : await uniqueSlugAcrossCollections(requestedSlug || normalized.titleEn || normalized.title, normalized.duplicateKey, existingId, manualNewsCollection);
 
   const manualNews = {
     ...normalized,
@@ -2283,7 +2283,7 @@ function articleFeaturedImage(news = {}) {
 }
 
 function articleImageCredit(news = {}, featuredImage = "", language = "hi") {
-  if (news.review?.credit) return news.review.credit;
+  if (news.review?.credit || news.imageCredit) return news.review?.credit || news.imageCredit;
   if(news.thumbnailStatus==="fallback" && featuredImage?.startsWith("data:image/svg"))return "ग्राफिक • Comment बाज़";
   if (news.aiThumbnail && featuredImage === news.aiThumbnail) return "AI द्वारा निर्मित सांकेतिक तस्वीर";
   if (!featuredImage || isCmsUploadedImage(featuredImage)) {
@@ -2317,7 +2317,7 @@ function validatePublishableNews(news) {
     normalizeText(news.bodyEn).length
   );
   const categorySlug = normalizeText(news.categorySlug || toSlug(news.category));
-  const districtRequired = categorySlug === "local-news" || Boolean(districtDefinitionFromValue(categorySlug));
+  const districtRequired = (categorySlug === "local-news" && news.city !== "chhattisgarh") || Boolean(districtDefinitionFromValue(categorySlug));
 
   if (bodyLength < 100) {
     details.push("body minimum 100 characters is required");
@@ -2366,7 +2366,7 @@ async function normalizeManagedNews(input, existing = {}, options = {}) {
   const requestedSlug = normalizeText(input.slug || existing.slug);
   const slug = requestedSlug && requestedSlug === existing.slug
     ? requestedSlug
-    : await uniqueSlugAcrossCollections(requestedSlug || normalized.title, normalized.duplicateKey, existingId, newsCollection);
+    : await uniqueSlugAcrossCollections(requestedSlug || normalized.titleEn || normalized.title, normalized.duplicateKey, existingId, newsCollection);
   const managed = {
     ...normalized,
     slug,
@@ -3489,7 +3489,7 @@ Never write a placeholder about waiting for information.
 }
 
 async function uniqueArticleSlug(title, sourceHash = "") {
-  const baseSlug = toSlug(title);
+  const baseSlug = require("./editorial.js").slug(title)||"news-update";
   const suffix = normalizeText(sourceHash).slice(0, 8) || hashValue(`${baseSlug}:${Date.now()}`).slice(0, 8);
   let candidate = baseSlug;
   let counter = 1;
@@ -3529,7 +3529,7 @@ async function saveGeneratedNews(item, article) {
   const detectedCategory = categoryFromValue(articleToSave.category) || categoryFromValue(inferCategory(combinedText));
   const category = detectedCategory?.label || inferCategory(combinedText);
   const city = articleToSave.city || inferCity(combinedText);
-  const slug = await uniqueArticleSlug(articleToSave.title, sourceHash);
+  const slug = await uniqueArticleSlug(articleToSave.titleEn || articleToSave.title, sourceHash);
   const thumbnailFields = await buildThumbnailFields({
     title: articleToSave.title,
     titleHi: articleToSave.title,
@@ -4588,6 +4588,7 @@ function portalHeaderNav(language = "hi", activeDistrictSlug = "") {
 }
 
 function articleDistrictLabel(news = {}, language = "en") {
+  if(news.city==="chhattisgarh")return language==="hi"?"छत्तीसगढ़":"Chhattisgarh";
   const district = districtDefinitionFromValue(news.city || news.districtHint);
   const label = district?.label || normalizeText(news.city || news.districtHint) || "";
   return language === "hi" ? (HINDI_DISTRICT_LABELS[label] || label) : label;
@@ -4805,7 +4806,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     `<div><strong>${escapeHTML(labels.author)}</strong><a href="/authors/comment-baaj">${escapeHTML(authorName)}</a></div>`
   ].filter(Boolean).join("");
   const sourceCreditMarkup = imageCredit
-    ? `<p class="article-source-credit">${escapeHTML(imageCredit)}</p>`
+    ? `<figcaption class="article-source-credit" style="font-size:12px;margin:4px 0;padding:0;border:0;color:inherit;overflow-wrap:anywhere">${escapeHTML(imageCredit)}</figcaption>`
     : "";
 
   return `<!DOCTYPE html>
@@ -4864,6 +4865,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
       <p class="article-summary">${escapeHTML(article.summary)}</p>
       <figure class="article-hero-figure">
         ${articleImageMarkup(articleBanner, article.title, "article-hero-image", { loading: "eager" })}
+        ${sourceCreditMarkup}
       </figure>
       <div class="article-meta">
         <span>${escapeHTML(labels.published)}: ${escapeHTML(formatArticleDate(publishedAt, language))}</span>
@@ -4889,7 +4891,6 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
       <h2>क्या यह खबर उपयोगी थी?</h2><button data-vote="yes">हाँ</button> <button data-vote="no">नहीं</button>
       <p id="cb-result"></p><form><label>आपकी राय<textarea required maxlength="500" placeholder="व्यक्तिगत जानकारी न लिखें"></textarea></label><button>समीक्षा के लिए भेजें</button></form>
       <p role="status"></p><div id="cb-list"></div><a href="/transparency">AI नीति और शिकायत</a></section>
-      ${sourceCreditMarkup}
       <nav class="article-next-prev" aria-label="Next and previous articles">${prevLink}${nextLink}</nav>
     </article>
     <aside class="article-sidebar">

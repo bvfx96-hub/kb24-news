@@ -42,7 +42,19 @@ function checkArticle(item,original={}){
     }
     if(original.automated)note('ये संकेत हैं। तथ्यों और फोटो के अधिकारों की पुष्टि अभी बाकी है।','small');
     form.elements.source.value=item.sourceUrl||'';
-    form.elements.credit.value=item.thumbnailStatus==='fallback'&&item.image?.startsWith('data:image/svg')?'ग्राफिक • Comment बाज़':item.aiThumbnail && item.image===item.aiThumbnail?'AI द्वारा निर्मित सांकेतिक तस्वीर':item.imageCredit||'';
+    for(const [name,choices] of Object.entries({
+      source:['स्थानीय पुलिस इनपुट एवं मीडिया रिपोर्ट्स के आधार पर','आधिकारिक अधिसूचना / प्रेस विज्ञप्ति'],
+      credit:['प्रतीकात्मक तस्वीर (AI Generated)','ग्राफिक • Comment बाज़','साभार: BCCI']
+    })){
+      const field=form.elements[name],select=document.createElement('select');
+      select.setAttribute('aria-label',name==='source'?'स्रोत विकल्प':'फोटो क्रेडिट विकल्प');
+      select.style.cssText='width:100%;max-width:100%;padding:6px';
+      select.add(new Option('विकल्प चुनें या खुद लिखें',''));
+      choices.forEach(text=>select.add(new Option(text,text)));
+      select.onchange=()=>{if(select.value)field.value=select.value;select.value='';field.focus()};
+      field.before(select);
+    }
+    form.elements.credit.value=item.imageCredit||(item.thumbnailStatus==='fallback'&&item.image?.startsWith('data:image/svg')?'ग्राफिक • Comment बाज़':item.aiThumbnail && item.image===item.aiThumbnail?'AI द्वारा निर्मित सांकेतिक तस्वीर':'');
     d.querySelector('[type=button]').onclick=()=>d.close();
     d.onclose=()=>{d.remove();reject(new Error('प्रकाशन रद्द किया गया'));};
     form.onsubmit=e=>{

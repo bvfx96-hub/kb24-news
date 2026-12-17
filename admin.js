@@ -63,7 +63,8 @@ const CMS_CATEGORIES = [
   "Surajpur"
 ];
 const CMS_DISTRICTS = [
-  { label: "Auto / None", value: "" },
+  { label: "स्थान चुनें", value: "" },
+  { label: "Chhattisgarh", value: "chhattisgarh" },
   { label: "Balod", value: "balod" },
   { label: "Baloda Bazar-Bhatapara", value: "baloda-bazar-bhatapara" },
   { label: "Balrampur-Ramanujganj", value: "balrampur-ramanujganj" },
@@ -343,12 +344,12 @@ function ensureSelectValue(select, value) {
 }
 
 function populateCmsTaxonomy() {
-  const categoryOptions = CMS_CATEGORIES.map((category) => ({ label: category, value: category }));
+  const categoryOptions = [{label:"श्रेणी चुनें",value:""},...CMS_CATEGORIES.map(category=>({label:category,value:category}))];
   setSelectOptions(fields.newsCategory, categoryOptions);
   setSelectOptions(fields.manualCategory, categoryOptions);
   setSelectOptions(fields.newsCity, CMS_DISTRICTS);
   setSelectOptions(fields.manualCity, CMS_DISTRICTS);
-  setSelectOptions(fields.pushDistrict, [{ label: "All districts", value: "" }, ...CMS_DISTRICTS.filter((district) => district.value)]);
+  setSelectOptions(fields.pushDistrict, [{ label: "All districts", value: "" }, ...CMS_DISTRICTS.filter((district) => district.value && district.value!=="chhattisgarh")]);
 }
 
 function districtLabelFromValue(value = "") {
@@ -908,7 +909,8 @@ async function apiRequest(path, options = {}) {
     if (item.status==="published" || path.endsWith("/approve")) {
       const id=path.split('/')[3];
       const original=id && path.startsWith('/api/news/') && state.news.find(n=>n._id===id);
-      item.review = await checkArticle(item,original||{});
+      item.review = await checkArticle({...original,...item},original||{});
+      item.imageCredit=item.review.credit;
       if(/^https?:\/\//i.test(item.review.source))item.sourceUrl=item.review.source;
       fetchOptions.body=JSON.stringify(item);
     }
@@ -1395,10 +1397,11 @@ function clearManualForm() {
   fields.manualId.value = "";
   fields.manualTitleHi.value = "";
   fields.manualTitleEn.value = "";
-  fields.manualCategory.value = "Durg";
+  fields.manualCategory.value = "";
   fields.manualCity.value = "";
   fields.manualStatus.value = "draft";
-  fields.manualSlug.value = "";
+  fields.manualSlug.value = ""; delete fields.manualSlug.dataset.custom;
+  cbField("manualCredit").value="";
   fields.manualImage.value = "";
   fields.manualSummaryHi.value = "";
   if (fields.manualSummaryEn) fields.manualSummaryEn.value = "";
@@ -1419,10 +1422,11 @@ function fillManualForm(item) {
   fields.manualTitleEn.value = item.titleEn || "";
   ensureSelectValue(fields.manualCategory, item.category);
   ensureSelectValue(fields.manualCity, item.city);
-  fields.manualCategory.value = item.category || "Durg";
+  fields.manualCategory.value = item.category || "";
   fields.manualCity.value = item.city || "";
   fields.manualStatus.value = item.status || "draft";
-  fields.manualSlug.value = item.slug || "";
+  fields.manualSlug.value = item.slug || ""; fields.manualSlug.dataset.custom="1";
+  cbField("manualCredit").value=item.imageCredit||"";
   fields.manualImage.value = item.image || "";
   fields.manualSummaryHi.value = item.summaryHi || item.summary || "";
   if (fields.manualSummaryEn) fields.manualSummaryEn.value = item.summaryEn || "";
@@ -1453,8 +1457,9 @@ function manualPayload(imageUrl = "") {
     category: fields.manualCategory.value,
     city: fields.manualCity.value,
     status: reporterDraft ? "pending" : fields.manualStatus.value,
-    slug: fields.manualSlug.value.trim() || slugifyAdmin(titleHi),
+    slug: fields.manualSlug.value.trim() || editorial.slug(fields.manualTitleEn.value.trim() || titleHi),
     image,
+    imageCredit: cbField("manualCredit").value.trim(),
     sourceImage: image,
     metaTitle: fields.manualMetaTitle.value.trim(),
     metaDescription: fields.manualMetaDescription.value.trim(),
@@ -1571,21 +1576,23 @@ function setPreviewLanguage(language = "hi") {
 
 function previewMetaMarkup(item = {}) {
   const meta = statusMeta(item.status || "pending");
-  const district = item.district || districtLabelFromValue(item.city) || "";
+  const district = item.city ? districtLabelFromValue(item.city)||item.city : "";
   const date = item.publishedAt || item.updatedAt || item.createdAt || item.sourcePublishedAt || "";
-  const chips = [
+  const chips = editorial.unique([
     `${meta.icon ? `${meta.icon} ` : ""}${meta.label}`,
     item.category || item.categoryBadge || item.tag || "",
     district,
     date ? formatDateTime(date) : ""
-  ].filter(Boolean);
+  ]);
 
   return chips.length
     ? `<div class="preview-meta">${chips.map((chip) => `<span>${escapeHTML(chip)}</span>`).join("")}</div>`
     : "";
 }
 
-function openPreviewModal({ badge = "PREVIEW", image = "", title = "", summary = "", bodyHtml = "", bodyText = "", localized = null, defaultLanguage = "hi", status = "" }) {
+function openPreviewModal({ credit="", badge = "PREVIEW", image = "", title = "", summary = "", bodyHtml = "", bodyText = "", localized = null, defaultLanguage = "hi", status = "" }) {
+  cbField("previewCredit").textContent=credit;
+  cbField("previewCredit").hidden=!image||!credit;
   const meta = statusMeta(status || "pending");
   previewModalState = {
     badge,
@@ -1603,6 +1610,7 @@ function openPreviewModal({ badge = "PREVIEW", image = "", title = "", summary =
 
   if (image) {
     fields.previewImage.onerror = () => {
+      cbField("previewCredit").hidden=true;
       fields.previewImage.onerror = null;
       fields.previewImage.src = fallbackImage;
       fields.previewImage.alt = "";
@@ -1626,7 +1634,7 @@ function previewManualNews() {
   const payload = manualPayload();
   const meta = previewMetaMarkup(payload);
   openPreviewModal({
-    badge: payload.category || "MANUAL",
+    credit:payload.imageCredit, badge: payload.category || "MANUAL",
     image: payload.image || fallbackImage,
     status: payload.status || "pending",
     localized: {
@@ -1654,7 +1662,7 @@ function previewNewsDraft() {
   });
 
   openPreviewModal({
-    badge,
+    credit:cbField("newsCredit").value, badge,
     image: fields.newsImage.value.trim() || fallbackImage,
     status,
     localized: {
@@ -2082,7 +2090,7 @@ function newsPayload(item, overrides = {}) {
     body: item.body || item.bodyEn || item.bodyHi || item.summary || "",
     bodyEn: item.bodyEn || (language === "en" ? item.body : "") || item.summaryEn || "",
     category,
-    city: item.city || inferCity(`${category} ${item.title} ${item.summary}`),
+    city: item.city || "",
     image: item.image || fallbackImage,
     sourceImage: item.sourceImage || "",
     optimizedThumbnail: item.optimizedThumbnail || "",
@@ -2210,9 +2218,10 @@ function clearNewsForm() {
   closeNewsEditorPanel();
   fields.editingIndex.value = "";
   fields.newsTag.value = "";
-  fields.newsCategory.value = "Durg";
+  fields.newsCategory.value = "";
   if (fields.newsCity) fields.newsCity.value = "";
   fields.newsStatus.value = "pending";
+  cbField("newsCredit").value="";
   fields.newsImage.value = "";
   fields.newsImage.dataset.original = "";
   if (fields.newsUpload) fields.newsUpload.value = "";
@@ -2243,6 +2252,7 @@ function fillNewsForm(index) {
   fields.newsCategory.value = item.category || detectCategory(`${item.title} ${item.summary} ${item.tag}`);
   if (fields.newsCity) fields.newsCity.value = item.city || "";
   fields.newsStatus.value = item.status || "published";
+  cbField("newsCredit").value=item.imageCredit||"";
   fields.newsImage.value = item.sourceImage || item.optimizedThumbnail || item.aiThumbnail || item.image || "";
   fields.newsImage.dataset.original = item.sourceImage || item.optimizedThumbnail || item.aiThumbnail || item.image || "";
   fields.newsTitle.value = item.titleEn || (!item.titleHi ? item.title : "") || "";
@@ -2274,8 +2284,9 @@ async function saveNewsItem(event) {
     tag: fields.newsTag.value.trim() || category,
     categoryBadge: fields.newsTag.value.trim() || category,
     category,
-    city: (fields.newsCity && fields.newsCity.value) || inferCity(`${fields.newsTag.value} ${fields.newsTitle.value} ${fields.newsSummary.value}`),
+    city: fields.newsCity.value,
     image: fields.newsImage.value.trim() || fallbackImage,
+    imageCredit: cbField("newsCredit").value.trim(),
     sourceImage: fields.newsImage.value.trim(),
     title: titleInput,
     titleEn: fields.newsTitle.value.trim(),
@@ -2512,7 +2523,7 @@ function previewNewsItem(index) {
     : "";
 
   openPreviewModal({
-    badge: item.categoryBadge || item.tag || item.category || "PREVIEW",
+    credit:item.imageCredit, badge: item.categoryBadge || item.tag || item.category || "PREVIEW",
     image: item.image || "",
     localized: {
       hi: {
@@ -2550,7 +2561,7 @@ function previewNewsItem(index) {
     : "";
 
   openPreviewModal({
-    badge: item.categoryBadge || item.tag || item.category || "PREVIEW",
+    credit:item.imageCredit, badge: item.categoryBadge || item.tag || item.category || "PREVIEW",
     image: item.image || item.optimizedThumbnail || item.aiThumbnail || item.sourceImage || fallbackImage,
     status: item.status || "pending",
     localized: {
@@ -2940,10 +2951,12 @@ function bindEvents() {
   fields.deleteManual?.addEventListener("click", deleteCurrentManualNews);
   fields.pushForm?.addEventListener("submit", sendPushNotification);
   fields.loadSubscribers?.addEventListener("click", loadSubscribers);
-  fields.manualTitleHi?.addEventListener("input", () => {
-    if (!fields.manualId.value) {
-      fields.manualSlug.value = slugifyAdmin(fields.manualTitleHi.value);
-    }
+  fields.manualSlug.addEventListener("input",()=>fields.manualSlug.dataset.custom=fields.manualSlug.value?"edited":"");
+  fields.manualSlug.addEventListener("blur",()=>{
+    if(fields.manualSlug.dataset.custom==="edited")fields.manualSlug.value=editorial.slug(fields.manualSlug.value);
+  });
+  for(const title of [fields.manualTitleHi,fields.manualTitleEn]) title.addEventListener("input",()=>{
+    if(!fields.manualSlug.dataset.custom)fields.manualSlug.value=editorial.slug(fields.manualTitleEn.value.trim()||fields.manualTitleHi.value);
   });
   fields.bulkApprovePending.addEventListener("click", bulkApprovePending);
   fields.closePreview.addEventListener("click", closePreview);
@@ -3120,13 +3133,13 @@ organizeForm('topStory',{
 organizeForm('newsForm',{
  'हिंदी':'.form-grid>label:has(#newsTitleHi,#newsSummaryHi,#newsBodyHi)',
  'English':'.form-grid>label:has(#newsTitle,#newsSummary,#newsBody)',
- 'Photo':'.stock-tools,.thumbnail-tools,.form-grid>label:has(#newsImage,#newsUpload)',
+ 'Photo':'.stock-tools,.thumbnail-tools,.form-grid>label:has(#newsCredit,#newsImage,#newsUpload)',
  'Settings':'.form-grid>label:has(#newsTag,#newsCategory,#newsCity),.inline-checks'
 });
 organizeForm('manualNewsForm',{
  'हिंदी':'.form-grid>label:has(#manualTitleHi,#manualSummaryHi,#manualBodyHi)',
  'English':'.form-grid>label:has(#manualTitleEn,#manualSummaryEn,#manualBodyEn)',
- 'Photo & SEO':'.form-grid>label:has(#manualImage,#manualUpload,#manualSlug,#manualMetaTitle,#manualMetaDescription)',
+ 'Photo & SEO':'.form-grid>label:has(#manualCredit,#manualImage,#manualUpload,#manualSlug,#manualMetaTitle,#manualMetaDescription)',
  'Settings':'.form-grid>label:has(#manualCategory,#manualCity),.inline-checks'
 });
 const adGrid=document.querySelector('#adForm .form-grid');
