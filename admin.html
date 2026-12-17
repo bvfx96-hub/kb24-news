@@ -71,7 +71,7 @@
       </div>
       <div class="admin-actions">
         <button class="primary-btn" id="cb-open" data-superadmin-only type="button">रिपोर्ट और समीक्षा</button><button class="ghost-btn" id="logoutAdmin" type="button"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
-        <details data-superadmin-only class="desk-tools"><summary>More</summary><div>        <a class="ghost-btn" href="/api/editor/export" download>Content Backup</a><button class="ghost-btn" id="historyBtn" type="button">Login History</button><button class="ghost-btn" id="resetAll" type="button" data-superadmin-only><i class="fa-solid fa-rotate-left"></i> Reset</button>
+        <details data-superadmin-only class="desk-tools"><summary>More</summary><div>        <a class="ghost-btn" href="/api/editor/export" download>Content Backup</a><span id="backupNote" role="status"></span><button class="ghost-btn" id="historyBtn" type="button">Login History</button><button class="ghost-btn" id="resetAll" type="button" data-superadmin-only><i class="fa-solid fa-rotate-left"></i> Reset</button>
         <button class="danger-btn" id="clearAllPosts" type="button" data-superadmin-only><i class="fa-solid fa-trash-can"></i> Delete All Posts</button>
 </div></details>
       </div>
@@ -629,6 +629,6 @@
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/desk.js"></script><script src="/report-check.js?v=13"></script><script src="admin.js?v=guard16"></script>
+  <script src="/desk.js"></script><script src="/report-check.js?v=13"></script><script src="admin.js?v=solo25"></script>
 </body>
 </html>

@@ -293,6 +293,7 @@ app.get('/api/editor/export',requireDatabase,async(req,res,next)=>{
   const abort=new AbortController();
   res.on('close',()=>abort.abort());
   try{
+    res.set('Cache-Control','private, no-store');
     res.attachment('comment-baaz-'+new Date().toISOString().slice(0,10)+'.ndjson');
     res.type('application/x-ndjson');
     let count=0;
@@ -1165,18 +1166,15 @@ function splitThumbnailTitle(value, maxLength = 28, maxLines = 4) {
   let line = "";
 
   for (const word of words) {
-    const nextLine = `${line} ${word}`.trim();
-
+    const nextLine = (line+" "+word).trim();
     if (nextLine.length > maxLength && line) {
+      if(lines.length === maxLines-1){
+        line += "…";
+        break;
+      }
       lines.push(line);
       line = word;
-    } else {
-      line = nextLine;
-    }
-
-    if (lines.length === maxLines - 1) {
-      break;
-    }
+    } else line=nextLine;
   }
 
   if (line && lines.length < maxLines) {
@@ -1288,8 +1286,10 @@ function renderThumbnailOverlay(input = {}) {
   };
 }
 
+const thumbnailLogo=svgDataUrl(fs.readFileSync(path.join(__dirname,'assets','Comment_Baaz_Premium.svg')));
 function generateNewsThumbnail(input = {}) {
-  const { dark, accent, light, badgeSvg, titleSvg } = renderThumbnailOverlay(input);
+  const { badgeSvg, titleSvg } = renderThumbnailOverlay(input);
+  const dark="#010a26",accent="#06205f",light="#0f3a96";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${THUMBNAIL_WIDTH}" height="${THUMBNAIL_HEIGHT}" viewBox="0 0 ${THUMBNAIL_WIDTH} ${THUMBNAIL_HEIGHT}">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -1298,16 +1298,18 @@ function generateNewsThumbnail(input = {}) {
       <stop offset="1" stop-color="${light}"/>
     </linearGradient>
     <pattern id="lines" width="48" height="48" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
-      <rect width="16" height="48" fill="rgba(255,255,255,0.1)"/>
+      <rect width="16" height="48" fill="rgba(255,255,255,0.035)"/>
     </pattern>
   </defs>
   <rect width="${THUMBNAIL_WIDTH}" height="${THUMBNAIL_HEIGHT}" fill="url(#bg)"/>
   <rect width="${THUMBNAIL_WIDTH}" height="${THUMBNAIL_HEIGHT}" fill="url(#lines)"/>
+  <rect x="70" y="525" width="155" height="8" rx="4" fill="#ffc414"/>
+  <image href="${thumbnailLogo}" x="935" y="60" width="190" height="190"/>
   ${badgeSvg}
   <text x="70" y="210" fill="#ffffff" opacity="0.75" font-family="Arial, sans-serif" font-size="28" font-weight="700">Comment बाज़</text>
   ${titleSvg}
   <text x="70" y="610" fill="#ffffff" opacity="0.8" font-family="Arial, sans-serif" font-size="25" font-weight="700">हर खबर पर आपकी राय</text>
-  <text x="730" y="610" fill="#ffffff" opacity="0.18" font-family="Arial, sans-serif" font-size="82" font-weight="900">CB NEWS</text>
+
 </svg>`;
 
   return svgDataUrl(svg);
@@ -3472,7 +3474,7 @@ Never write a placeholder about waiting for information.
     feedSourceName: item.feedSourceName
   });
 
-  if(generated.insufficient)return generated;
+  if(generated.insufficient || reportCheck.thinDraft(generated))return {insufficient:true};
   if (generatedArticleLooksCopied(generated, item)) {
     await addAutomationLog("rewrite-guard", "AI output source ke bahut close tha, draft skipped", {
       sourceUrl: item.sourceUrl,
@@ -3509,7 +3511,7 @@ async function saveGeneratedNews(item, article) {
   let articleToSave = article;
 
   if (generatedArticleLooksCopied(articleToSave, item)) {
-    await addAutomationLog("rewrite-guard", "Save se pehle copied-looking AI article block hua, fallback rewrite save hua", {
+    await addAutomationLog("rewrite-guard", "Save se pehle copied-looking AI article block hua, draft skipped", {
       sourceUrl: item.sourceUrl,
       sourceName: item.sourceName,
       title: item.title
@@ -3517,6 +3519,11 @@ async function saveGeneratedNews(item, article) {
     throw new Error("Rewrite too close to source");
   }
 
+  // Recheck after rewriting and before any paid image request.
+  const recentTitle={titleHi:articleToSave.title,createdAt:{$gte:new Date(Date.now()-86400000)}};
+  const prior=await newsCollection.findOne({$or:[recentTitle,...(storyHash?[{storyHash}]:[])]},{projection:{_id:1}})
+    || await manualNewsCollection.findOne(recentTitle,{projection:{_id:1}});
+  if(prior)return {skipped:true,reason:"recent-duplicate",id:String(prior._id)};
   const combinedText = `${item.title} ${item.summary} ${articleToSave.title} ${articleToSave.summary} ${articleToSave.body} ${articleToSave.category}`;
   const detectedCategory = categoryFromValue(articleToSave.category) || categoryFromValue(inferCategory(combinedText));
   const category = detectedCategory?.label || inferCategory(combinedText);
@@ -3860,24 +3867,20 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
           continue;
         }
         if(!article?.body || article.body==="CB_NEEDS_REPORT" || article.title?.includes("समीक्षा बाकी"))throw new Error("Rewrite incomplete or too similar to source");
-        result.generated += 1;
-        updateSourceStat(sourceStats, statName, "generated");
-        await addAutomationLog("generated", `Generated Hindi article: ${article.title}`, {
-          sourceUrl: item.sourceUrl,
-          freshnessScore: item.freshnessScore,
-          runId
-        });
+
         const saved = await saveGeneratedNews(item, article);
 
         if (saved.skipped) {
           result.skipped += 1;
           result.duplicates += 1;
           updateSourceStat(sourceStats, statName, "duplicates");
-          await addAutomationLog("duplicate-skipped", `Exact source duplicate skipped after generation: ${article.title}`, {
+          await addAutomationLog("duplicate-skipped", `Duplicate skipped after generation: ${article.title}`, {
             sourceUrl: item.sourceUrl,
             runId
           });
         } else {
+          updateSourceStat(sourceStats, statName, "generated");
+          result.generated += 1;
           result.created += 1;
           result.pending += 1;
           updateSourceStat(sourceStats, statName, "pending");

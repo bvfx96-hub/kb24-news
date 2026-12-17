@@ -40,9 +40,17 @@ async function photo(dataUrl){
     const img=sharp(input,{animated:format==='gif',failOn:'warning',limitInputPixels:24000000});
     const meta=await img.metadata();
     if(meta.format!==format||(meta.pages||1)>150||(format!=='gif'&&meta.pages>1))throw invalid();
-    const output=await (format==='gif'?img.gif():img.rotate().resize(1600,1600,{fit:'inside',withoutEnlargement:true}).toFormat(format,{quality:90})).toBuffer();
+    let output=await (format==='gif'?img.gif():img.rotate().resize(1600,1600,{fit:'inside',withoutEnlargement:true}).toFormat(format,{quality:90})).toBuffer();
+    let savedFormat=format;
+    if(format!=='gif' && output.length>100*1024){
+      const compact=await img.clone().webp({quality:84,alphaQuality:100}).toBuffer();
+      if(compact.length<output.length*0.9){
+        output=compact;
+        savedFormat='webp';
+      }
+    }
     if(output.length>limit)throw invalid();
-    return {mimeType:'image/'+format,data:output.toString('base64'),size:output.length,filename:crypto.randomUUID()+'.'+format};
+    return {mimeType:'image/'+savedFormat,data:output.toString('base64'),size:output.length,filename:crypto.randomUUID()+'.'+savedFormat};
   }catch{throw invalid()}
 }
 module.exports={allowWrites,totpOK,photo};

@@ -440,6 +440,7 @@ function showPublishResult(item = null) {
 
   fields.publishResult.hidden = false;
   fields.publishResult.innerHTML = publishResultMarkup(item);
+  shareActions(fields.publishResult.querySelector(".publish-result-actions"), item);
 }
 
 function showToast(message, tone = "success", detail = "") {
@@ -573,6 +574,7 @@ function setAccess(isAllowed) {
 
   if (isAllowed) {
     applyRoleAccess();
+    deskStatus(currentAdminUser);
     switchPanel();
     fields.loginError.textContent = "";
     showStatus(isReporter()
@@ -1491,6 +1493,7 @@ function renderManualNews() {
         <button type="button" data-manual-edit="${escapeHTML(item._id)}"><i class="fa-solid fa-pen"></i> Edit</button>
         ${superAdminActions}
       </div>`;
+    shareActions(card.querySelector(".item-actions"),item);
     fields.manualNewsList.appendChild(card);
   });
 }
@@ -2783,6 +2786,7 @@ function renderNewsList() {
     if(status==='pending')extras.querySelector('[data-pending]')?.remove();
     if(status==='published')actions.querySelector('[data-approve]')?.remove();
     if(status==='rejected')actions.querySelector('[data-reject]')?.remove();
+    shareActions(extras,item);
     more.append(extras);row.append(more);
     fields.newsList.appendChild(row);
   });
@@ -3288,5 +3292,98 @@ for(const form of [fields.manualNewsForm,document.getElementById('newsForm')]){
       for(const x of controls())if(typeof data[x.id]==='string')x.value=data[x.id];
       showStatus('कॉपी वापस मिली। जाँचकर Save करें।','success');
     }catch{showStatus('कॉपी नहीं मिल सकी।','error')}
+  };
+}
+
+function deskStatus(user){
+  const menu=document.querySelector('.desk-tools');
+  const note=document.getElementById('backupNote');
+  if(!menu||!note||user?.role!=='superadmin')return;
+  const key='kb24-backup-confirmed';
+  function refresh(){
+    let last=0;
+    try{last=Number(localStorage.getItem(key))}catch{}
+    const due=!last||Date.now()-last>=7*86400000;
+    menu.querySelector('summary').textContent=due?'More • Backup':'More';
+    note.textContent=(user.twoFactor?'2FA चालू':'2FA बंद')+' · '+(due?'इस हफ़्ते कंटेंट बैकअप लें।':'बैकअप की पुष्टि '+new Date(last).toLocaleDateString('hi-IN'));
+  }
+  refresh();
+  const link=menu.querySelector('a[download]');
+  link.onclick=()=>{
+    if(menu.querySelector('[data-confirm-backup]'))return;
+    const done=document.createElement('button');
+    done.type='button';done.className='ghost-btn';done.dataset.confirmBackup='1';
+    done.textContent='डाउनलोड पूरा हुआ';
+    done.onclick=()=>{
+      if(!confirm('क्या फ़ाइल सेव हो गई है और आखिरी लाइन में "complete":true है?'))return;
+      try{localStorage.setItem(key,String(Date.now()));refresh();done.remove()}
+      catch{note.textContent='इस ब्राउज़र में तारीख सेव नहीं हुई।'}
+    };
+    note.after(done);
+  };
+}
+
+async function makeNewsCard(title){
+  const logo=new Image();
+  logo.src='/assets/Comment_Baaz_Premium.svg';
+  await Promise.all([logo.decode(),document.fonts.ready]);
+  const canvas=document.createElement('canvas');
+  canvas.width=1200;canvas.height=675;
+  const c=canvas.getContext('2d');
+  const bg=c.createLinearGradient(0,0,1200,675);
+  bg.addColorStop(0,'#010a26');bg.addColorStop(1,'#0f3a96');
+  c.fillStyle=bg;c.fillRect(0,0,1200,675);
+  c.drawImage(logo,62,40,124,124);
+  c.fillStyle='#ffc414';c.font='bold 44px Arial, sans-serif';
+  c.fillText('Comment बाज़',210,116);
+  c.fillRect(66,193,1060,4);
+  const lines=[];
+  let line='';
+  c.font='bold 56px "Noto Sans Devanagari", sans-serif';
+  for(const word of title.trim().split(/\s+/)){
+    const test=(line+' '+word).trim();
+    if(line&&c.measureText(test).width>1050){lines.push(line);line=word}
+    else line=test;
+  }
+  if(line)lines.push(line);
+  c.fillStyle='white';
+  lines.slice(0,4).forEach((s,i)=>c.fillText(s+(i===3&&lines.length>4?'…':''),66,293+i*78,1060));
+  c.fillStyle='#ffc414';c.font='bold 31px Arial,sans-serif';
+  c.fillText('हर खबर पर आपकी राय',66,615);
+  c.textAlign='right';c.fillText('kb24-news.vercel.app',1132,615);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw Error('PNG unavailable');
+  return new File([blob],'KB24-news.png',{type:'image/png'});
+}
+
+function shareActions(parent,item){
+  if(!parent||item.status!=='published'||!item.articleUrl)return;
+  const title=String(item.titleHi||item.title||item.titleEn||'').trim();
+  if(!title)return;
+  let path;
+  try{path=new URL(item.articleUrl,location.origin).pathname}catch{return}
+  if(!/^\/[a-z0-9_-]+\//i.test(path))return;
+  const text=title+'\nhttps://kb24-news.vercel.app'+path;
+  const wa=document.createElement('a');
+  wa.href='https://wa.me/?text='+encodeURIComponent(text);
+  wa.rel='noopener noreferrer';wa.target='_blank';wa.className='ghost-btn';wa.textContent='WhatsApp लिंक';
+  const btn=document.createElement('button');
+  btn.type='button';btn.className='ghost-btn';btn.textContent='शेयर कार्ड';
+  parent.append(wa,btn);
+  btn.onclick=async()=>{
+    btn.disabled=true;
+    try{
+      const file=await makeNewsCard(title);
+      const link=document.createElement('a');
+      link.className='ghost-btn';link.textContent='PNG सेव करें';link.download=file.name;
+      link.onclick=()=>{const url=URL.createObjectURL(file);link.href=url;setTimeout(()=>URL.revokeObjectURL(url),60000)};
+      btn.replaceWith(link);
+      if(navigator.share&&navigator.canShare?.({files:[file],text})){
+        const send=document.createElement('button');
+        send.type='button';send.className='primary-btn';send.textContent='कार्ड शेयर करें';
+        send.onclick=async()=>{try{await navigator.share({files:[file],text})}catch(e){if(e.name!=='AbortError')showStatus('PNG सेव करके शेयर करें।','error')}};
+        link.after(send);
+      }
+    }catch{btn.disabled=false;showStatus('कार्ड नहीं बना। फिर कोशिश करें।','error')}
   };
 }

@@ -11,6 +11,12 @@
       .match(/[\p{L}\p{M}]+/gu)?.filter(w=>w.length>1&&!/^(?:main|raipur|news|edition|epaper|page|haribhoomi|update|रायपुर|समाचार|खबर|अपडेट|में|का|की|के|से|जुड़ी|और|को|पर|है)$/.test(w)));
     return words.size>=5 && !incomplete(item);
   }
-  if(typeof module!=='undefined')module.exports={incomplete,usableSource};
+  function thinDraft(article){
+    const clean=s=>String(s||'').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\d]+/gu,' ').trim();
+    const body=clean(article.body), title=clean(article.title);
+    if(!title || !body || body===title || body===clean(article.summary))return true;
+    return new Set(body.split(' ')).size<12;
+  }
+  if(typeof module!=='undefined')module.exports={incomplete,usableSource,thinDraft};
   else window.reportCheck={incomplete};
 })();

@@ -55,7 +55,7 @@ function installAccess(app) {
       attempts.delete(ip);
       sessions.delete(id);
       const token = crypto.randomBytes(32).toString("hex");
-      const account = { username, role: admin ? "superadmin" : "reporter", name: admin ? "Super Admin" : "News Reporter" };
+      const account = { username, twoFactor: Boolean(secret), role: admin ? "superadmin" : "reporter", name: admin ? "Super Admin" : "News Reporter" };
       const maxAge = 8 * 3600000;
       sessions.set(token, { user: account, until: now + maxAge });
       res.cookie(cookie, token, { maxAge, httpOnly: true, secure: true, sameSite: "strict", path: "/" });
