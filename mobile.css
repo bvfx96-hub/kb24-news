@@ -86,3 +86,11 @@ body.cb-mobile:not([data-mode=dark]) #mobile .word{color:#06205f}
 #mobile .word b{background:#ffc414;color:#04173f;padding:0 3px;border-radius:3px}
 body.cb-mobile[data-mode=dark]{--bg:#010a26;--bar:#04173f;--line:#304674}
 #mobile .nav{background:#04173f}
+
+body.cb-mobile{overflow-x:clip}
+body.cb-mobile>.cb-newsline{position:sticky;top:0;z-index:90}
+body.cb-mobile .cb-newsline :is(button,strong){flex-shrink:0}
+body.cb-mobile .cb-scroll a{display:flex;align-items:center}
+@media(hover:none){
+ body.cb-mobile .cb-newsline:not(.paused) .cb-window:hover .cb-scroll{animation-play-state:running}
+}

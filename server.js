@@ -392,7 +392,7 @@ app.get("/updates.json",async(req,res)=>{
     for(const n of [...feed].sort((a,b)=>stamp(b)-stamp(a))){
       if(!n.slug||seen.has(n.slug))continue;
       seen.add(n.slug);
-      result.push({title:n.title,titleHi:n.titleHi,titleEn:n.titleEn,url:articlePath(n)});
+      result.push({title:n.title,titleHi:n.titleHi,titleEn:n.titleEn,url:articlePath(n),publishedMs:stamp(n)});
       if(result.length===8)break;
     }
     res.set("Cache-Control","public,max-age=15,s-maxage=20").json(result);

@@ -144,15 +144,30 @@
   }
   applyPause();
   control.onclick=()=>{paused=!paused;applyPause()};
-  let last='',loading=false;
+  const mobile=document.body.classList.contains('cb-mobile');
+  function freshHeadlines(rows,now){
+    const hour=3600000;
+    const recent=rows.filter(row=>row.publishedMs>0 && row.publishedMs<=now && now-row.publishedMs<=12*hour);
+    const latest=recent.filter(row=>now-row.publishedMs<=6*hour);
+    return latest.length?latest:recent;
+  }
+  let last='',loading=false,cache=[],offset=0;
   async function refresh(){
     if (loading || document.hidden || lane.contains(document.activeElement)) return;
     loading=true;
     try{
-      const response=await fetch('/updates.json',{cache:'no-cache'});
-      if(!response.ok)return;
-      const data=await response.json();
-      if(!Array.isArray(data))return;
+      try{
+        const response=await fetch('/updates.json',{cache:'no-cache'});
+        if(response.ok){
+          const rows=await response.json();
+          if(Array.isArray(rows)){
+            cache=rows;
+            const serverTime=Date.parse(response.headers.get('date'));
+            if(Number.isFinite(serverTime))offset=serverTime-Date.now();
+          }
+        }
+      }catch{/* Recheck expiry even when the connection drops. */}
+      const data=mobile?freshHeadlines(cache,Date.now()+offset):cache;
       const signature=JSON.stringify(data);
       if(signature===last)return;
       const group=document.createElement('div');
@@ -164,14 +179,14 @@
         if(link.textContent)group.append(link);
       }
       notify(group.firstElementChild);
-      if(last && paused)return;
+      if(last && paused && !mobile)return;
       last=signature;
       bar.hidden=!group.childElementCount;
       const copy=group.cloneNode(true);
       copy.setAttribute('aria-hidden','true');
       copy.querySelectorAll('a').forEach(a=>a.tabIndex=-1);
       lane.replaceChildren(group,copy);
-      lane.style.animationDuration=Math.max(10,group.scrollWidth/45)+'s';
+      lane.style.animationDuration=Math.max(10,group.scrollWidth/(mobile?38:45))+'s';
     }catch{}finally{loading=false}
   }
   refresh();

@@ -1,6 +1,6 @@
 (()=>{
  const stylesheet=document.createElement('link');
- stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=premium24';
+ stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=fresh34';
  const styled=new Promise(resolve=>stylesheet.addEventListener('load',resolve,{once:true}));
  document.head.append(stylesheet);
  const root=document.createElement('div');root.id='mobile';

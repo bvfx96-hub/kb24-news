@@ -688,12 +688,12 @@
   <script>
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=login32" : "/script.js?v=premium24";
+    entry.src = compactView.matches ? "/mobile.js?v=fresh34" : "/script.js?v=premium24";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
       const headlines=document.createElement('script');
-      headlines.src='/headlines.js?v=premium24';
+      headlines.src='/headlines.js?v=fresh34';
       document.head.append(headlines);
     };
     document.head.appendChild(entry);
