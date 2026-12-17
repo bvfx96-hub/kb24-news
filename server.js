@@ -5733,6 +5733,11 @@ app.post("/api/push/send", requireDatabase, async (req, res, next) => {
 app.get("/api/manual-news", requireDatabase, async (req, res, next) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 300);
+    if(req.query.reporterQueue==="1"){
+      const filter={status:"pending",submittedBy:{$type:"string"}};
+      const rows=await manualNewsCollection.find(filter).sort({createdAt:-1}).limit(50).toArray();
+      return res.json(rows.map(row=>({...serializeNews(row),submittedBy:row.submittedBy})));
+    }
     const news = await manualNewsCollection
       .find(buildNewsQuery(req.query))
       .sort({ featured: -1, trending: -1, breaking: -1, publishedAt: -1, createdAt: -1 })
@@ -5749,6 +5754,10 @@ app.post("/api/manual-news", requireDatabase, async (req, res, next) => {
   try {
     const targetStatus = normalizeText(req.body?.status || "published");
     const news = await normalizeManualNews(req.body || {}, {}, { validatePublish: targetStatus === "published" });
+    if(res.locals.submittedBy){
+      news.submittedBy=res.locals.submittedBy;
+      news.status="pending";news.publishedAt=null;news.scheduledAt=null;
+    }
     const result = await manualNewsCollection.insertOne(news);
     const created = await manualNewsCollection.findOne({ _id: result.insertedId });
 

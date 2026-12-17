@@ -34,6 +34,10 @@
 #adminLoginForm input{width:100%;min-width:0}
 #adminLoginForm .login-error:empty{display:none}
 #marketingTeam summary{color:#082659;background:#fff3c6;border-radius:6px;padding:8px}
+body[data-admin-role=reporter] #manualCms :is(.inline-checks,#deleteManual,.manual-list-toggle,label:has(#manualStatus)){display:none!important}
+#approveManual[hidden],#reporterInbox[hidden]{display:none!important}
+#reporterRows{max-height:70dvh;overflow:auto}
+#inboxCount:not(:empty){background:#ffc414;color:#04173f;border-radius:10px;padding:1px 6px}
 </style>
 <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml"></head>
 <body class="locked">
@@ -43,10 +47,10 @@
       <h1>Comment बाज़</h1>
       <div class="login-modes" role="group" aria-label="लॉगिन चुनें">
         <button type="button" data-login="admin" aria-pressed="true">Admin Login</button>
-        <button type="button" data-login="report" aria-pressed="false">Report Login</button>
+        <button type="button" data-login="report" aria-pressed="false">Reporter Login</button>
       </div>
       <label>
-        <b id="loginIdLabel">Admin / Reporter ID</b>
+        <b id="loginIdLabel">Admin ID</b>
         <input id="loginUsername" type="text" autocomplete="username" required>
       </label>
       <label>
@@ -56,7 +60,7 @@
       <label hidden id="otpLabel">Authenticator code<input id="loginOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
       <p class="login-error" id="loginError"></p>
       <button class="primary-btn" type="submit"><i class="fa-solid fa-lock-open"></i> Open Admin Panel</button>
-      <small class="login-hint">एडमिन या न्यूज़ रिपोर्टर की ID से लॉगिन करें।</small>
+      <small class="login-hint">एडमिन ID से लॉगिन करें।</small>
       <a href="/">Back to website</a>
     </form>
   </section>
@@ -82,10 +86,11 @@
       <a href="#dashboardPanel" data-superadmin-only><i class="fa-solid fa-chart-line"></i> Dashboard</a>
       <a href="#topStory" data-superadmin-only><i class="fa-solid fa-bolt"></i> Top Story</a>
       <a href="#ticker" data-superadmin-only><i class="fa-solid fa-lines-leaning"></i> Breaking Ticker</a>
-      <a href="#newsEditor"><i class="fa-solid fa-newspaper"></i> News Updates</a>
+      <a href="#newsEditor" data-superadmin-only><i class="fa-solid fa-newspaper"></i> News Updates</a>
+      <a href="#reporterInbox" data-superadmin-only><i class="fa-solid fa-inbox"></i> Reporter Inbox <b id="inboxCount"></b></a>
       <a href="#manualCms"><i class="fa-solid fa-pen-to-square"></i> Manual CMS</a>
       <a href="#adManager" data-superadmin-only><i class="fa-solid fa-rectangle-ad"></i> Ad Manager</a>
-      <a href="#reportAccess" data-superadmin-only><i class="fa-solid fa-user-lock"></i> Report Access</a>
+      <a href="#reportAccess" data-superadmin-only><i class="fa-solid fa-user-lock"></i> Reporter Access</a>
       <a href="#siteSettings" data-superadmin-only><i class="fa-solid fa-sliders"></i> Site Settings</a>
       <a href="#notificationPanel" data-superadmin-only><i class="fa-solid fa-bell"></i> Notifications</a>
       <a href="#automationPanel" data-superadmin-only><i class="fa-solid fa-robot"></i> AI Automation</a>
@@ -283,6 +288,7 @@
         <button class="ghost-btn" id="clearAdForm" type="button"><i class="fa-solid fa-plus"></i> New Ad</button>
       </div>
 
+      <details id="marketingReport"><summary>Ad Report · Activate / Deactivate / Delete</summary><div id="marketingList"></div></details>
       <div class="editor-layout compact-editor">
         <form class="news-form" id="adForm">
 <label>क्लाइंट<input id="clientName" maxlength="200"></label><label>शुरू (IST)<input id="startDay" type="date"></label><label>अंतिम दिन (IST)<input id="endDay" type="date"></label><label>कुल फीस ₹<input id="fee" type="number" min="0" step="0.01"></label><label>भुगतान मिला<input id="paid" type="checkbox"></label>
@@ -342,17 +348,21 @@
       </div>
     </section>
     <section class="panel" id="reportAccess" data-superadmin-only hidden>
-      <div class="panel-head"><div><span>Marketing</span><h2>Report Access</h2></div></div>
-      <details id="marketingTeam"><summary>मार्केटिंग ID और पासवर्ड बनाएँ</summary>
+      <div class="panel-head"><div><span>News Desk</span><h2>Reporter Access</h2></div></div>
+      <details id="marketingTeam"><summary>रिपोर्टर ID और पासवर्ड बनाएँ</summary>
       <form id="marketingCreate" method="post" action="/api/marketing-users">
-      <label>Login ID <input name="username" autocomplete="off" required minlength="3" maxlength="40" pattern="[a-z][a-z0-9._\-]{2,39}" placeholder="marketing01"></label>
+      <label>Login ID <input name="username" autocomplete="off" required minlength="3" maxlength="40" pattern="[a-z][a-z0-9._\-]{2,39}" placeholder="reporter01"></label>
       <label>नया पासवर्ड <input type="password" name="password" autocomplete="new-password" required minlength="16" maxlength="128" placeholder="कम से कम 16 अक्षर"></label>
-      <button class="primary-btn">Create Report ID</button></form>
-      <p>हर ID सभी क्लाइंट के विज्ञापन, फीस और रिपोर्ट देख सकती है और विज्ञापन चालू, बंद या डिलीट कर सकती है। पासवर्ड बदलने के लिए ID हटाकर दोबारा बनाएँ।</p>
+      <button class="primary-btn">Create Reporter ID</button></form>
+      <p>रिपोर्टर Manual CMS में खबर लिखकर समीक्षा के लिए भेज सकते हैं। प्रकाशन और विज्ञापन केवल सुपर एडमिन संभालते हैं। पासवर्ड बदलने के लिए ID हटाकर दोबारा बनाएँ।</p>
       <p role="status" id="marketingMessage"></p><div id="marketingUsers"></div></details>
-      <details id="marketingReport"><summary>Ad Report · Activate / Deactivate / Delete</summary><div id="marketingList"></div></details>
+
     </section>
 
+    <section class="panel" id="reporterInbox" data-superadmin-only hidden>
+      <div class="panel-head"><div><span>समीक्षा के लिए आई खबरें</span><h2>Reporter Inbox</h2></div><button type="button" class="ghost-btn" id="reloadInbox">Refresh</button></div>
+      <div class="news-list" id="reporterRows" aria-live="polite"></div>
+    </section>
     <section class="panel" id="manualCms">
       <div class="panel-head">
         <div>
@@ -419,7 +429,7 @@
             <label>Image Caption / Photo Credit<input id="manualCredit" maxlength="200" placeholder="साभार: BCCI या AI सूचना"></label>
             <label class="wide">
               Thumbnail URL
-              <input id="manualImage" type="url" placeholder="/assets/uploads/thumb.jpg">
+              <input id="manualImage" type="text" pattern="https?://.+|/[^/].+|data:image/.+" placeholder="/assets/uploads/thumb.jpg">
             </label>
             <label>
               Upload Thumbnail
@@ -457,8 +467,10 @@
           </div>
           <div class="form-actions">
             <button class="ghost-btn" id="previewManual" type="button"><i class="fa-solid fa-eye"></i> Preview</button>
+
             <button class="ghost-btn" id="deleteManual" type="button"><i class="fa-solid fa-trash"></i> Delete</button>
             <button class="primary-btn" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save Manual News</button>
+            <button class="primary-btn" type="submit" id="approveManual" hidden>Approve &amp; Publish</button>
           </div>
         </form>
         <div class="news-list" id="manualNewsList" aria-live="polite"></div>
@@ -671,6 +683,6 @@
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/editorial.js?v=1"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=report33"></script><script src="admin.js?v=report33"></script>
+  <script src="/editorial.js?v=1"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=news35"></script><script src="admin.js?v=news35"></script>
 </body>
 </html>

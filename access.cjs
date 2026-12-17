@@ -27,7 +27,7 @@ function installAccess(app) {
     if (!read && req.get("X-KJ-Request") !== "panel" &&
         !(req.method === "POST" && ["/push/subscribe", "/news-analytics/click"].includes(path))) return deny();
 
-    if(user?.role==='marketing' && !(path==='/session' && req.method!=='GET')){
+    if(user?.role==='reporter' && entry.version && !(path==='/session' && req.method!=='GET')){
       try{
         if(!await app.locals.marketingActive(user.username,entry.version)){
           sessions.delete(id);
@@ -54,7 +54,7 @@ function installAccess(app) {
       const { username, password } = req.body || {};
       const admin = ["admin", "superadmin"].includes(username);
       const marketing=!admin && username!=="reporter";
-      if(req.body.loginMode && req.body.loginMode!==(marketing?'report':'admin'))
+      if(req.body.loginMode && req.body.loginMode!==(admin?'admin':'report'))
         return res.status(401).json({error:'Login failed'});
       let version;
       if(marketing){
@@ -67,19 +67,17 @@ function installAccess(app) {
           typeof password !== "string" || !crypto.timingSafeEqual(digest(expected), digest(password)))) return deny();
       const secret=marketing?null:admin?process.env.KJ_ADMIN_TOTP_SECRET:process.env.KJ_REPORTER_TOTP_SECRET;
       if(!require('./protection.cjs').totpOK(secret,req.body?.otp,admin?'admin':'reporter'))return res.status(401).json({otp:true,error:'Authenticator code required'});
-      app.locals.recordLogin?.({at:new Date(),role:marketing?'Marketing '+username:admin?'Admin':'Reporter',device:String(req.get('User-Agent')||'').slice(0,180),twoFactor:Boolean(secret)});
+      app.locals.recordLogin?.({at:new Date(),role:marketing?'Reporter '+username:admin?'Admin':'Reporter',device:String(req.get('User-Agent')||'').slice(0,180),twoFactor:Boolean(secret)});
       attempts.delete(ip);
       sessions.delete(id);
       const token = crypto.randomBytes(32).toString("hex");
-      const account = marketing ? {username,role:"marketing",name:"Marketing"} : { username, twoFactor: Boolean(secret), role: admin ? "superadmin" : "reporter", name: admin ? "Super Admin" : "News Reporter" };
+      const account = marketing ? {username,role:"reporter",name:"News Reporter"} : { username, twoFactor: Boolean(secret), role: admin ? "superadmin" : "reporter", name: admin ? "Super Admin" : "News Reporter" };
       const maxAge = 8 * 3600000;
       sessions.set(token, { user: account, version, until: now + maxAge });
       res.cookie(cookie, token, { maxAge, httpOnly: true, secure: true, sameSite: "strict", path: "/" });
       return res.json({ user: account });
     }
     if (user?.role === "superadmin") return next();
-    if(user?.role==='marketing' && ((read&&path==='/marketing/ads') ||
-      (['PATCH','DELETE'].includes(req.method)&&/^\/marketing\/ads\/[a-f0-9]{24}$/.test(path))))return next();
     res.locals.publicReader = true;
     if (read && /^\/(?:taxonomy|site-settings|ads|uploads\/[^/]+|web-story-bookend\/[^/]+|search|news(?:\/(?:search|trending|(?:district|category)\/[^/]+))?)$/.test(path)) {
       if (Object.values(req.query).some(value => typeof value !== "string")) return deny();
@@ -92,7 +90,11 @@ function installAccess(app) {
       if (["/push/subscribe", "/news-analytics/click"].includes(path)) return next();
       if (user?.role === "reporter") {
         if (path === "/uploads") return next();
-        if (["/news", "/manual-news"].includes(path)) {
+        if (path === "/manual-news") {
+          res.locals.submittedBy=user.username;
+          const allowed=['title','titleHi','titleEn','body','bodyHi','bodyEn','summary','summaryHi','summaryEn','category','city','image','sourceImage','imageCredit','metaTitle','metaDescription','slug','language'];
+          req.body=Object.fromEntries(allowed.filter(k=>typeof req.body?.[k]==='string').map(k=>[k,req.body[k]]));
+          if(!req.body.titleHi?.trim()||!req.body.bodyHi?.trim())return res.status(400).json({error:'हेडलाइन और पूरी खबर लिखें।'});
           req.body = { ...req.body, status: "pending", featured: false, trending: false, breaking: false, automated: false };
           return next();
         }

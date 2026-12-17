@@ -24,8 +24,10 @@ function fixture(){
  return {app,ad,people};
 }
 module.exports=fixture;
-if(!process.env.KB24_UI_FIXTURE)test('Marketing account creation, isolation, reports, ad actions and revocation',async t=>{
+if(!process.env.KB24_UI_FIXTURE)test('Reporter submission requires approval, ads stay admin-only, revocation ends sessions',async t=>{
  const {app,ad,people}=fixture();
+ app.post('/api/uploads',(req,res)=>res.sendStatus(201));
+ app.post('/api/manual-news',(req,res)=>res.json({...req.body,by:res.locals.submittedBy}));
  const server=app.listen(0,'127.0.0.1');
  await new Promise(r=>server.once('listening',r));t.after(()=>server.close());
  const admin=process.env.KJ_ADMIN_PASSWORD=randomUUID(),reporter=process.env.KJ_REPORTER_PASSWORD=randomUUID();
@@ -43,14 +45,17 @@ if(!process.env.KB24_UI_FIXTURE)test('Marketing account creation, isolation, rep
  assert.ok(!JSON.stringify(people.get(member.username)).includes(member.password));
  assert.equal((await call(owner,users,'POST',member)).status,409);
  const staff=await login(member);
+ assert.equal((await call(staff,'uploads','POST',{})).status,201);
+ assert.equal((await (await call(staff,'session')).json()).user.role,'reporter');
  for(const url of [users,'studio','editor/export','login-history','admin/dashboard'])assert.equal((await call(staff,url)).status,403);
- for(const url of [users,'news','ads','uploads','admin/clear-posts'])assert.equal((await call(staff,url,'POST',{})).status,403);
- assert.equal((await (await call(staff,list)).json())[0].clicks,7);
- assert.equal((await call(staff,item,'PATCH',{enabled:true,fee:0})).status,400);
- for(const enabled of [false,true]){assert.equal((await call(staff,item,'PATCH',{enabled})).status,204);assert.equal(ad.enabled,enabled)}
- assert.equal((await call(staff,item,'DELETE',{})).status,400);
- assert.equal((await call(staff,item,'DELETE',{confirm:String(ad._id)})).status,204);
- assert.ok(ad.deleted);
+ for(const url of [users,'news','ads','admin/clear-posts'])assert.equal((await call(staff,url,'POST',{})).status,403);
+ for(const [url,m] of [[list,'GET'],[item,'PATCH'],[item,'DELETE'],['manual-news','GET'],['manual-news/123','PUT'],['manual-news/123','DELETE']])assert.equal((await call(staff,url,m)).status,403);
+ const draft=await (await call(staff,'manual-news','POST',{titleHi:'रायपुर',bodyHi:'रिपोर्ट',status:'published',submittedBy:'admin',review:{facts:true},scheduledAt:new Date(),featured:true})).json();
+ assert.equal(draft.status,'pending');assert.equal(draft.by,member.username);
+ assert.equal(draft.featured,false);assert.equal(draft.review,undefined);assert.equal(draft.scheduledAt,undefined);
+ assert.equal((await (await call(owner,list)).json())[0].clicks,7);
+ assert.equal((await call(owner,item,'PATCH',{enabled:false})).status,204);
+ assert.equal((await call(owner,item,'DELETE',{confirm:String(ad._id)})).status,204);
  assert.equal((await call(owner,users+'/'+member.username,'DELETE')).status,204);
  assert.equal((await call(staff,list)).status,401);
 });

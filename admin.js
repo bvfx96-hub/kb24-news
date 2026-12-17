@@ -308,9 +308,13 @@ function applyRoleAccess() {
   }
 
   if (role === "reporter") {
-    if (!["#newsEditor", "#manualCms"].includes(window.location.hash)) {
-      window.location.hash = "newsEditor";
-    }
+    history.replaceState(null,'','#manualCms');
+    cbField('clearManualForm').click();
+    fields.manualBodyHi.required=true;
+    fields.manualBodyHi.minLength=100;
+    fields.manualBodyHi.placeholder="पूरी खबर लिखें (कम से कम 100 अक्षर)";
+    fields.manualNewsForm.querySelector('button[type="submit"]:not(#approveManual)').textContent='समीक्षा के लिए भेजें';
+    cbField('manualCms').querySelector('.panel-head span').textContent='खबर सुपर एडमिन की मंज़ूरी के बाद प्रकाशित होगी';
     activeStatusFilter = "pending";
   }
 
@@ -610,7 +614,7 @@ async function startPanel(method = "GET") {
   document.querySelector("#otpLabel").hidden=true;
   currentAdminUser = result.user;
   fields.loginPassword.value = "";
-  if(currentAdminUser?.role==="marketing")return window.marketingDesk.open(currentAdminUser);
+
   setAccess(Boolean(currentAdminUser));
   if (isSuperAdmin()) {
     loadState();
@@ -1399,7 +1403,8 @@ function clearManualForm() {
   fields.manualTitleEn.value = "";
   fields.manualCategory.value = "";
   fields.manualCity.value = "";
-  fields.manualStatus.value = "draft";
+  fields.manualStatus.value = isReporter()?"pending":"draft";
+  cbField("approveManual").hidden=true;
   fields.manualSlug.value = ""; delete fields.manualSlug.dataset.custom;
   cbField("manualCredit").value="";
   fields.manualImage.value = "";
@@ -1425,6 +1430,7 @@ function fillManualForm(item) {
   fields.manualCategory.value = item.category || "";
   fields.manualCity.value = item.city || "";
   fields.manualStatus.value = item.status || "draft";
+  cbField("approveManual").hidden=!isSuperAdmin()||item.status!=="pending";
   fields.manualSlug.value = item.slug || ""; fields.manualSlug.dataset.custom="1";
   cbField("manualCredit").value=item.imageCredit||"";
   fields.manualImage.value = item.image || "";
@@ -1519,14 +1525,25 @@ async function loadManualNews() {
 async function saveManualNews(event) {
   event.preventDefault();
   try {
+    if(fields.manualUpload.disabled)return showStatus("फोटो अपलोड होने तक रुकें।");
     const uploadedUrl = fields.manualUpload?.files?.[0] ? (await uploadImage(fields.manualUpload.files[0])).url : "";
-    const id = fields.manualId.value;
+    const id = isReporter()?"":fields.manualId.value;
+    const payload=manualPayload(uploadedUrl);
+    if(isSuperAdmin() && event.submitter===cbField('approveManual'))payload.status='published';
     const saved = await apiRequest(id ? `/api/manual-news/${id}` : "/api/manual-news", {
       method: id ? "PUT" : "POST",
-      body: JSON.stringify(manualPayload(uploadedUrl)),
+      body: JSON.stringify(payload),
       loadingMessage: "Manual news save ho raha hai..."
     });
     clearRecovery(fields.manualNewsForm);
+    if(isReporter()){
+      clearManualForm();
+      fields.manualNewsForm.startWriting();
+      showStatus("खबर सुपर एडमिन को भेज दी गई है। मंज़ूरी बाकी है।","success");
+      showToast("समीक्षा के लिए भेजा गया","success",saved.titleHi||saved.title);
+      return;
+    }
+    refreshInbox();
     if ((saved.status || "draft") === "published") {
       showStatus("Manual news published. Homepage priority is active.", "success");
       showToast("Article published successfully", "success", saved.titleHi || saved.title || "");
@@ -2921,9 +2938,9 @@ function bindEvents() {
     const report=mode==="report";
     fields.loginForm.dataset.mode=mode;
     fields.loginForm.querySelectorAll('[data-login]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.login===mode)));
-    cbField('loginIdLabel').textContent=report?'Report ID':'Admin / Reporter ID';
-    fields.loginForm.querySelector('[type=submit]').textContent=report?'Open Ad Report':'Open Admin Panel';
-    fields.loginForm.querySelector('.login-hint').textContent=report?'विज्ञापन रिपोर्ट के लिए एडमिन से मिली मार्केटिंग ID डालें।':'एडमिन या न्यूज़ रिपोर्टर की ID से लॉगिन करें।';
+    cbField('loginIdLabel').textContent=report?'Reporter ID':'Admin ID';
+    fields.loginForm.querySelector('[type=submit]').textContent=report?'Open Manual CMS':'Open Admin Panel';
+    fields.loginForm.querySelector('.login-hint').textContent=report?'खबर भेजने के लिए अपनी रिपोर्टर ID डालें।':'एडमिन ID से लॉगिन करें।';
     fields.loginError.textContent='';
     cbField('otpLabel').hidden=true;
     cbField('loginOtp').value='';
@@ -3178,6 +3195,7 @@ organizeForm('adForm',{
 for(const id of ['manualCms','adManager']){
   const section=document.getElementById(id),form=section.querySelector('.editor-layout form'),list=section.querySelector('.news-list');
   const toggle=document.createElement('button');toggle.className='ghost-btn';
+  if(id==='manualCms')toggle.classList.add('manual-list-toggle');
   section.querySelector('.panel-head').append(toggle);
   const view=listing=>{
     form.hidden=listing;list.hidden=!listing;toggle.textContent=listing?'Editor':'List';
@@ -3206,13 +3224,38 @@ queueFind.oninput=()=>{pageNumber=0;renderNewsList()};
 document.querySelector('#prevPage').onclick=()=>{pageNumber=Math.max(0,pageNumber-1);renderNewsList()};
 document.querySelector('#nextPage').onclick=()=>{pageNumber++;renderNewsList()};
 document.querySelector('#saveNotes').onclick=()=>{syncTicker();saveLocalState('Saved on this device')};
+async function refreshInbox(){
+  if(!isSuperAdmin())return;
+  const list=cbField('reporterRows');
+  try{
+    const rows=await apiRequest('/api/manual-news?reporterQueue=1');
+    cbField('inboxCount').textContent=rows.length?(rows.length===50?'50+':rows.length):'';
+    list.textContent=rows.length?'':'अभी कोई खबर समीक्षा के लिए बाकी नहीं है।';
+    for(const item of rows){
+      const card=document.createElement('article');card.className='news-item';
+      const title=document.createElement('strong');title.textContent=item.titleHi||item.title;
+      const by=document.createElement('p');by.textContent=[item.submittedBy,item.category,formatDateTime(item.createdAt)].filter(Boolean).join(' · ');
+      const edit=document.createElement('button');edit.type='button';edit.className='primary-btn';edit.textContent='समीक्षा करें';
+      edit.onclick=async()=>{
+        if((fields.manualTitleHi.value||fields.manualBodyHi.value)&&!await panelAsk('एडिटर की मौजूदा सामग्री की जगह यह खबर खोलें?'))return;
+        document.querySelector('a[href="#manualCms"]').click();
+        cbField('clearManualForm').click();
+        fillManualForm(item);
+        showStatus('रिपोर्टर • '+item.submittedBy+' | खबर जाँचकर Approve & Publish दबाएँ।');
+      };
+      card.append(title,by,edit);list.append(card);
+    }
+  }catch(e){list.textContent=e.message}
+}
+cbField('reloadInbox').onclick=refreshInbox;
 function switchPanel(){
   if(document.body.classList.contains('locked'))return;
   const links=Array.from(document.querySelectorAll('.admin-sidebar nav a')).filter(a=>!a.hidden);
-  const selected=links.find(a=>a.hash&&a.hash===location.hash)||links.find(a=>a.hash===(isReporter()?'#newsEditor':'#dashboardPanel'));
+  const selected=links.find(a=>a.hash&&a.hash===location.hash)||links.find(a=>a.hash===(isReporter()?'#manualCms':'#dashboardPanel'));
   if(!selected)return;
   picker.replaceChildren(...links.map(a=>new Option(a.textContent.trim(),a.getAttribute('href'))));
   picker.value=selected.hash;
+  if(isSuperAdmin() && ['#reporterInbox','#dashboardPanel'].includes(selected.hash))refreshInbox();
   const reportsOpen=isSuperAdmin() && selected.hash==='#reportAccess';
   cbField('marketingTeam').open=reportsOpen;
   if(!reportsOpen){

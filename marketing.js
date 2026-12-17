@@ -95,7 +95,7 @@ window.marketingDesk=(()=>{
           const row=add(box,'div','','mk-flex');
           add(row,'strong',id);
           button(row,'Revoke',async()=>{
-            if(!await panelAsk(id+' का मार्केटिंग एक्सेस बंद करें?'))return;
+            if(!await panelAsk(id+' का रिपोर्टर एक्सेस बंद करें?'))return;
             await request(team+'/'+encodeURIComponent(id),'DELETE');
             note.textContent='एक्सेस बंद किया गया।';await users();
           },'danger-btn');
@@ -107,22 +107,12 @@ window.marketingDesk=(()=>{
       e.preventDefault();form.querySelector('button').disabled=true;
       try{
         const result=await request(team,'POST',Object.fromEntries(new FormData(form)));
-        note.textContent=result.username+' तैयार है। Report Login से साइन इन करें।';
+        note.textContent=result.username+' तैयार है। Reporter Login से साइन इन करें।';
         await users();
       }catch(e){note.textContent=e.message}
       finally{form.elements.password.value='';form.querySelector('button').disabled=false}
     };
     byId('marketingReport').ontoggle=e=>{if(e.target.open)report(byId('marketingList'),true)};
   }
-  function open(user){
-    document.body.className='mk-body';
-    document.body.replaceChildren();
-    const root=add(document.body,'main','','mk-root');
-    const bar=add(root,'header','','mk-flex');
-    const logo=add(bar,'img','');logo.src='/assets/Comment_Baaz_Premium.svg';logo.width=40;logo.alt='Comment बाज़';
-    add(bar,'strong','Ad Report · '+user.username);
-    button(bar,'Logout',async()=>{await request('/api/session','DELETE');location.replace('/admin')});
-    report(add(root,'section',''));
-  }
-  return {setup,open};
+  return {setup};
 })();
