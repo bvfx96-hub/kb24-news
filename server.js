@@ -363,10 +363,12 @@ app.use((req, res, next) => {
 // A Vercel reader can use the existing Render feed without database credentials.
 // Forward only published content, never requests, credentials or administrative writes.
 const remoteReader = Boolean(process.env.VERCEL && !process.env.MONGODB_URI);
-let publicFeed, lastGoodFeed;
-async function renderFeed(){
-  if(publicFeed?.until>Date.now())return publicFeed.promise;
-  const promise=fetch(KB24_API_ORIGIN + "/api/news?status=published&limit=60",{
+// Keep the mobile chronological feed independent of the featured feed, including during outages.
+const feedCaches = { recent: {}, featured: {} };
+async function renderFeed(recent = false){
+  const cache = recent ? feedCaches.recent : feedCaches.featured;
+  if(cache.current?.until>Date.now())return cache.current.promise;
+  const promise=fetch(KB24_API_ORIGIN + "/api/news?status=published&limit=60" + (recent ? "&recent=1" : ""),{
     signal:AbortSignal.timeout(10000)
   }).then(async r=>{
     if(!r.ok)throw Error("News feed unavailable");
@@ -377,14 +379,14 @@ async function renderFeed(){
         const {reviewNotes,review,translationError,...article}=n;
         return studio.publicArticle(article);
       });
-    lastGoodFeed={rows,until:Date.now()+300000};
+    cache.lastGood={rows,until:Date.now()+300000};
     return rows;
   }).catch(err=>{
-    publicFeed=null;
-    if(lastGoodFeed?.until>Date.now())return lastGoodFeed.rows;
+    cache.current=null;
+    if(cache.lastGood?.until>Date.now())return cache.lastGood.rows;
     throw err;
   });
-  publicFeed={promise,until:Date.now()+30000};
+  cache.current={promise,until:Date.now()+30000};
   return promise;
 }
 
@@ -395,7 +397,7 @@ app.get("/updates.json",async(req,res)=>{
       title:1,titleHi:1,titleEn:1,slug:1,category:1,categorySlug:1,city:1,publishedAt:1,createdAt:1
     }}).sort({publishedAt:-1,createdAt:-1}).limit(mixed?60:12).toArray();
     if(!remoteReader && !mongoReady)await connectToMongo();
-    const feed=remoteReader?await renderFeed():(await Promise.all([recent(newsCollection),recent(manualNewsCollection)])).flat();
+    const feed=remoteReader?await renderFeed(true):(await Promise.all([recent(newsCollection),recent(manualNewsCollection)])).flat();
     const seen=new Set();
     const stamp=n=>Date.parse(n.publishedAt||n.createdAt)||0;
     const result=[];
@@ -423,7 +425,7 @@ async function publicSettings(device){
 }
 if(remoteReader){
   const fromFeed=fn=>async(req,res,next)=>{
-    try{await fn(await renderFeed(),req,res,next)}
+    try{await fn(await renderFeed(req.path === "/api/news" && normalizeBoolean(req.query.recent)),req,res,next)}
     catch{res.status(503).send("समाचार सेवा अभी उपलब्ध नहीं है।")}
   };
   const search=(items,q)=>items.filter(n=>[n.title,n.titleHi,n.titleEn,n.summary,n.body].join(" ").toLowerCase().includes(String(q||"").toLowerCase()));
