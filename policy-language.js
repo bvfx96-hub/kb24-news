@@ -312,7 +312,7 @@
     switcher.innerHTML = '<button type="button" data-lang="hi">\u0939\u093f\u0902\u0926\u0940</button><button type="button" data-lang="en">English</button>';
     const header = document.querySelector(".policy-header");
     if (header) {
-      header.insertAdjacentElement("afterend", switcher);
+      header.append(switcher);
     } else {
       document.body.insertBefore(switcher, document.body.firstChild);
     }

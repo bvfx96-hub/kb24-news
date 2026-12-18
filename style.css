@@ -4726,3 +4726,19 @@ a.cb-brand img,.site-header a.cb-brand img{width:58px;height:58px;object-fit:con
 }
 :is(.ad-slot,.portal-side-ad,#sponsor):has(ins[data-cb-unit]:not([data-ad-status="filled"])):not(:has(img)) small,
 ins[data-cb-unit][data-ad-status="unfilled"]{display:none!important}
+.portal-site-header > .portal-language-switch{grid-column:-2;justify-self:end}
+.portal-site-header .portal-brand,.portal-site-header .portal-brand div{min-width:0}
+.portal-site-header .portal-brand span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.policy-header .policy-language-switch{order:2;margin:0;flex:none;width:auto}
+@media(max-width:680px){
+ .portal-page .portal-site-header{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:6px 9px}
+ .portal-page .portal-main-nav{grid-column:1/-1;min-width:0}
+ .portal-page .portal-language-switch{grid-area:1/2;margin:0;width:auto}
+ .portal-page .portal-brand strong{font-size:14px}
+ .portal-page .portal-brand span{font-size:10px}
+ .portal-page .portal-language-switch button,.policy-header .policy-language-switch button{padding:6px;font-size:12px;width:auto}
+ .policy-header{flex-wrap:wrap}
+ .policy-header .policy-language-switch{order:0;margin-left:auto}
+ .policy-header a{order:1}
+}
+html[lang="hi"] .policy-page main section[lang="en"],html[lang="en"] .policy-page main section[lang="hi"]{display:none}

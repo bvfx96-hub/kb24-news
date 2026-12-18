@@ -94,3 +94,11 @@ body.cb-mobile .cb-scroll a{display:flex;align-items:center}
 @media(hover:none){
  body.cb-mobile .cb-newsline:not(.paused) .cb-window:hover .cb-scroll{animation-play-state:running}
 }
+#mobile .mast-lang{display:flex;flex:none;padding:2px;background:white;border:1px solid #ccd6e4;border-radius:8px}
+#mobile .mast-lang a{display:grid;place-items:center;padding:0 6px;min-height:32px;color:#08215b;font-size:12px;font-weight:700;border-radius:5px}
+#mobile .mast-lang a.active{background:#08215b;color:white}
+@media(max-width:380px){#mobile .mast button{width:32px}#mobile .word small{display:none}#mobile .word strong{font-size:14px}}
+@media(max-width:344px){#mobile .word{display:none}}
+#mobile .identity{min-width:0}
+#mobile .word{white-space:nowrap;overflow:hidden}
+@media(max-width:410px){#mobile .mast button{width:32px}#mobile .word strong{font-size:14px}#mobile .word small{font-size:9px}#mobile .word small:before,#mobile .word small:after{display:none}}

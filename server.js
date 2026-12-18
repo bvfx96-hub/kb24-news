@@ -2137,7 +2137,7 @@ async function requireDatabase(req, res, next) {
   <meta name="google" content="notranslate">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>Loading News | Comment बाज़</title>
-  <link rel="stylesheet" href="/style.css?v=article42">
+  <link rel="stylesheet" href="/style.css?v=article43">
 </head>
 <body class="article-page">
   <main class="portal-shell">
@@ -4608,6 +4608,14 @@ function districtNavLabel(district, language = "hi") {
   return district.label;
 }
 
+function topLanguages(req, language) {
+  const params = new URLSearchParams(req.originalUrl.split("?")[1] || "");
+  return `<div class="portal-language-switch" aria-label="Language">${["hi","en"].map(lang => {
+    params.set("lang",lang);
+    return `<a class="${language === lang ? "active" : ""}" href="?${escapeHTML(params.toString())}">${lang === "hi" ? "हिंदी" : "English"}</a>`;
+  }).join("")}</div>`;
+}
+
 function portalHeaderNav(language = "hi", activeDistrictSlug = "") {
   const activeSlug = normalizeText(activeDistrictSlug);
   const topDistricts = TOP_DISTRICT_NAV_SLUGS
@@ -4888,7 +4896,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <meta name="twitter:image" content="${escapeHTML(articleBanner)}">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/Comment_Baaz_Premium.svg">
-  <link rel="stylesheet" href="/style.css?v=article42">
+  <link rel="stylesheet" href="/style.css?v=article43">
   <script type="application/ld+json">${renderNewsSchema(article, related, req)}</script>
   <script type="application/ld+json">${renderBreadcrumbSchema(news, req, language)}</script>
 </head>
@@ -4990,13 +4998,14 @@ function renderSearchPage(results, query, req) {
   <meta property="og:title" content="${escapeHTML(title)}">
   <meta property="og:description" content="${escapeHTML(description)}">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=article42">
+  <link rel="stylesheet" href="/style.css?v=article43">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SearchResultsPage","name":${JSON.stringify(title)},"description":${JSON.stringify(description)}}</script>
 </head>
 <body class="article-page">
   <header class="portal-site-header">
     <a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>हर खबर पर आपकी राय</span></div></a>
     ${portalHeaderNav(language, "")}
+    ${topLanguages(req,language)}
   </header>
   <main class="search-shell">
     <form class="portal-search-form" action="/search" method="get">
@@ -5123,20 +5132,17 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <meta property="og:url" content="${escapeHTML(canonical)}">
   <meta property="og:image" content="${escapeHTML(publicBaseUrl(req))}/assets/Comment_Baaz_Premium.svg">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=article42">
+  <link rel="stylesheet" href="/style.css?v=article43">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":${JSON.stringify(title)},"description":${JSON.stringify(routeDescription)},"url":${JSON.stringify(canonical)}}</script>
 </head>
 <body class="article-page">
   <header class="portal-site-header">
     <a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>${ui.brandTagline}</span></div></a>
     ${portalHeaderNav(language, activeDistrictSlug)}
+    ${topLanguages(req,language)}
   </header>
   ${slots.header?.trim() ? `<div class="ad-slot top-banner-ad article-top-ad adsense-ready">${slots.header}</div>` : ""}
   <main class="portal-shell">
-    <div class="portal-language-switch category-language-switch" aria-label="Page language">
-      <a class="${language === "hi" ? "active" : ""}" href="${escapeHTML(route.path)}?lang=hi">हिंदी</a>
-      <a class="${language === "en" ? "active" : ""}" href="${escapeHTML(route.path)}?lang=en">English</a>
-    </div>
     <section class="portal-layout">
       <div>
         <div class="section-title"><span></span><strong>${escapeHTML(routeTitle)}</strong></div>
@@ -5234,10 +5240,10 @@ function renderWebStoriesIndex(news, req) {
   <meta name="description" content="Mobile-first Web Stories from Comment बाज़.">
   <link rel="canonical" href="${publicBaseUrl(req)}/web-stories">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=article42">
+  <link rel="stylesheet" href="/style.css?v=article43">
 </head>
 <body class="article-page">
-  <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a></header>
+  <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a>${topLanguages(req,language)}</header>
   <main class="web-stories-shell"><h1>Web Stories</h1><div class="web-story-grid">${cards || "<p>No published stories yet.</p>"}</div></main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
 <script defer src="/reader.js?v=42"></script></body>
@@ -5958,9 +5964,10 @@ app.get("/district/:slug", requireDatabase, (req, res, next) => {
 });
 
 app.get("/authors/comment-baaj", (req, res) => {
+  const language=requestedLanguage(req);
   const base=publicBaseUrl(req), canonical=`${base}/authors/comment-baaj`;
   const schema={"@context":"https://schema.org","@type":"ProfilePage",mainEntity:{"@type":"Organization",name:"Comment बाज़ Desk",url:canonical,logo:`${base}/assets/Comment_Baaz_Premium.svg`,parentOrganization:{"@type":"NewsMediaOrganization",name:"Comment बाज़",url:`${base}/`},areaServed:{"@type":"State",name:"Chhattisgarh"}}};
-  res.type("html").send(`<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(canonical)}"><link rel="stylesheet" href="/style.css?v=article42"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a></header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
+  res.type("html").send(`<!DOCTYPE html><html lang="${language}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(canonical)}"><link rel="stylesheet" href="/style.css?v=article43"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a>${topLanguages(req,language)}</header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">${language==="en"?"We publish local news, government updates and public notices from Chhattisgarh.":"यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।"}</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
 });
 
 const STATIC_PAGE_ROUTES = {
@@ -6711,7 +6718,7 @@ app.use((req, res) => {
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>Page Not Found | Comment बाज़</title>
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=article42">
+  <link rel="stylesheet" href="/style.css?v=article43">
 </head>
 <body class="article-page">
   <main class="portal-shell">
