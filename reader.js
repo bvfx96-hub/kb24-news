@@ -145,6 +145,30 @@
   }
 })();
 
+// Copy-link share button.
+(()=>{
+  const isEnglish=document.documentElement.lang==='en';
+  document.addEventListener('click',async e=>{
+    const button=e.target.closest('[data-copy-link]');
+    if(!button)return;
+    const url=button.dataset.copyLink;
+    const original=button.textContent;
+    try{
+      if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(url);
+      else{
+        const input=document.createElement('textarea');
+        input.value=url;input.style.position='fixed';input.style.opacity='0';
+        document.body.append(input);input.select();document.execCommand('copy');input.remove();
+      }
+      button.textContent=isEnglish?'Copied!':'लिंक कॉपी हो गया';
+      button.classList.add('is-copied');
+    }catch{
+      button.textContent=isEnglish?'Copy failed':'कॉपी नहीं हो पाया';
+    }
+    window.setTimeout(()=>{button.textContent=original;button.classList.remove('is-copied')},2500);
+  });
+})();
+
 // A failed banner should never leave an empty frame over the news.
 (()=>{
   function discard(img){

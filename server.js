@@ -4944,7 +4944,8 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const url = articleUrl(news, req);
   const categoryUrl = landingPageForNews(news);
   const shareText = encodeURIComponent(article.title);
-  const shareUrl = encodeURIComponent(editionUrl(url,req));
+  const rawShareUrl = editionUrl(url, req);
+  const shareUrl = encodeURIComponent(rawShareUrl);
   const sourceName = news.sourceCredit || news.sourceName || news.feedSourceName || "Comment बाज़";
   const authorName = articleByline(news);
   const publishedAt = news.publishedAt || news.sourcePublishedAt || news.createdAt;
@@ -5081,6 +5082,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
         <a href="https://www.facebook.com/sharer/sharer.php?u=${shareUrl}" target="_blank" rel="noopener">Facebook</a>
         <a href="https://twitter.com/intent/tweet?url=${shareUrl}&text=${shareText}" target="_blank" rel="noopener">X</a>
         <a href="https://api.whatsapp.com/send?text=${shareText}%20${shareUrl}" target="_blank" rel="noopener">WhatsApp</a>
+        <button type="button" class="share-copy-link" data-copy-link="${escapeHTML(rawShareUrl)}">${language === "hi" ? "लिंक कॉपी करें" : "Copy link"}</button>
       </div>
       <div class="article-body">${paragraphs}</div>
       ${/^https?:\/\//i.test(news.sourceUrl||"") ? `<p><a href="${escapeHTML(news.sourceUrl)}" rel="noopener" target="_blank">मूल स्रोत पढ़ें</a></p>` : ""}
