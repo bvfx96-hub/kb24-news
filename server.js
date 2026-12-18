@@ -489,7 +489,16 @@ app.get("/", async (req, res, next) => {
   }
 });
 app.get(["/index", "/index.html"], (req, res) => res.redirect(301, "/" + (req.query.lang === "en" ? "?lang=en" : "")));
-app.get("/admin.html", (req, res) => res.redirect(302, "/admin"));
+// Keep old admin bookmarks working without forwarding credentials or arbitrary query parameters.
+app.get(["/admin", "/admin.html"], (req, res, next) => {
+  const target = "/admin" + (req.query.login === "report" ? "?login=report" : "");
+  const host = (req.get("host") || "").split(":")[0].toLowerCase();
+  if (["kj24-news.onrender.com","kb24-news.vercel.app","commentbaaz.com"].includes(host)) {
+    return res.redirect(302, "https://www.commentbaaz.com" + target);
+  }
+  if (req.path !== "/admin") return res.redirect(302, target);
+  next();
+});
 app.get("/:legacy.html", (req, res, next) => {
   const slug = req.params.legacy;
   const district = districtRoutePath(slug);
