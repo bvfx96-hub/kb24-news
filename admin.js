@@ -488,29 +488,6 @@ function showToast(message, tone = "success", detail = "") {
   const toast = document.createElement("article");
   toast.className = `admin-toast ${tone}`;
   toast.innerHTML = `
-    <span class="admin-toast-icon" aria-hidden="true">${tone === "success" ? "✓" : "!"}</span>
-    <div>
-      <strong>${escapeHTML(message)}</strong>
-      ${detail ? `<p>${escapeHTML(detail)}</p>` : ""}
-    </div>
-  `;
-  fields.adminToastStack.appendChild(toast);
-
-  requestAnimationFrame(() => toast.classList.add("visible"));
-  window.setTimeout(() => {
-    toast.classList.remove("visible");
-    window.setTimeout(() => toast.remove(), 220);
-  }, 3200);
-}
-
-function showToast(message, tone = "success", detail = "") {
-  if (!fields.adminToastStack) {
-    return;
-  }
-
-  const toast = document.createElement("article");
-  toast.className = `admin-toast ${tone}`;
-  toast.innerHTML = `
     <span class="admin-toast-icon" aria-hidden="true">${tone === "success" ? "\u2713" : "!"}</span>
     <div>
       <strong>${escapeHTML(message)}</strong>
@@ -747,26 +724,6 @@ function statusToneFromMessage(message) {
   }
 
   return "success";
-}
-
-function showStatus(message, tone = "") {
-  const text = friendlyErrorMessage(message);
-  const nextTone = tone || statusToneFromMessage(text);
-
-  if (fields.statusLine) {
-    fields.statusLine.dataset.tone = nextTone;
-  }
-
-  if (fields.statusLineText) {
-    fields.statusLineText.textContent = text;
-  } else if (fields.statusLine) {
-    fields.statusLine.textContent = text;
-  }
-
-  const icon = fields.statusLine?.querySelector(".status-line-icon");
-  if (icon) {
-    icon.textContent = nextTone === "success" ? "✓" : nextTone === "working" ? "…" : "!";
-  }
 }
 
 function showStatus(message, tone = "") {
@@ -2572,43 +2529,6 @@ function previewNewsItem(index) {
     return;
   }
 
-  const sourceLine = item.sourceName
-    ? `${escapeHTML(item.sourceName)}${item.sourcePublishedAt ? ` - ${escapeHTML(formatDateTime(item.sourcePublishedAt))}` : ""}`
-    : "";
-
-  openPreviewModal({
-    credit:item.imageCredit, badge: item.categoryBadge || item.tag || item.category || "PREVIEW",
-    image: item.image || "",
-    localized: {
-      hi: {
-        title: item.titleHi || item.title || "Untitled news",
-        summary: item.summaryHi || item.summary || "",
-        bodyHtml: `
-          ${sourceLine ? `<strong>स्रोत</strong><p>${sourceLine}</p>` : ""}
-          <strong>हिंदी कॉपी</strong>
-          <p>${escapeHTML(item.bodyHi || item.summaryHi || item.titleHi || "Hindi copy will auto-fill after save when OpenAI quota is available.")}</p>
-        `
-      },
-      en: {
-        title: item.titleEn || "Untitled news",
-        summary: item.summaryEn || "",
-        bodyHtml: `
-          ${sourceLine ? `<strong>Source</strong><p>${sourceLine}</p>` : ""}
-          <strong>English Copy</strong>
-          <p>${escapeHTML(item.bodyEn || item.summaryEn || item.titleEn || "English translation is being prepared.")}</p>
-        `
-      }
-    }
-  });
-}
-
-function previewNewsItem(index) {
-  const item = state.news[index];
-
-  if (!item) {
-    return;
-  }
-
   const meta = previewMetaMarkup(item);
   const sourceLine = item.sourceName
     ? `${escapeHTML(item.sourceName)}${item.sourcePublishedAt ? ` - ${escapeHTML(formatDateTime(item.sourcePublishedAt))}` : ""}`
@@ -3317,7 +3237,6 @@ document.querySelector('.admin-sidebar nav').onclick=e=>{
   const link=e.target.closest('a');
   if(link?.hash){e.preventDefault();history.pushState(null,'',link.hash);switchPanel()}
 };
-
 
 populateCmsTaxonomy();
 setupTaxonomy("manual");setupTaxonomy("news");

@@ -492,7 +492,7 @@ app.get("/:legacy.html", (req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|marketing|highlights|editorial|portal-news|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|marketing|highlights|editorial|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
     return publicFiles(req, res, next);
   }
   next();

@@ -204,124 +204,6 @@ const CLEAN_HI_LABELS = {
   "Latest News": "ताजा खबरें"
 };
 
-function looksCorruptHindi(value) {
-  return /à|Â|Ã|�|ð|Ø/.test(String(value || ""));
-}
-
-function getHindiText(en, hi) {
-  const english = String(en || "").trim();
-  const hindi = String(hi || "").trim();
-
-  if (CLEAN_HI_LABELS[english]) {
-    return CLEAN_HI_LABELS[english];
-  }
-
-  if (UI_HI_LABELS[english] && !looksCorruptHindi(UI_HI_LABELS[english])) {
-    return UI_HI_LABELS[english];
-  }
-
-  if (HINDI_TEXT_BY_EN[english] && !looksCorruptHindi(HINDI_TEXT_BY_EN[english])) {
-    return HINDI_TEXT_BY_EN[english];
-  }
-
-  if (hindi && !looksCorruptHindi(hindi)) {
-    return hindi;
-  }
-
-  return english;
-}
-
-function getLocalizedText(en, hi, language) {
-  return language === "hi" ? getHindiText(en, hi) : String(en || "").trim();
-}
-
-function applyUiLanguage(language) {
-  const selector = ".tag, .section-title strong, .menu-links a, .menu-district-menu summary, .quick-links a, .portal-main-nav a, .footer a, .footer h3, .footer p, .footer-links a, .footer-links strong, .copyright";
-
-  document.querySelectorAll(selector).forEach((node) => {
-    const original = node.dataset.autoEn || node.dataset.en || node.textContent.trim();
-
-    if (!node.dataset.autoEn) {
-      node.dataset.autoEn = original;
-    }
-
-    node.textContent = language === "hi" ? (UI_HI_LABELS[original] || getHindiText(original, node.dataset.hi)) : original;
-  });
-}
-
-function repairMojibakeText(value) {
-  const text = String(value || "").trim();
-
-  if (!text || !/[àÂÃï¿½â]/.test(text)) {
-    return text;
-  }
-
-  try {
-    const percentEncoded = Array.from(text).map((char) => {
-      const code = char.charCodeAt(0);
-      return code <= 0xff ? `%${code.toString(16).padStart(2, "0")}` : encodeURIComponent(char);
-    }).join("");
-
-    return decodeURIComponent(percentEncoded);
-  } catch (error) {
-    return text;
-  }
-}
-
-function looksCorruptHindi(value) {
-  return /à|Ã‚|Ãƒ|ï¿½|ð|Ã˜|à¤|â€™|°|©/.test(String(value || ""));
-}
-
-function normalizeDisplayText(value) {
-  const text = String(value || "").trim();
-  return looksCorruptHindi(text) ? repairMojibakeText(text) : text;
-}
-
-function getHindiText(en, hi) {
-  const english = normalizeDisplayText(en);
-  const hindi = normalizeDisplayText(hi);
-
-  if (CLEAN_HI_LABELS[english]) {
-    return normalizeDisplayText(CLEAN_HI_LABELS[english]);
-  }
-
-  if (UI_HI_LABELS[english]) {
-    return normalizeDisplayText(UI_HI_LABELS[english]);
-  }
-
-  if (HINDI_TEXT_BY_EN[english]) {
-    return normalizeDisplayText(HINDI_TEXT_BY_EN[english]);
-  }
-
-  if (hindi) {
-    return hindi;
-  }
-
-  return english;
-}
-
-function getLocalizedText(en, hi, language) {
-  return language === "hi" ? getHindiText(en, hi) : normalizeDisplayText(en);
-}
-
-function applyUiLanguage(language) {
-  const selector = ".tag, .section-title strong, .menu-links a, .menu-district-menu summary, .quick-links a, .portal-main-nav a, .footer a, .footer h3, .footer p, .footer-links a, .footer-links strong";
-
-  document.querySelectorAll(selector).forEach((node) => {
-    const original = normalizeDisplayText(node.dataset.autoEn || node.dataset.en || node.textContent.trim());
-
-    if (!node.dataset.autoEn) {
-      node.dataset.autoEn = original;
-    }
-
-    node.textContent = language === "hi" ? getHindiText(original, node.dataset.hi) : original;
-  });
-
-  document.querySelectorAll("[data-en]").forEach((node) => {
-    node.dataset.en = normalizeDisplayText(node.dataset.en);
-  });
-}
-
 const topStories = [];
 
 function readAdminData() {
@@ -491,18 +373,6 @@ function normalizeApiNewsItem(item = {}) {
   };
 }
 
-function newsPageLink(item = {}, mode = "article") {
-  if (mode === "district") {
-    return safeSitePath(item.districtPage) || safeSitePath(item.categoryPage) || (item.districtSlug ? `/district/${item.districtSlug}` : (item.categorySlug ? `/category/${item.categorySlug}` : "/category/breaking"));
-  }
-
-  if (mode === "category") {
-    return safeSitePath(item.categoryPage) || (item.categorySlug ? `/category/${item.categorySlug}` : "/category/breaking");
-  }
-
-  return safeSitePath(item.articleUrl) || safeSitePath(item.categoryPage) || (item.categorySlug ? `/category/${item.categorySlug}` : "/category/breaking");
-}
-
 function articleHref(item = {}, mode = "article") {
   const base = newsPageLink(item, mode);
   if (!base) {
@@ -582,87 +452,6 @@ function renderHomepageEmptyState() {
 
 }
 
-function applyNewsToCard(card, item, options = {}) {
-  if (!card || !item) {
-    return;
-  }
-
-  const mode = options.mode || "article";
-  const titleEn = localizedNewsField(item, "title", "en") || localizedNewsField(item, "title", "hi") || item.title || "News update";
-  const titleHi = localizedNewsField(item, "title", "hi") || titleEn;
-  const summaryEn = localizedNewsField(item, "summary", "en") || localizedNewsField(item, "body", "en") || titleEn;
-  const summaryHi = localizedNewsField(item, "summary", "hi") || localizedNewsField(item, "body", "hi") || titleHi;
-  const bodyEn = localizedNewsField(item, "body", "en") || summaryEn;
-  const bodyHi = localizedNewsField(item, "body", "hi") || summaryHi;
-  const image = item.image || FALLBACK_NEWS_IMAGE;
-  const tagBase = String(item.categoryBadge || item.category || item.city || "NEWS").trim();
-  const tagTextEn = normalizeDisplayText(tagBase).toUpperCase();
-  const tagTextHi = getHindiText(tagBase, tagBase);
-  const pageLink = newsPageLink(item, mode);
-
-  card.dataset.newsTitle = titleEn;
-  card.dataset.newsHiTitle = titleHi;
-  card.dataset.newsBody = bodyEn;
-  card.dataset.newsHiBody = bodyHi;
-  card.dataset.articleUrl = mode === "article" ? (safeSitePath(item.articleUrl) || pageLink) : "";
-  card.dataset.pageLink = pageLink;
-  card.dataset.city = item.city || "";
-  card.dataset.category = item.category || "";
-
-  const imageNode = card.querySelector("img");
-  if (imageNode) {
-    imageNode.src = image;
-    imageNode.alt = titleEn;
-  }
-
-  if (card.classList.contains("district-card")) {
-    card.style.background = `linear-gradient(135deg, rgba(20, 22, 26, 0.88), rgba(167, 12, 21, 0.86)), url("${image}") center/cover`;
-  }
-
-  const tagNode = card.querySelector(".tag");
-  if (tagNode) {
-    tagNode.dataset.en = tagTextEn;
-    tagNode.dataset.hi = tagTextHi;
-    tagNode.textContent = getLocalizedText(tagTextEn, tagTextHi, currentLanguage);
-  }
-
-  const titleNode = card.querySelector("h1, h2, h3");
-  const districtNameEn = item.city
-    ? `${item.city}`.replace(/(^\w)/, (char) => char.toUpperCase())
-    : item.category || "";
-  const districtNameHi = getHindiText(districtNameEn, districtNameEn);
-  if (titleNode) {
-    const cardTitleEn = card.classList.contains("district-card") && districtNameEn ? districtNameEn : titleEn;
-    const cardTitleHi = card.classList.contains("district-card") && districtNameHi ? districtNameHi : titleHi;
-    titleNode.dataset.en = cardTitleEn;
-    titleNode.dataset.hi = cardTitleHi;
-    titleNode.textContent = getLocalizedText(cardTitleEn, cardTitleHi, currentLanguage);
-  }
-
-  const summaryNode = card.querySelector(".card-body p, p");
-  if (summaryNode) {
-    const cardSummaryEn = card.classList.contains("district-card") || card.closest(".mini-news-grid") ? titleEn : summaryEn;
-    const cardSummaryHi = card.classList.contains("district-card") || card.closest(".mini-news-grid") ? titleHi : summaryHi;
-    summaryNode.dataset.en = cardSummaryEn;
-    summaryNode.dataset.hi = cardSummaryHi;
-    summaryNode.textContent = getLocalizedText(cardSummaryEn, cardSummaryHi, currentLanguage);
-  }
-
-  const actionNode = card.querySelector(".read-btn, .visit-btn, button");
-  const actionEn = options.buttonEn || (mode === "category" ? "Visit Page" : "Read Full News");
-  const actionHi = options.buttonHi || (mode === "category" ? "पेज देखें" : "पूरी खबर पढ़ें");
-
-  if (actionNode) {
-    actionNode.dataset.en = actionEn;
-    actionNode.dataset.hi = actionHi;
-    actionNode.textContent = getLocalizedText(actionEn, actionHi, currentLanguage);
-
-    if (actionNode.tagName === "A") {
-      actionNode.href = articleHref(item, mode);
-    }
-  }
-}
-
 function refreshHomepageTicker(items = []) {
   const track = document.querySelector(".flash-track");
 
@@ -694,87 +483,6 @@ function updateHomepageSeo(item = {}) {
   document.querySelector('meta[property="og:description"]')?.setAttribute("content", summary || "Latest Chhattisgarh news on Comment बाज़.");
   document.querySelector('meta[property="og:image"]')?.setAttribute("content", image);
   document.querySelector('link[rel="canonical"]')?.setAttribute("href", `${window.location.origin}/index.html`);
-}
-
-function hydrateHomepageSections(news = []) {
-  const published = Array.isArray(news)
-    ? news.filter((item) => !item.status || item.status === "published")
-    : [];
-
-  if (!published.length) {
-    return;
-  }
-
-  document.getElementById("kb24-empty").hidden = true;
-  homepageLiveNews = published.slice();
-  document.querySelectorAll(".admin-updates-section").forEach((section) => section.remove());
-
-  const sorted = published.slice().sort((a, b) => (
-    Number(Boolean(b.breaking)) - Number(Boolean(a.breaking)) ||
-    Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
-    Number(Boolean(b.trending)) - Number(Boolean(a.trending)) ||
-    new Date(b.publishedAt || b.createdAt || 0) - new Date(a.publishedAt || a.createdAt || 0)
-  ));
-
-  const storyUsed = new Set();
-  const topStoriesNews = [
-    ...takeNews(sorted, 5, storyUsed, (item) => item.breaking || item.featured || item.trending),
-    ...takeNews(sorted, 5, storyUsed)
-  ].slice(0, 5);
-
-  if (topStoriesNews.length) {
-    topStories.splice(0, topStories.length, ...topStoriesNews.map(newsToStory));
-    storyIndex = 0;
-    renderTopStory(false);
-    refreshHomepageTicker(topStoriesNews.concat(sorted));
-    updateHomepageSeo(topStoriesNews[0]);
-  }
-
-  const used = new Set(topStoriesNews.map((item) => newsIdentity(item)));
-  const cityCards = Array.from(document.querySelectorAll(".city-grid .news-card"));
-  ["durg", "bhilai", "raipur"].forEach((slug, index) => {
-    const item = takeNews(sorted, 1, used, (newsItem) => newsMatches(newsItem, slug))[0] || takeNews(sorted, 1, used)[0];
-    applyNewsToCard(cityCards[index], item);
-  });
-
-  const districtCards = Array.from(document.querySelectorAll(".district-news-grid .district-card"));
-  ["durg", "bhilai", "rajnandgaon", "bilaspur"].forEach((slug, index) => {
-    const item = takeNews(sorted, 1, used, (newsItem) => newsMatches(newsItem, slug))[0] || takeNews(sorted, 1, used)[0];
-    applyNewsToCard(districtCards[index], item, { mode: "category" });
-  });
-
-  setSectionTitleForGrid(".latest-grid", "Trending News", "ट्रेंडिंग न्यूज़");
-  Array.from(document.querySelectorAll(".latest-grid .news-card")).forEach((card) => {
-    const item = takeNews(sorted, 1, used, (newsItem) => newsItem.trending || newsMatches(newsItem, "sports") || newsMatches(newsItem, "politics") || newsMatches(newsItem, "health") || newsMatches(newsItem, "jobs"))[0]
-      || takeNews(sorted, 1, used)[0];
-    applyNewsToCard(card, item);
-  });
-
-  Array.from(document.querySelectorAll(".entertainment-grid .news-card")).forEach((card) => {
-    const item = takeNews(sorted, 1, used, (newsItem) => newsMatches(newsItem, "entertainment"))[0]
-      || takeNews(sorted, 1, used)[0];
-    applyNewsToCard(card, item);
-  });
-
-  Array.from(document.querySelectorAll(".world-grid .news-card")).forEach((card) => {
-    const item = takeNews(sorted, 1, used, (newsItem) => !newsItem.city && !newsMatches(newsItem, "durg") && !newsMatches(newsItem, "bhilai") && !newsMatches(newsItem, "raipur"))[0]
-      || takeNews(sorted, 1, used)[0];
-    applyNewsToCard(card, item);
-  });
-
-  Array.from(document.querySelectorAll(".mini-news-grid article")).forEach((card) => {
-    const item = takeNews(sorted, 1, used)[0];
-    applyNewsToCard(card, item);
-  });
-
-  const videoGrid = document.querySelector(".video-grid");
-  if (videoGrid?.dataset.customVideos !== "true") {
-    Array.from(document.querySelectorAll(".video-grid .video-card")).forEach((card) => {
-      const item = takeNews(sorted, 1, used, (newsItem) => newsItem.trending || /video|reel|viral/i.test(`${newsItem.category || ""} ${newsItem.title || ""} ${newsItem.summary || ""}`))[0]
-        || takeNews(sorted, 1, used)[0];
-      applyNewsToCard(card, item);
-    });
-  }
 }
 
 function applyAdminTopStory(data) {
@@ -1003,101 +711,10 @@ function changeTopStory(direction) {
   renderTopStory();
 }
 
-function updateMarkets() {
-  const marketList = document.getElementById("marketList");
-  if (!marketList) {
-    return;
-  }
-  marketList.innerHTML = "";
-
-  markets.forEach((market) => {
-    const safeLabel = currentLanguage === "hi" ? "आज की क्लोजिंग" : "Today close";
-    const label = currentLanguage === "hi" ? "आज की क्लोजिंग" : "Today close";
-
-    const row = document.createElement("div");
-    row.className = "market-row";
-    row.innerHTML = `
-      <div>
-        <strong>${market.name}</strong>
-        <small>${safeLabel}</small>
-      </div>
-      <span class="up">
-        <i class="fa-solid fa-arrow-trend-up"></i>
-        ${market.value} (${market.change})
-      </span>
-    `;
-    marketList.appendChild(row);
-  });
-}
-
 function youtubeThumbnail(url) {
   const text = String(url || "");
   const match = text.match(/(?:youtu\.be\/|youtube\.com\/(?:shorts\/|watch\?v=|embed\/))([^?&/]+)/i);
   return match ? `https://img.youtube.com/vi/${match[1]}/hqdefault.jpg` : "";
-}
-
-function renderWeatherWidget(weather = []) {
-  if (!weather.length) {
-    return;
-  }
-
-  const main = document.querySelector("main");
-  const anchor = document.querySelector(".admin-updates-section") || document.querySelector(".section-block");
-
-  if (!main || !anchor) {
-    return;
-  }
-
-  let section = document.getElementById("homeWeatherWidget");
-  const sectionHTML = `
-    <div class="section-title"><span></span><strong>मौसम की जानकारी</strong></div>
-    <div class="weather-mini-grid">
-      ${weather.map((item) => `
-        <a class="weather-mini-card" href="/category/weather">
-          <strong>${escapeHTML(item.city || "City")}</strong>
-          <span>${escapeHTML(item.temp || "--")}</span>
-          <small>${escapeHTML(item.condition || "Weather update")}</small>
-        </a>
-      `).join("")}
-    </div>
-  `;
-
-  if (section) {
-    section.innerHTML = sectionHTML;
-    applyUiLanguage(currentLanguage);
-    return;
-  }
-
-  section = document.createElement("section");
-  section.id = "homeWeatherWidget";
-  section.className = "section-block reveal visible";
-  section.innerHTML = sectionHTML;
-  main.insertBefore(section, anchor.nextSibling);
-  applyUiLanguage(currentLanguage);
-}
-
-async function realtimeWeatherFallback(weather = []) {
-  const places = [
-    { city: "Durg", latitude: 21.19, longitude: 81.28 },
-    { city: "Bhilai", latitude: 21.21, longitude: 81.38 },
-    { city: "Raipur", latitude: 21.25, longitude: 81.63 }
-  ];
-
-  try {
-    const live = await Promise.all(places.map(async (place) => {
-      const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m&timezone=Asia%2FKolkata`, { cache: "no-store" });
-      const payload = await response.json();
-      const temp = payload.current?.temperature_2m;
-      return {
-        city: place.city,
-        temp: Number.isFinite(Number(temp)) ? `${Math.round(Number(temp))}°C` : "",
-        condition: "रीयल-टाइम तापमान"
-      };
-    }));
-    return live.some((item) => item.temp) ? live : weather;
-  } catch (error) {
-    return weather;
-  }
 }
 
 function renderCricketScores(scores = []) {
@@ -1299,36 +916,6 @@ async function loadSiteSettings() {
   }
 }
 
-function setLanguage(language) {
-  currentLanguage = language;
-  document.documentElement.lang = language === "hi" ? "hi" : "en";
-  try {
-    localStorage.setItem("khabriJunctionLanguage", currentLanguage);
-    localStorage.setItem("kjLanguage", currentLanguage);
-    localStorage.setItem("khabriJunctionPortalLanguage", currentLanguage);
-  } catch (error) {
-    // Language still applies on this page.
-  }
-
-  document.querySelectorAll("[data-en][data-hi]").forEach((node) => {
-    node.textContent = getLocalizedText(node.dataset.en, node.dataset.hi, language);
-  });
-
-  document.querySelectorAll(".language-switch button").forEach((button) => {
-    button.textContent = button.dataset.lang === "hi" ? "हिंदी" : "English";
-    button.classList.toggle("active", button.dataset.lang === language);
-  });
-
-  updateMarkets();
-  renderTopStory(false);
-  applyUiLanguage(language);
-  addCardMeta();
-  const stickyButton = document.getElementById("stickySubscribeCta");
-  if (stickyButton) {
-    stickyButton.textContent = language === "hi" ? "ताजा खबरें" : "Latest News";
-  }
-}
-
 function initialLanguage() {
   const params = new URLSearchParams(window.location.search);
   const queryLanguage = params.get("lang");
@@ -1513,32 +1100,6 @@ function optimizeImagesForMobile() {
   });
 }
 
-function addCardMeta() {
-  document.querySelectorAll(".news-card, .district-card, .mini-news-grid article").forEach((card) => {
-    if (card.classList.contains("lead-story")) {
-      return;
-    }
-
-    if (card.querySelector(".card-meta-row")) {
-      return;
-    }
-
-    const body = card.querySelector(".card-body") || card;
-    const tag = body.querySelector(".tag")?.textContent?.trim()
-      || card.dataset.city
-      || card.dataset.category
-      || "खबर";
-    const meta = document.createElement("div");
-    meta.className = "card-meta-row";
-    meta.innerHTML = `<span>${escapeHTML(tag)}</span><time>${new Date().toLocaleTimeString("hi-IN", { hour: "2-digit", minute: "2-digit" })}</time>`;
-
-    const title = body.querySelector("h3, p");
-    if (title) {
-      title.insertAdjacentElement("afterend", meta);
-    }
-  });
-}
-
 function addHeroMeta() {
   const overlay = document.querySelector(".lead-overlay");
 
@@ -1579,33 +1140,6 @@ function reorderHomepageSections() {
   Array.from(main.children)
     .sort((a, b) => priorityFor(a) - priorityFor(b))
     .forEach((section) => main.appendChild(section));
-}
-
-function createStickySubscribeCta() {
-  if (document.getElementById("stickySubscribeCta")) {
-    return;
-  }
-
-  const cta = document.createElement("button");
-  cta.id = "stickySubscribeCta";
-  cta.className = "sticky-subscribe-cta";
-  cta.type = "button";
-  cta.textContent = currentLanguage === "hi" ? "ताजा खबरें" : "Latest News";
-  document.body.appendChild(cta);
-
-  const toggle = () => {
-    const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-    const progress = scrollable > 0 ? window.scrollY / scrollable : 0;
-    const footerTop = document.querySelector(".footer")?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY;
-    const nearFooter = footerTop < window.innerHeight - 96;
-    cta.classList.toggle("visible", progress > 0.4 && !nearFooter);
-  };
-
-  cta.addEventListener("click", () => {
-    window.location.href = "/category/breaking";
-  });
-  window.addEventListener("scroll", toggle, { passive: true });
-  toggle();
 }
 
 function bindFooterLinks() {
