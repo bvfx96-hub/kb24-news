@@ -348,7 +348,10 @@ async function trackUsage(payload,kind){
 let feedback, ledger;
 studio.install(app,requireDatabase,()=>({ads:adsCollection,news:newsCollection,manual:manualNewsCollection,feedback,ledger}));
 app.get("/authors/khabri-junction-desk",(req,res)=>res.redirect(301,"/authors/comment-baaj"));
-app.get("/transparency",(req,res)=>res.sendFile(path.join(__dirname,"transparency.html")));
+app.get("/transparency",(req,res)=>{
+  const page = fs.readFileSync(path.join(__dirname,"transparency.html"),"utf8");
+  res.type("html").send(page.replace("<title>",'<link rel="canonical" href="https://www.commentbaaz.com/transparency"><title>'));
+});
 app.get("/healthz",(req,res)=>res.set("Cache-Control","no-store").type("text").send("ok"));
 
 
@@ -440,7 +443,7 @@ if(remoteReader){
   }));
   app.get("/web-stories",fromFeed((items,req,res)=>res.send(renderWebStoriesIndex(items,req))));
   app.get(["/category/:category/:slug","/news/:slug","/web-stories/:slug"],fromFeed(async(items,req,res)=>{
-    const article=items.find(n=>n.slug===req.params.slug||editions.publicSlug(n)===req.params.slug);
+    const article=items.find(n=>n.slug===req.params.slug||editions.publicSlug(n)===req.params.slug) || await archivedArticle(req.params.slug);
     if(article && redirectOldArticle(req,res,article))return;
     if(!article)return res.status(404).send("खबर उपलब्ध नहीं है।");
     if(req.path.startsWith("/web-stories/"))return res.send(renderWebStory(article,req));
@@ -1886,6 +1889,9 @@ function escapeXML(value) {
 }
 
 function publicBaseUrl(req) {
+  if (req && /^(?:kj24-news\.onrender\.com|kb24-news\.vercel\.app|(?:www\.)?commentbaaz\.com)$/i.test(req.hostname)) {
+    return "https://www.commentbaaz.com";
+  }
   if (!req || process.env.SITE_URL) {
     return SITE_URL;
   }
@@ -4502,6 +4508,9 @@ function localizedNews(news, language) {
 function editionUrl(url, req) {
   return url + (requestedLanguage(req)==="en" ? "?lang=en" : "");
 }
+function mediaOrigin(req) {
+  return req.hostname === "kj24-news.onrender.com" ? "https://kj24-news.onrender.com" : publicBaseUrl(req);
+}
 function socialImage(src,req){
   const base=publicBaseUrl(req);
   try {
@@ -4510,9 +4519,14 @@ function socialImage(src,req){
   } catch {}
   return base+"/assets/Comment_Baaz_Premium.svg";
 }
+function articleByline(news) {
+  return /^khabri junction( desk)?$/i.test(news.author) ? "Comment बाज़ Desk" : normalizeText(news.author || "Comment बाज़ Desk");
+}
 function renderNewsSchema(news, related, req) {
   const url = editionUrl(articleUrl(news, req),req);
-  const image = socialImage(articleFeaturedImage(news),req);
+  const featured = articleFeaturedImage(news);
+  const image = featured && !/^data:/i.test(featured) ? socialImage(featured,req) : undefined;
+  const byline = articleByline(news);
   const schema = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
@@ -4520,15 +4534,15 @@ function renderNewsSchema(news, related, req) {
     headline: news.title,
     inLanguage: detectContentLanguage(news.title || news.body || news.summary),
     description: news.metaDescription || news.summary,
-    image: [image],
+    image: image ? [image] : undefined,
     datePublished: news.publishedAt || news.createdAt,
     dateModified: news.updatedAt || news.createdAt,
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": url
     },
-    author: {
-      "@type": "Organization", name: "Comment बाज़ Desk",
+    author: byline !== "Comment बाज़ Desk" ? { "@type": "Person", name: byline } : {
+      "@type": "Organization", name: byline,
       url: `${publicBaseUrl(req)}/authors/comment-baaj`,
       logo: { "@type": "ImageObject", url: `${publicBaseUrl(req)}/assets/Comment_Baaz_Premium.svg` }
     },
@@ -4560,7 +4574,7 @@ function renderNewsSchema(news, related, req) {
     },
     keywords: news.keywords,
     thumbnailUrl: image,
-    creditText: articleImageCredit(news, image, "en") || "Comment बाज़ Desk",
+    creditText: image ? articleImageCredit(news, featured, "en") || undefined : undefined,
     isPartOf: {
       "@type": "NewsMediaOrganization",
       name: "Comment बाज़"
@@ -4877,7 +4891,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const shareText = encodeURIComponent(article.title);
   const shareUrl = encodeURIComponent(editionUrl(url,req));
   const sourceName = news.sourceCredit || news.sourceName || news.feedSourceName || "Comment बाज़";
-  const authorName = /^khabri junction( desk)?$/i.test(news.author) ? "Comment बाज़ Desk" : normalizeText(news.author || "Comment बाज़ Desk");
+  const authorName = articleByline(news);
   const publishedAt = news.publishedAt || news.sourcePublishedAt || news.createdAt;
   const updatedAt = news.updatedAt || publishedAt;
   const categoryLabel = articleCategoryLabel(news, language);
@@ -4885,6 +4899,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const activeDistrictSlug = districtDefinitionFromValue(news.city || news.districtHint)?.slug || "";
   const tags = articleTags(news, language);
   const articleBanner = articleFeaturedImage(news);
+  const preview = articleBanner && !/^data:/i.test(articleBanner) ? escapeHTML(socialImage(articleBanner,req)) : "";
   const imageCredit = articleImageCredit(news, articleBanner, language);
   const tagChips = tags.map((tag) => `<span>${escapeHTML(tag)}</span>`).join("");
   const relatedCards = related.map((item) => `
@@ -4932,7 +4947,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const taxonomyMeta = [
     `<div><strong>${escapeHTML(labels.category)}</strong><span>${escapeHTML(categoryLabel)}</span></div>`,
     districtLabel ? `<div><strong>${escapeHTML(labels.district)}</strong><span>${escapeHTML(districtLabel)}</span></div>` : "",
-    `<div><strong>${escapeHTML(labels.author)}</strong><a href="/authors/comment-baaj">${escapeHTML(authorName)}</a></div>`
+    `<div><strong>${escapeHTML(labels.author)}</strong>${authorName === "Comment बाज़ Desk" ? '<a href="/authors/comment-baaj">Comment बाज़ Desk</a>' : escapeHTML(authorName)}</div>`
   ].filter(Boolean).join("");
   const sourceCreditMarkup = imageCredit
     ? `<figcaption class="article-source-credit" style="font-size:12px;margin:4px 0;padding:0;border:0;color:inherit;overflow-wrap:anywhere">${escapeHTML(imageCredit)}</figcaption>`
@@ -4957,15 +4972,15 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <meta property="og:locale" content="${language === "hi" ? "hi_IN" : "en_IN"}">
   <meta property="og:title" content="${escapeHTML(article.ogTitle || article.title)}">
   <meta property="og:description" content="${escapeHTML(article.ogDescription || article.summary)}">
-  <meta property="og:image" content="${escapeHTML(socialImage(articleBanner,req))}">
+  ${preview ? '<meta property="og:image" content="' + preview + '">' : ''}
   <meta property="og:url" content="${escapeHTML(editionUrl(url,req))}">
   <meta property="article:section" content="${escapeHTML(news.category || "News")}">
   <meta property="article:published_time" content="${new Date(news.publishedAt || news.createdAt).toISOString()}">
   <meta property="article:modified_time" content="${new Date(news.updatedAt || news.createdAt).toISOString()}">
-  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:card" content="${preview ? 'summary_large_image' : 'summary'}">
   <meta name="twitter:title" content="${escapeHTML(article.ogTitle || article.title)}">
   <meta name="twitter:description" content="${escapeHTML(article.ogDescription || article.summary)}">
-  <meta name="twitter:image" content="${escapeHTML(socialImage(articleBanner,req))}">
+  ${preview ? '<meta name="twitter:image" content="' + preview + '">' : ''}
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/Comment_Baaz_Premium.svg">
   <link rel="stylesheet" href="/style.css?v=article45">
@@ -5739,9 +5754,9 @@ app.post("/api/uploads", requireDatabase, async (req,res,next)=>{
     const uploadResult=await uploadsCollection.insertOne({...file,originalName:path.basename(String(req.body?.filename||filename)).slice(0,180),createdAt:new Date()});
     const apiUrl='/api/uploads/'+uploadResult.insertedId;
     const url = `/assets/uploads/${filename}`;
-    const absoluteUrl = new URL(url, publicBaseUrl(req)).toString();
+    const absoluteUrl = new URL(url, mediaOrigin(req)).toString();
     const primaryUrl = apiUrl || url;
-    const absolutePrimaryUrl = new URL(primaryUrl, publicBaseUrl(req)).toString();
+    const absolutePrimaryUrl = new URL(primaryUrl, mediaOrigin(req)).toString();
     res.status(201).json({
       url: primaryUrl,
       previewUrl: url,
@@ -5749,7 +5764,7 @@ app.post("/api/uploads", requireDatabase, async (req,res,next)=>{
       localUrl: url,
       absoluteUrl: absolutePrimaryUrl,
       absolutePreviewUrl: absoluteUrl,
-      absoluteApiUrl: apiUrl ? new URL(apiUrl, publicBaseUrl(req)).toString() : "",
+      absoluteApiUrl: apiUrl ? new URL(apiUrl, mediaOrigin(req)).toString() : "",
       absoluteLocalUrl: absoluteUrl,
       imageAlt: normalizeText(req.body?.imageAlt),
       imageCredit: normalizeText(req.body?.imageCredit),
@@ -5773,7 +5788,7 @@ app.get("/api/images/preview", async (req, res, next) => {
       ? path.join(__dirname, url.replace(/^\/+/, "").replaceAll("/", path.sep))
       : "";
 
-    const absolutePreviewUrl = new URL(url, publicBaseUrl(req)).toString();
+    const absolutePreviewUrl = new URL(url, mediaOrigin(req)).toString();
     res.json({
       url,
       previewUrl: url,
@@ -6121,10 +6136,43 @@ When citing Comment बाज़, link to the canonical article URL and include 
 `);
 });
 
+// Published archives must remain reachable after leaving the 60-story reader feed.
+if (!remoteReader) {
+  app.get("/cb/published/:slug", requireDatabase, async (req,res,next)=>{
+    try {
+      const row = await findPublishedArticleBySlug(req.params.slug);
+      if (!row) return res.sendStatus(404);
+      res.json(studio.publicArticle(serializeNews(row)));
+    } catch(error) { next(error); }
+  });
+}
+async function archivedArticle(slug) {
+  if (!slug || slug.length > 512 || /[\/\\]/.test(slug) || /^\.{1,2}$/.test(slug)) return null;
+  const upstream = await fetch(KB24_API_ORIGIN + "/cb/published/" + encodeURIComponent(slug),
+    {redirect:"error",signal:AbortSignal.timeout(8000)});
+  if (upstream.status === 404) return null;
+  if (!upstream.ok) throw Error("Archive unavailable");
+  const item = await upstream.json();
+  if (item.status !== "published" || (item.slug !== slug && editions.publicSlug(item) !== slug)) return null;
+  return studio.publicArticle(item);
+}
 const publishedFeedAccess = remoteReader ? (req,res,next)=>next() : requireDatabase;
+// Use the full published sitemap, independent of the homepage ranking and limit.
+if (remoteReader) {
+  app.get(["/sitemap.xml","/news-sitemap.xml"], async(req,res)=>{
+    try {
+      const endpoint = req.path.startsWith("/news-") ? "/news-sitemap.xml" : "/sitemap.xml";
+      const response = await fetch(KB24_API_ORIGIN + endpoint,{redirect:"error",signal:AbortSignal.timeout(12000)});
+      if (!response.ok) throw Error();
+      const xml = await response.text();
+      if (!xml.startsWith("<?xml") || !xml.includes("</urlset>")) throw Error();
+      res.type("application/xml").send(xml.replaceAll("<loc>"+KB24_API_ORIGIN+"/","<loc>https://www.commentbaaz.com/"));
+    } catch { res.status(503).set("Retry-After","60").end(); }
+  });
+}
 app.get(["/feed.xml", "/rss.xml"], publishedFeedAccess, async (req, res, next) => {
   try {
-    const news = remoteReader ? (await renderFeed()).slice(0,50) : await getCombinedPublishedNews({ status: "published" }, 50);
+    const news = remoteReader ? (await renderFeed(true)).slice(0,50) : await getCombinedPublishedNews({ status: "published", recent:true }, 50);
     const base = publicBaseUrl(req);
     const items = news.map((item) => {
       const url = articleUrl(item, req);
@@ -6158,24 +6206,27 @@ app.get(["/feed.xml", "/rss.xml"], publishedFeedAccess, async (req, res, next) =
   }
 });
 
+// Do not load full article bodies or embedded thumbnails when generating XML.
+const sitemapFields = {projection:{slug:1,title:1,titleHi:1,titleEn:1,category:1,categorySlug:1,city:1,language:1,publishedAt:1,createdAt:1,updatedAt:1}};
 app.get("/news-sitemap.xml", publishedFeedAccess, async (req, res, next) => {
   try {
     const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
-    const [manualNews, aiNews] = remoteReader ? [[], (await renderFeed()).filter(item=>Date.parse(item.publishedAt||item.createdAt)>=twoDaysAgo.getTime())] : await Promise.all([
+    const [manualNews, aiNews] = await Promise.all([
       manualNewsCollection.find({
         status: "published",
-        publishedAt: { $gte: twoDaysAgo }
-      }).sort({ publishedAt: -1, createdAt: -1 }).limit(500).toArray(),
+        publishedAt: { $gte: twoDaysAgo, $lte: new Date() }
+      },sitemapFields).sort({ publishedAt: -1, createdAt: -1 }).limit(500).toArray(),
       newsCollection
       .find({
         status: "published",
-        publishedAt: { $gte: twoDaysAgo }
-      })
+        publishedAt: { $gte: twoDaysAgo, $lte: new Date() }
+      },sitemapFields)
       .sort({ publishedAt: -1, createdAt: -1 })
       .limit(1000)
       .toArray()
     ]);
-    const news = [...manualNews, ...aiNews].slice(0, 1000);
+    const news = [...manualNews, ...aiNews].filter(item=>newsTimestamp(item) <= Date.now())
+      .sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0, 1000);
     const items = news.map((item) => `
   <url>
     <loc>${escapeXML(articleUrl(item, req))}</loc>
@@ -6201,26 +6252,26 @@ app.get("/news-sitemap.xml", publishedFeedAccess, async (req, res, next) => {
 app.get("/sitemap.xml", publishedFeedAccess, async (req, res, next) => {
   try {
     const staticPages = [
-      "", "about", "contact", "editorial-policy", "fact-check-policy", "correction-policy", "web-stories", "transparency", "authors/comment-baaj", "privacy-policy", "advertise",
+      "", "about", "contact", "editorial-policy", "fact-check-policy", "correction-policy", "web-stories", "transparency", "authors/comment-baaj", "privacy-policy", "cookie-policy", "terms-and-conditions", "disclaimer", "advertise",
       ...CATEGORY_DEFINITIONS.map((category) => categoryRoutePath(category).replace(/^\/+/, "")),
       ...CITY_DEFINITIONS.map((district) => districtRoutePath(district.slug).replace(/^\/+/, ""))
     ];
-    const [manualNews, aiNews] = remoteReader ? [[], await renderFeed()] : await Promise.all([
-      manualNewsCollection.find({ status: "published" }).sort({ publishedAt: -1, createdAt: -1 }).limit(1000).toArray(),
-      newsCollection.find({ status: "published" }).sort({ publishedAt: -1, createdAt: -1 }).limit(5000).toArray()
+    const [manualNews, aiNews] = await Promise.all([
+      manualNewsCollection.find({ status: "published" },sitemapFields).sort({ publishedAt: -1, createdAt: -1 }).limit(1000).toArray(),
+      newsCollection.find({ status: "published" },sitemapFields).sort({ publishedAt: -1, createdAt: -1 }).limit(5000).toArray()
     ]);
-    const news = [...manualNews, ...aiNews].slice(0, 5000);
+    const news = [...manualNews, ...aiNews].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0, 5000);
     const urls = [
-      ...staticPages.map((page) => ({ loc: `${publicBaseUrl(req)}/${page}`, lastmod: new Date() })),
+      ...[...new Set(staticPages)].map(page=>({loc: `${publicBaseUrl(req)}/${page}`})),
       ...news.flatMap((item) => [
         { loc: articleUrl(item, req), lastmod: item.updatedAt || item.publishedAt || item.createdAt },
-        { loc: `${publicBaseUrl(req)}/web-stories/${editions.publicSlug(item)}`, lastmod: item.updatedAt || item.publishedAt || item.createdAt }
+        { loc: `${publicBaseUrl(req)}/web-stories/${editions.publicSlug(item)}?lang=hi`, lastmod: item.updatedAt || item.publishedAt || item.createdAt }
       ])
     ];
 
     res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((item) => `  <url><loc>${escapeXML(item.loc)}</loc><lastmod>${new Date(item.lastmod).toISOString()}</lastmod></url>`).join("\n")}
+${urls.map((item) => `  <url><loc>${escapeXML(item.loc)}</loc>${item.lastmod ? '<lastmod>'+new Date(item.lastmod).toISOString()+'</lastmod>' : ''}</url>`).join("\n")}
 </urlset>`);
   } catch (error) {
     next(error);
@@ -6232,6 +6283,8 @@ app.get("/robots.txt", (req, res) => {
 
   res.type("text/plain").send(`User-agent: *
 Allow: /
+Allow: /api/uploads/
+Allow: /api/web-story-bookend/
 Disallow: /admin
 Disallow: /admin.html
 Disallow: /api/
