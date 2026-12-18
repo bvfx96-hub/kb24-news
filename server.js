@@ -448,8 +448,7 @@ if(remoteReader){
     if(!article)return res.status(404).send("खबर उपलब्ध नहीं है।");
     if(req.path.startsWith("/web-stories/"))return res.send(renderWebStory(article,req));
     res.set("Cache-Control","private, no-store");
-    res.send(renderArticlePage(article,items.filter(n=>n!==article).slice(0,4),req,{},await publicSettings(readerDevice(req)))
-      .replace(/<section id="cb-feedback"[\s\S]*?<\/section>/,''));
+    res.send(renderArticlePage(article,items.filter(n=>n!==article).slice(0,4),req,{},await publicSettings(readerDevice(req))));
   }));
   app.get(["/category/:slug","/district/:slug"],fromFeed(async(items,req,res)=>{
     const slug=req.params.slug,city=req.path.startsWith("/district/");

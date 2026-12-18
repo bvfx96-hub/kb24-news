@@ -35,6 +35,19 @@
       }
     },
     {
+      "src": "/cb/event",
+      "methods": ["POST"],
+      "dest": "https://kj24-news.onrender.com/cb/event"
+    },
+    {
+      "src": "/cb/comments/([a-fA-F0-9]{24})",
+      "methods": ["GET"],
+      "dest": "https://kj24-news.onrender.com/cb/comments/$1",
+      "headers": {
+        "Cache-Control": "no-store"
+      }
+    },
+    {
       "src": "/(.*)",
       "dest": "/server.js"
     }
