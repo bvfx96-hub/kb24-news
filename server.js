@@ -4690,6 +4690,13 @@ const TOP_DISTRICT_NAV_LABELS = {
   "khairagarh-chhuikhadan-gandai": { hi: "\u0916\u0948\u0930\u093e\u0917\u0922\u093c", en: "Khairagarh" }
 };
 
+const TOP_NAV_TOPIC_SLUGS = ["world", "health", "politics"];
+const TOP_NAV_TOPIC_LABELS = {
+  world: { hi: "\u0926\u0941\u0928\u093f\u092f\u093e", en: "World" },
+  health: { hi: "\u0938\u094d\u0935\u093e\u0938\u094d\u0925\u094d\u092f", en: "Health" },
+  politics: { hi: "\u0930\u093e\u091c\u0928\u0940\u0924\u093f", en: "Politics" }
+};
+
 function districtNavLabel(district, language = "hi") {
   if (!district) {
     return "";
@@ -4727,9 +4734,16 @@ function portalHeaderNav(language = "hi", activeDistrictSlug = "") {
     const active = district.slug === activeSlug ? " active" : "";
     return `<a class="${active.trim()}" href="${districtRoutePath(district.slug)}">${escapeHTML(districtNavLabel(district, language))}</a>`;
   }).join("");
+  const topicLinks = TOP_NAV_TOPIC_SLUGS.map((slug) => {
+    const category = categoryFromValue(slug);
+    if (!category) return "";
+    const label = TOP_NAV_TOPIC_LABELS[slug]?.[language] || category.label;
+    return `<a class="portal-nav-link" href="${categoryRoutePath(category)}">${escapeHTML(label)}</a>`;
+  }).join("");
 
   return `<nav class="portal-main-nav" aria-label="${language === "hi" ? "\u091c\u093f\u0932\u093e \u0928\u0947\u0935\u093f\u0917\u0947\u0936\u0928" : "District navigation"}">
       <a class="portal-nav-link" href="/index.html">${homeLabel}</a>
+      ${topicLinks}
       ${topLinks}
       <details class="portal-district-menu">
         <summary>${allLabel}</summary>
