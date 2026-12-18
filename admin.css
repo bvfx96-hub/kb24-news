@@ -1120,6 +1120,17 @@ body.news-editor-modal-open #newsEditor #newsForm .editor-modal-head {
   color: #111827;
 }
 
+.admin-preview-card .article-stat-list {
+  margin: 0 0 1em;
+  padding-left: 20px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.admin-preview-card .article-stat-list li {
+  margin: 0 0 6px;
+}
+
 .preview-meta {
   display: flex;
   flex-wrap: wrap;

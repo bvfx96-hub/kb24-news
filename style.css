@@ -2766,6 +2766,15 @@ section {
   margin: 0 0 18px;
 }
 
+.article-body .article-stat-list {
+  margin: 0 0 18px;
+  padding-left: 22px;
+}
+
+.article-body .article-stat-list li {
+  margin: 0 0 8px;
+}
+
 .article-sidebar {
   display: grid;
   align-content: start;
@@ -3642,6 +3651,15 @@ body.ads-pending .mobile-sticky-ad:not(.adsense-ready) {
 
 .article-body p {
   margin: 0 0 1.05em;
+}
+
+.article-body .article-stat-list {
+  margin: 0 0 1.05em;
+  padding-left: 20px;
+}
+
+.article-body .article-stat-list li {
+  margin: 0 0 0.5em;
 }
 
 @media (max-width: 680px) {

@@ -4879,6 +4879,38 @@ function readerAds(ads={}){
     /data-cb-unit/.test(value)||!/adsbygoogle|data-ad-slot/i.test(value)?value:studio.adUnit(value,publisher.ads)]));
 }
 
+function listLikeBodyLine(paragraph) {
+  if (paragraph.length > 90) return null;
+  const match = paragraph.match(/^([^:：\n]{2,40})[:：]\s*(\S.{0,70})$/);
+  if (!match) return null;
+  const [, label, value] = match;
+  if (!/\d/.test(value)) return null;
+  return { label: normalizeText(label), value: normalizeText(value) };
+}
+
+function formatBodyParagraphs(paragraphs) {
+  const blocks = [];
+  let index = 0;
+  while (index < paragraphs.length) {
+    const items = [];
+    let cursor = index;
+    while (cursor < paragraphs.length) {
+      const item = listLikeBodyLine(paragraphs[cursor]);
+      if (!item) break;
+      items.push(item);
+      cursor += 1;
+    }
+    if (items.length >= 2) {
+      blocks.push(`<ul class="article-stat-list">${items.map((item) => `<li><strong>${escapeHTML(item.label)}:</strong> ${escapeHTML(item.value)}</li>`).join("")}</ul>`);
+      index = cursor;
+    } else {
+      blocks.push(`<p>${escapeHTML(paragraphs[index])}</p>`);
+      index += 1;
+    }
+  }
+  return blocks;
+}
+
 function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const language = requestedLanguage(req);
   const labels = articlePageLabels(language);
@@ -4938,7 +4970,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     }, [])
     .filter(Boolean);
   const articleParagraphs = rawParagraphs.length >= 3 ? rawParagraphs : (sentenceParagraphs.length > 1 ? sentenceParagraphs : rawParagraphs);
-  const paragraphItems = articleParagraphs.map((paragraph) => `<p>${escapeHTML(paragraph)}</p>`);
+  const paragraphItems = formatBodyParagraphs(articleParagraphs);
   const displayAds=readerAds(settings.ads);
   const headerAd = normalizeText(displayAds?.header);
   const inArticleAd = normalizeText(displayAds?.inArticle || displayAds?.["article-top"] || displayAds?.["article-bottom"] || displayAds?.sidebar || displayAds?.homepage);

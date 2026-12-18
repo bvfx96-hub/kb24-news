@@ -779,6 +779,59 @@ function escapeHTML(value) {
     .replaceAll("'", "&#39;");
 }
 
+function listLikeBodyLine(paragraph) {
+  if (paragraph.length > 90) return null;
+  const match = paragraph.match(/^([^:：\n]{2,40})[:：]\s*(\S.{0,70})$/);
+  if (!match) return null;
+  const [, label, value] = match;
+  if (!/\d/.test(value)) return null;
+  return { label: label.trim(), value: value.trim() };
+}
+
+function formatBodyHtml(text = "") {
+  const bodyText = String(text || "").trim();
+  if (!bodyText) {
+    return "<p></p>";
+  }
+  const rawParagraphs = bodyText
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+  const sentenceParagraphs = (bodyText.match(/[^।.!?]+[।.!?]?/g) || [])
+    .map((sentence) => sentence.trim())
+    .filter(Boolean)
+    .reduce((groups, sentence, index) => {
+      const groupIndex = Math.floor(index / 2);
+      groups[groupIndex] = [groups[groupIndex], sentence].filter(Boolean).join(" ");
+      return groups;
+    }, [])
+    .filter(Boolean);
+  const paragraphs = rawParagraphs.length >= 3
+    ? rawParagraphs
+    : (sentenceParagraphs.length > 1 ? sentenceParagraphs : (rawParagraphs.length ? rawParagraphs : [bodyText]));
+
+  const blocks = [];
+  let index = 0;
+  while (index < paragraphs.length) {
+    const items = [];
+    let cursor = index;
+    while (cursor < paragraphs.length) {
+      const item = listLikeBodyLine(paragraphs[cursor]);
+      if (!item) break;
+      items.push(item);
+      cursor += 1;
+    }
+    if (items.length >= 2) {
+      blocks.push(`<ul class="article-stat-list">${items.map((item) => `<li><strong>${escapeHTML(item.label)}:</strong> ${escapeHTML(item.value)}</li>`).join("")}</ul>`);
+      index = cursor;
+    } else {
+      blocks.push(`<p>${escapeHTML(paragraphs[index])}</p>`);
+      index += 1;
+    }
+  }
+  return blocks.join("");
+}
+
 function escapeRegExp(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -1601,7 +1654,7 @@ async function saveManualNews(event) {
 }
 
 function previewMarkupFromText(text = "") {
-  return `<p>${escapeHTML(text || "")}</p>`;
+  return formatBodyHtml(text);
 }
 
 function renderPreviewModalLanguage() {
@@ -2586,7 +2639,7 @@ function previewNewsItem(index) {
           ${meta}
           ${sourceLine ? `<strong>स्रोत</strong><p>${sourceLine}</p>` : ""}
           <strong>हिंदी कॉपी</strong>
-          <p>${escapeHTML(item.bodyHi || item.summaryHi || item.titleHi || "Hindi copy will auto-fill after save when OpenAI quota is available.")}</p>
+          ${formatBodyHtml(item.bodyHi || item.summaryHi || item.titleHi || "Hindi copy will auto-fill after save when OpenAI quota is available.")}
         `
       },
       en: {
@@ -2596,7 +2649,7 @@ function previewNewsItem(index) {
           ${meta}
           ${sourceLine ? `<strong>Source</strong><p>${sourceLine}</p>` : ""}
           <strong>English Copy</strong>
-          <p>${escapeHTML(item.bodyEn || item.summaryEn || item.titleEn || "English translation is being prepared.")}</p>
+          ${formatBodyHtml(item.bodyEn || item.summaryEn || item.titleEn || "English translation is being prepared.")}
         `
       }
     }
