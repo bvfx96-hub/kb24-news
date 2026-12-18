@@ -321,7 +321,10 @@ app.get('/ads.txt',(req,res)=>{
   if(!publisher.ads)return res.status(404).send('# No configured seller');
   res.send('google.com, '+publisher.ads.slice(3)+', DIRECT, f08c47fec0942fa0\n');
 });
-app.get('/cb/metrics.json',(req,res)=>res.json({measurement:publisher.ga}));
+app.get('/cb/metrics.json', (req, res) => {
+  const production = ['www.commentbaaz.com', 'commentbaaz.com'].includes((req.hostname || '').toLowerCase());
+  res.json({ measurement: publisher.ga || (production ? 'G-KQY86HF7NB' : '') });
+});
 
 const ai=require("./ai.cjs").client({
   key:OPENAI_API_KEY,model:OPENAI_MODEL,
