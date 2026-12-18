@@ -451,7 +451,7 @@ if(remoteReader){
   }));
 }
 
-function renderHomepage(req) {
+async function renderHomepage(req) {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const base = publicBaseUrl(req);
   const meta = [
@@ -459,11 +459,26 @@ function renderHomepage(req) {
     publisher.verification && '<meta name="google-site-verification" content="'+publisher.verification+'">',
     publisher.ads && '<meta name="google-adsense-account" content="'+publisher.ads+'">'
   ].filter(Boolean).join('\n');
+  const settings = await publicSettings(readerDevice(req));
+  const displayAds = readerAds(settings.ads);
+  const headerAd = normalizeText(displayAds?.homepage || displayAds?.header);
+  const verticalAd = normalizeText(displayAds?.sidebar || displayAds?.homepage);
+  const bottomAd = normalizeText(displayAds?.["article-bottom"] || displayAds?.homepage);
   const page = requestedLanguage(req)==="en" ? html.replace('<html lang="hi"', '<html lang="en"').replace('rel="canonical" href="http://localhost:3000/"','rel="canonical" href="http://localhost:3000/?lang=en"') : html;
-  return page.replaceAll("http://localhost:3000", base).replace('</head>',meta+'</head>');
+  return page.replaceAll("http://localhost:3000", base)
+    .replace('</head>',meta+'</head>')
+    .replace('<div class="ad-slot top-banner-ad header-ad adsense-ready"></div>', `<div class="ad-slot top-banner-ad header-ad adsense-ready">${headerAd}</div>`)
+    .replace('<div class="ad-slot vertical-ad"></div>', `<div class="ad-slot vertical-ad adsense-ready">${verticalAd}</div>`)
+    .replace('<div class="ad-slot wide-bottom-ad"></div>', `<div class="ad-slot wide-bottom-ad adsense-ready">${bottomAd}</div>`);
 }
 
-app.get("/", (req, res) => res.type("html").send(renderHomepage(req)));
+app.get("/", async (req, res, next) => {
+  try {
+    res.type("html").send(await renderHomepage(req));
+  } catch (error) {
+    next(error);
+  }
+});
 app.get(["/index", "/index.html"], (req, res) => res.redirect(301, "/" + (req.query.lang === "en" ? "?lang=en" : "")));
 app.get("/admin.html", (req, res) => res.redirect(302, "/admin"));
 app.get("/:legacy.html", (req, res, next) => {
