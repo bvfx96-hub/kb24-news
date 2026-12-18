@@ -50,23 +50,35 @@ function installAccess(app) {
         bucket = { count: 0, until: now + 600000 };
         attempts.set(ip, bucket);
       }
-      if (++bucket.count > 10) return res.status(429).json({ error: "Try again in 10 minutes" });
+      const warn=(event)=>app.locals.recordLogin?.({
+        at:new Date(),event,role:"Login",device:String(req.get("User-Agent")||"").slice(0,160)
+      });
+      if (++bucket.count > 10) {
+        if(bucket.count===11)warn("limited");
+        res.set("Retry-After",String(Math.ceil((bucket.until-now)/1000)));
+        return res.status(429).json({ error: "Too many attempts. Please wait." });
+      }
+      const failed=()=>{
+        if(bucket.count===1 || bucket.count===5) warn("failed");
+        return deny();
+      };
       const { username, password } = req.body || {};
       const admin = ["admin", "superadmin"].includes(username);
       const marketing=!admin && username!=="reporter";
+      if(typeof username!=="string"||typeof password!=="string"||username.length>128||password.length>4096)return failed();
       if(req.body.loginMode && req.body.loginMode!==(admin?'admin':'report'))
-        return res.status(401).json({error:'Login failed'});
+        return failed();
       let version;
       if(marketing){
         try{version=await app.locals.marketingLogin(username,password)}catch{return res.sendStatus(503)}
-        if(!version)return deny();
+        if(!version)return failed();
       }
       const expected = admin ? process.env.KJ_ADMIN_PASSWORD : process.env.KJ_REPORTER_PASSWORD;
       if (!marketing && (!expected || expected.length < 16 ||
           process.env.KJ_ADMIN_PASSWORD === process.env.KJ_REPORTER_PASSWORD ||
-          typeof password !== "string" || !crypto.timingSafeEqual(digest(expected), digest(password)))) return deny();
+          typeof password !== "string" || !crypto.timingSafeEqual(digest(expected), digest(password)))) return failed();
       const secret=marketing?null:admin?process.env.KJ_ADMIN_TOTP_SECRET:process.env.KJ_REPORTER_TOTP_SECRET;
-      if(!require('./protection.cjs').totpOK(secret,req.body?.otp,admin?'admin':'reporter'))return res.status(401).json({otp:true,error:'Authenticator code required'});
+      if(!require('./protection.cjs').totpOK(secret,req.body?.otp,admin?'admin':'reporter')){if(bucket.count===1||bucket.count===5)warn('otp');return res.status(401).json({otp:true,error:'Authenticator code required'})}
       app.locals.recordLogin?.({at:new Date(),role:marketing?'Reporter '+username:admin?'Admin':'Reporter',device:String(req.get('User-Agent')||'').slice(0,180),twoFactor:Boolean(secret)});
       attempts.delete(ip);
       sessions.delete(id);

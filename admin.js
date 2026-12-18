@@ -3330,12 +3330,12 @@ document.getElementById('historyBtn').onclick=async()=>{
     const rows=await apiRequest('/api/login-history');
     const d=document.createElement('dialog');
     d.className='cb-modal';
-    d.innerHTML='<button type="button">बंद करें</button><h2>हाल के सफल लॉगिन</h2>';
+    d.innerHTML='<button type="button">बंद करें</button><h2>लॉगिन और सुरक्षा अलर्ट</h2>';
     d.querySelector('button').onclick=()=>d.close();
     d.onclose=()=>d.remove();
     for(const row of rows){
       const p=document.createElement('p');
-      p.textContent=[formatDateTime(row.at),row.role,row.twoFactor?'2FA':'Password',row.device].join(' · ');
+      p.textContent=[formatDateTime(row.at),row.role,({limited:'बहुत अधिक प्रयास • अस्थायी रोक',failed:'लॉगिन असफल',otp:'OTP सत्यापन अधूरा'})[row.event]||(row.twoFactor?'सफल • 2FA':'सफल • पासवर्ड'),row.device].join(' · ');
       d.append(p);
     }
     if(!rows.length)d.append('अभी कोई रिकॉर्ड नहीं है।');

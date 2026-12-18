@@ -235,8 +235,10 @@ app.set("trust proxy", true);
 app.disable("x-powered-by");
 const protection=require("./protection.cjs");
 app.use((req,res,next)=>{
+  res.set("Content-Security-Policy","base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https://wa.me https://api.whatsapp.com; upgrade-insecure-requests");
   if(req.secure)res.set("Strict-Transport-Security","max-age=31536000");
   if(/^\/admin(?:\.html)?\/?$/i.test(req.path)){
+    res.set("Cache-Control","private, no-store");
     res.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' " + KB24_API_ORIGIN + "; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
   }
   next();
@@ -329,7 +331,7 @@ const ai=require("./ai.cjs").client({
   }
 });
 async function trackUsage(payload,kind){
-  if (!ledger) return;
+  if (!ledger || payload.reused) return;
   const month = new Date(Date.now()+19800000).toISOString().slice(0,7);
   const model = kind==="image"?OPENAI_IMAGE_MODEL:(payload.model||OPENAI_MODEL);
   const input=Number(payload.usage?.input_tokens||0),output=Number(payload.usage?.output_tokens||0);
@@ -456,7 +458,8 @@ function renderHomepage(req) {
     publisher.verification && '<meta name="google-site-verification" content="'+publisher.verification+'">',
     publisher.ads && '<meta name="google-adsense-account" content="'+publisher.ads+'">'
   ].filter(Boolean).join('\n');
-  return html.replaceAll("http://localhost:3000", base).replace('</head>',meta+'</head>');
+  const page = requestedLanguage(req)==="en" ? html.replace('<html lang="hi"', '<html lang="en"').replace('rel="canonical" href="http://localhost:3000/"','rel="canonical" href="http://localhost:3000/?lang=en"') : html;
+  return page.replaceAll("http://localhost:3000", base).replace('</head>',meta+'</head>');
 }
 
 app.get("/", (req, res) => res.type("html").send(renderHomepage(req)));
@@ -2137,7 +2140,7 @@ async function requireDatabase(req, res, next) {
   <meta name="google" content="notranslate">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>Loading News | Comment बाज़</title>
-  <link rel="stylesheet" href="/style.css?v=article43">
+  <link rel="stylesheet" href="/style.css?v=article45">
 </head>
 <body class="article-page">
   <main class="portal-shell">
@@ -2147,7 +2150,7 @@ async function requireDatabase(req, res, next) {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-<script defer src="/reader.js?v=42"></script></body>
+<script defer src="/reader.js?v=45"></script></body>
 </html>`);
     }
 
@@ -4439,9 +4442,20 @@ function localizedNews(news, language) {
   };
 }
 
+function editionUrl(url, req) {
+  return url + (requestedLanguage(req)==="en" ? "?lang=en" : "");
+}
+function socialImage(src,req){
+  const base=publicBaseUrl(req);
+  try {
+    const url=new URL(src,base);
+    if(src && /^https?:$/.test(url.protocol))return url.href;
+  } catch {}
+  return base+"/assets/Comment_Baaz_Premium.svg";
+}
 function renderNewsSchema(news, related, req) {
-  const url = articleUrl(news, req);
-  const image = articleFeaturedImage(news);
+  const url = editionUrl(articleUrl(news, req),req);
+  const image = socialImage(articleFeaturedImage(news),req);
   const schema = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
@@ -4804,7 +4818,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const url = articleUrl(news, req);
   const categoryUrl = landingPageForNews(news);
   const shareText = encodeURIComponent(article.title);
-  const shareUrl = encodeURIComponent(url);
+  const shareUrl = encodeURIComponent(editionUrl(url,req));
   const sourceName = news.sourceCredit || news.sourceName || news.feedSourceName || "Comment बाज़";
   const authorName = /^khabri junction( desk)?$/i.test(news.author) ? "Comment बाज़ Desk" : normalizeText(news.author || "Comment बाज़ Desk");
   const publishedAt = news.publishedAt || news.sourcePublishedAt || news.createdAt;
@@ -4856,7 +4870,8 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     ].join("")
     : paragraphItems.join("");
   const sidebarAd = normalizeText(displayAds?.sidebar || displayAds?.homepage);
-  const mobileStickyAd = normalizeText(displayAds?.["mobile-sticky"]);
+  const stickyMarkup = normalizeText(displayAds?.["mobile-sticky"]);
+  const mobileStickyAd = /data-cb-unit/.test(stickyMarkup) ? "" : stickyMarkup;
   const taxonomyMeta = [
     `<div><strong>${escapeHTML(labels.category)}</strong><span>${escapeHTML(categoryLabel)}</span></div>`,
     districtLabel ? `<div><strong>${escapeHTML(labels.district)}</strong><span>${escapeHTML(districtLabel)}</span></div>` : "",
@@ -4876,27 +4891,27 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <title>${escapeHTML(article.metaTitle || article.title)}</title>
   <meta name="description" content="${escapeHTML(article.metaDescription || article.summary)}">
   <meta name="keywords" content="${escapeHTML(news.keywords || "")}">
-  <link rel="canonical" href="${escapeHTML(url)}">
+  <link rel="canonical" href="${escapeHTML(editionUrl(url,req))}">
   <link rel="alternate" hreflang="en-IN" href="${escapeHTML(url)}?lang=en">
-  <link rel="alternate" hreflang="hi-IN" href="${escapeHTML(url)}?lang=hi">
+  <link rel="alternate" hreflang="hi-IN" href="${escapeHTML(url)}">
   <link rel="alternate" hreflang="x-default" href="${escapeHTML(url)}">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Comment बाज़">
   <meta property="og:locale" content="${language === "hi" ? "hi_IN" : "en_IN"}">
   <meta property="og:title" content="${escapeHTML(article.ogTitle || article.title)}">
   <meta property="og:description" content="${escapeHTML(article.ogDescription || article.summary)}">
-  <meta property="og:image" content="${escapeHTML(articleBanner)}">
-  <meta property="og:url" content="${escapeHTML(url)}">
+  <meta property="og:image" content="${escapeHTML(socialImage(articleBanner,req))}">
+  <meta property="og:url" content="${escapeHTML(editionUrl(url,req))}">
   <meta property="article:section" content="${escapeHTML(news.category || "News")}">
   <meta property="article:published_time" content="${new Date(news.publishedAt || news.createdAt).toISOString()}">
   <meta property="article:modified_time" content="${new Date(news.updatedAt || news.createdAt).toISOString()}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escapeHTML(article.ogTitle || article.title)}">
   <meta name="twitter:description" content="${escapeHTML(article.ogDescription || article.summary)}">
-  <meta name="twitter:image" content="${escapeHTML(articleBanner)}">
+  <meta name="twitter:image" content="${escapeHTML(socialImage(articleBanner,req))}">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/Comment_Baaz_Premium.svg">
-  <link rel="stylesheet" href="/style.css?v=article43">
+  <link rel="stylesheet" href="/style.css?v=article45">
   <script type="application/ld+json">${renderNewsSchema(article, related, req)}</script>
   <script type="application/ld+json">${renderBreadcrumbSchema(news, req, language)}</script>
 </head>
@@ -4960,7 +4975,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   </main>
   ${mobileStickyAd ? `<div class="mobile-sticky-ad adsense-ready${/<img\b/i.test(mobileStickyAd)?" banner-loading":""}">${mobileStickyAd}</div>` : ""}
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=42"></script></body>
+<script defer src="/reader.js?v=45"></script></body>
 </html>`;
 }
 
@@ -4990,7 +5005,7 @@ function renderSearchPage(results, query, req) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google" content="notranslate">
-  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+  <meta name="robots" content="noindex,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>${escapeHTML(title)}</title>
   <meta name="description" content="${escapeHTML(description)}">
   <link rel="canonical" href="${escapeHTML(publicBaseUrl(req))}/search?q=${encodeURIComponent(query || "")}&lang=${language}">
@@ -4998,7 +5013,7 @@ function renderSearchPage(results, query, req) {
   <meta property="og:title" content="${escapeHTML(title)}">
   <meta property="og:description" content="${escapeHTML(description)}">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=article43">
+  <link rel="stylesheet" href="/style.css?v=article45">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SearchResultsPage","name":${JSON.stringify(title)},"description":${JSON.stringify(description)}}</script>
 </head>
 <body class="article-page">
@@ -5017,7 +5032,7 @@ function renderSearchPage(results, query, req) {
     <div class="search-results">${resultCards || "<p>No published news found.</p>"}</div>
   </main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=42"></script></body>
+<script defer src="/reader.js?v=45"></script></body>
 </html>`;
 }
 
@@ -5062,13 +5077,13 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   };
   const title = `${routeTitle} | Comment बाज़`;
   const canonical = `${publicBaseUrl(req)}${route.path}`;
-  const cards = articles.map((rawItem) => {
+  const cards = articles.map((rawItem,index) => {
     const item = localizedNews(rawItem, language);
     const districtLabel = articleDistrictLabel(rawItem);
     const publishedAt = formatArticleDate(rawItem.publishedAt || rawItem.createdAt, language);
     return `
       <article class="news-card">
-        <img src="${escapeHTML(articleFeaturedImage(rawItem))}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async">
+        <img src="${escapeHTML(articleFeaturedImage(rawItem))}" alt="${escapeHTML(item.title)}" ${index===0?'fetchpriority="high"':'loading="lazy"'} decoding="async">
         <div class="card-body">
           <div class="card-chip-row">
             <span class="tag">${escapeHTML(item.categoryBadge || item.category || "NEWS")}</span>
@@ -5125,14 +5140,17 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>${escapeHTML(title)}</title>
   <meta name="description" content="${escapeHTML(routeDescription)}">
-  <link rel="canonical" href="${escapeHTML(canonical)}">
+  <link rel="canonical" href="${escapeHTML(editionUrl(canonical,req))}">
+  <link rel="alternate" hreflang="hi-IN" href="${escapeHTML(canonical)}">
+  <link rel="alternate" hreflang="en-IN" href="${escapeHTML(canonical)}?lang=en">
+  <link rel="alternate" hreflang="x-default" href="${escapeHTML(canonical)}">
   <meta property="og:type" content="website">
   <meta property="og:title" content="${escapeHTML(title)}">
   <meta property="og:description" content="${escapeHTML(routeDescription)}">
-  <meta property="og:url" content="${escapeHTML(canonical)}">
+  <meta property="og:url" content="${escapeHTML(editionUrl(canonical,req))}">
   <meta property="og:image" content="${escapeHTML(publicBaseUrl(req))}/assets/Comment_Baaz_Premium.svg">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=article43">
+  <link rel="stylesheet" href="/style.css?v=article45">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":${JSON.stringify(title)},"description":${JSON.stringify(routeDescription)},"url":${JSON.stringify(canonical)}}</script>
 </head>
 <body class="article-page">
@@ -5157,7 +5175,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
     </section>
   </main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=42"></script></body>
+<script defer src="/reader.js?v=45"></script></body>
 </html>`;
 }
 
@@ -5240,13 +5258,13 @@ function renderWebStoriesIndex(news, req) {
   <meta name="description" content="Mobile-first Web Stories from Comment बाज़.">
   <link rel="canonical" href="${publicBaseUrl(req)}/web-stories">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=article43">
+  <link rel="stylesheet" href="/style.css?v=article45">
 </head>
 <body class="article-page">
   <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a>${topLanguages(req,language)}</header>
   <main class="web-stories-shell"><h1>Web Stories</h1><div class="web-story-grid">${cards || "<p>No published stories yet.</p>"}</div></main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=42"></script></body>
+<script defer src="/reader.js?v=45"></script></body>
 </html>`;
 }
 
@@ -5967,7 +5985,7 @@ app.get("/authors/comment-baaj", (req, res) => {
   const language=requestedLanguage(req);
   const base=publicBaseUrl(req), canonical=`${base}/authors/comment-baaj`;
   const schema={"@context":"https://schema.org","@type":"ProfilePage",mainEntity:{"@type":"Organization",name:"Comment बाज़ Desk",url:canonical,logo:`${base}/assets/Comment_Baaz_Premium.svg`,parentOrganization:{"@type":"NewsMediaOrganization",name:"Comment बाज़",url:`${base}/`},areaServed:{"@type":"State",name:"Chhattisgarh"}}};
-  res.type("html").send(`<!DOCTYPE html><html lang="${language}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(canonical)}"><link rel="stylesheet" href="/style.css?v=article43"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a>${topLanguages(req,language)}</header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">${language==="en"?"We publish local news, government updates and public notices from Chhattisgarh.":"यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।"}</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
+  res.type("html").send(`<!DOCTYPE html><html lang="${language}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(editionUrl(canonical,req))}"><link rel="stylesheet" href="/style.css?v=article45"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a>${topLanguages(req,language)}</header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">${language==="en"?"We publish local news, government updates and public notices from Chhattisgarh.":"यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।"}</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
 });
 
 const STATIC_PAGE_ROUTES = {
@@ -5989,7 +6007,7 @@ Object.entries(STATIC_PAGE_ROUTES).forEach(([routePath, fileName]) => {
   app.get(routePath, (req, res) => {
     const page=fs.readFileSync(path.join(__dirname,fileName),"utf8");
     const canonical=publicBaseUrl(req)+(routePath==="/terms-conditions"?"/terms-and-conditions":routePath);
-    res.type("html").send(page.replace(/<link rel="canonical" href="[^"]+">/,()=>`<link rel="canonical" href="${escapeHTML(canonical)}">`));
+    res.type("html").send(page.replace(/<link rel="canonical" href="[^"]+">/,()=>`<link rel="canonical" href="${escapeHTML(editionUrl(canonical,req))}">`));
   });
 });
 
@@ -6718,7 +6736,7 @@ app.use((req, res) => {
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>Page Not Found | Comment बाज़</title>
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=article43">
+  <link rel="stylesheet" href="/style.css?v=article45">
 </head>
 <body class="article-page">
   <main class="portal-shell">
@@ -6731,7 +6749,7 @@ app.use((req, res) => {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-<script defer src="/reader.js?v=42"></script></body>
+<script defer src="/reader.js?v=45"></script></body>
 </html>`);
   }
 

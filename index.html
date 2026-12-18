@@ -654,7 +654,7 @@
   <script>
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=news43" : "/script.js?v=premium42";
+    entry.src = compactView.matches ? "/mobile.js?v=news45" : "/script.js?v=premium42";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
@@ -665,7 +665,7 @@
     document.head.appendChild(entry);
     compactView.addEventListener("change", () => location.reload());
   </script>
-<script defer src="/reader.js?v=42"></script></body>
+<script defer src="/reader.js?v=45"></script></body>
 </html>
 
 

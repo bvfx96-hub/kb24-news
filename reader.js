@@ -48,6 +48,15 @@
 
 // Only load optional Google services after an explicit choice.
 (async()=>{
+  // Hide only Google inventory, never a local sponsor in the same placement.
+  const sheet=document.createElement('style');
+  sheet.textContent=`
+    html:not(.cb-ad-consent) .managed-ad-code:has(ins[data-cb-unit]),
+    .managed-ad-code:has(ins[data-ad-status="unfilled"]),
+    html:not(.cb-ad-consent) :is(.ad-slot,.portal-side-ad,#sponsor):has(ins[data-cb-unit]):not(:has(img,video,iframe)),
+    :is(.ad-slot,.portal-side-ad,#sponsor):has(ins[data-ad-status="unfilled"]):not(:has(img,video,ins:not([data-ad-status="unfilled"]))) {display:none!important}
+  `;
+  document.head.append(sheet);
   if(navigator.globalPrivacyControl||navigator.doNotTrack==='1')return;
   const {measurement}=await fetch('/cb/metrics.json').then(r=>r.json()).catch(()=>({}));
   const ga=/^G-[A-Z0-9]{6,15}$/.test(measurement||'');
@@ -66,6 +75,7 @@
       gtag('config',measurement,{allow_google_signals:false,allow_ad_personalization_signals:false});
       load('https://www.googletagmanager.com/gtag/js?id='+measurement);
     }
+    document.documentElement.classList.toggle('cb-ad-consent',preference('ads')==='yes');
     if(preference('ads')!=='yes')return;
     for(const unit of document.querySelectorAll('ins[data-cb-unit]:not([data-started])')){
       const client=unit.dataset.adClient;

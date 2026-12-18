@@ -1,5 +1,6 @@
 (function () {
   const TEXT = {
+    "News alerts on the homepage use local storage. If you enable push notifications, we store your browser subscription and language to deliver news. You can turn off push from the subscription menu. Use Cookie Options at the bottom of the page when available to change your choices for Google ads and analytics.": "होमपेज के अलर्ट की पसंद आपके ब्राउज़र में रहती है। पुश सूचनाएँ चालू करने पर खबर भेजने के लिए हम ब्राउज़र की सदस्यता और भाषा सर्वर पर सहेजते हैं। सब्सक्रिप्शन मेनू में पुश बंद कर सकते हैं। Google विज्ञापन और एनालिटिक्स की पसंद बदलने के लिए पेज के नीचे उपलब्ध होने पर कुकी विकल्प खोलें।",
     "Comment बाज़ offers digital ad spaces for local businesses, coaching centres, real estate, services, public campaigns, events and brand promotions targeting Chhattisgarh readers.": "Comment बाज़ पर विज्ञापन देकर छत्तीसगढ़ के पाठकों तक पहुँचें। यहाँ आप अपने कारोबार, कोचिंग सेंटर, प्रॉपर्टी, सेवाओं, जन अभियान या कार्यक्रम का प्रचार कर सकते हैं।",
     "Available Spaces": "विज्ञापन कहाँ दिखेंगे?",
     "Header banner and responsive display placements.": "पेज के ऊपर बैनर और स्क्रीन के आकार के अनुसार दिखने वाले विज्ञापन।",

@@ -34,7 +34,17 @@ function client({key,model,send=fetch,now=Date.now,report=async()=>{}}){
     await report(last);
     throw fault(last);
   }
+  // Only share identical requests while they are running. Never cache a completed story.
+  const pending=new Map();
   async function run(input,operation,probe=false){
+    if(probe)return request(input,operation,true);
+    const id=require('node:crypto').createHash('sha256').update(JSON.stringify([operation,input])).digest('hex');
+    if(pending.has(id))return {...await pending.get(id),reused:true};
+    const task=request(input,operation,false);
+    pending.set(id,task);
+    try{return await task}finally{pending.delete(id)}
+  }
+  async function request(input,operation,probe=false){
     if(!probe&&block?.until>now())throw fault(block);
     if(!key)return fail(0,'missing',operation);
     const models=[model];
