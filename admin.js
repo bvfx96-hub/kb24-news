@@ -1243,7 +1243,8 @@ async function fileToOptimizedDataUrl(file, options = {}) {
   const {
     maxWidth = 1600,
     maxHeight = 1600,
-    quality = 0.84
+    quality = 0.82,
+    maxBytes = 2.5 * 1024 * 1024
   } = options;
   const source = await fileToDataUrl(file);
   const image = await loadImageElement(source);
@@ -1255,10 +1256,23 @@ async function fileToOptimizedDataUrl(file, options = {}) {
 
   canvas.width = width;
   canvas.height = height;
+  // Large PC screenshots and scans are often PNG; re-encoding photographic
+  // content as JPEG (instead of keeping PNG) cuts the upload payload down
+  // drastically, which matters because the admin panel's upload request now
+  // passes through Vercel's edge proxy on its way to the Render backend, and
+  // that leg has a tighter body-size limit than Render's own 11 MB cap.
+  // Fill white first so any transparent PNG areas don't turn black in JPEG.
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, width, height);
   context.drawImage(image, 0, 0, width, height);
 
-  const mimeType = /png/i.test(file.type) ? "image/png" : "image/jpeg";
-  return canvas.toDataURL(mimeType, quality);
+  let currentQuality = quality;
+  let output = canvas.toDataURL("image/jpeg", currentQuality);
+  while (output.length * 0.75 > maxBytes && currentQuality > 0.45) {
+    currentQuality -= 0.12;
+    output = canvas.toDataURL("image/jpeg", currentQuality);
+  }
+  return output;
 }
 
 async function uploadImage(file) {
@@ -1278,19 +1292,30 @@ async function uploadImage(file) {
 }
 
 function waitForPhoto(input) {
-  if (!input?.disabled) return false;
-  showToast("फोटो अपलोड हो रही है", "working", "अपलोड पूरा होने के बाद सेव करें।");
-  return true;
+  if (input?.disabled) {
+    showToast("फोटो अपलोड हो रही है", "working", "अपलोड पूरा होने के बाद सेव करें।");
+    return true;
+  }
+  if (input?.dataset.uploadFailed) {
+    showToast("फोटो अपलोड विफल रही", "error", "दोबारा फोटो चुनें, या फाइल हटाकर बिना नई फोटो के सेव करें।");
+    return true;
+  }
+  return false;
 }
 
 async function uploadAndFill(input, targetField, label) {
   const file = input?.files?.[0];
 
-  if (!file || !targetField) {
+  if (!file) {
+    delete input?.dataset.uploadFailed;
+    return;
+  }
+  if (!targetField) {
     return;
   }
 
   input.disabled = true;
+  delete input.dataset.uploadFailed;
   showStatus(`${label} upload ho raha hai...`);
 
   try {
@@ -1301,6 +1326,7 @@ async function uploadAndFill(input, targetField, label) {
     showStatus(`${label} uploaded. Ab Save dabayein.`, "success");
     showToast(`${label} uploaded`, "success", "Save News Item dabane par article update ho jayega.");
   } catch (error) {
+    input.dataset.uploadFailed = "1";
     showStatus(`${label} upload failed: ${error.message}`, "error");
     showToast(`${label} upload failed`, "error", error.message);
   } finally {
