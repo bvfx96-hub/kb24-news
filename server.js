@@ -346,6 +346,7 @@ let feedback, ledger;
 studio.install(app,requireDatabase,()=>({ads:adsCollection,news:newsCollection,manual:manualNewsCollection,feedback,ledger}));
 app.get("/authors/khabri-junction-desk",(req,res)=>res.redirect(301,"/authors/comment-baaj"));
 app.get("/transparency",(req,res)=>res.sendFile(path.join(__dirname,"transparency.html")));
+app.get("/healthz",(req,res)=>res.set("Cache-Control","no-store").type("text").send("ok"));
 
 
 app.use((req, res, next) => {
@@ -6909,6 +6910,15 @@ async function startServer() {
       connectToMongo().catch((error) => console.warn(`MongoDB reconnect failed: ${error.message}`));
     }
   }, 10000);
+
+  // Render's free tier spins down after inactivity, which made the Vercel
+  // reader's short-timeout feed fetch fail and fall back to stale cached
+  // news. A periodic self-ping keeps this instance awake so that never happens.
+  if (process.env.RENDER_EXTERNAL_URL) {
+    setInterval(() => {
+      fetch(SITE_URL + "/healthz", { signal: AbortSignal.timeout(8000) }).catch(() => {});
+    }, 10 * 60 * 1000).unref();
+  }
 
   app.listen(PORT, () => {
     console.log(`Comment बाज़ API running at http://localhost:${PORT}`);
