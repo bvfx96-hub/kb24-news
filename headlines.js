@@ -16,7 +16,24 @@
   bell.id='cb-alerts';
   bell.style.cssText='display:inline-grid;place-items:center;min-width:32px;height:36px;border:0;border-radius:50%;position:relative;background:transparent;color:inherit;cursor:pointer';
   bell.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 6-2.5 8h17C20.5 15 18 15 18 9ZM10 20q2 3 4 0"/></svg><span style="position:absolute;top:5px;right:4px;width:9px;height:9px;background:#ffc414;border-radius:50%"></span>';
-  (document.querySelector('.mast #find')||document.querySelector('.site-search'))?.before(bell);
+  const caption=document.createElement('span');
+  const indicator=bell.lastElementChild;
+  bell.append(caption);
+  bell.setAttribute('aria-haspopup','dialog');
+  bell.style.cssText='display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;min-height:34px;position:relative;border:0;border-radius:8px;background:#08215b;color:white;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer';
+  const tabs=document.querySelector('#mobile .tabs');
+  if(tabs){
+    const actions=document.createElement('div');
+    actions.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:5px;margin:6px 0';
+    const ad=document.createElement('a');
+    ad.href='/advertise?lang='+(en?'en':'hi');
+    ad.textContent=en?'Advertise ›':'विज्ञापन दें ›';
+    ad.style.cssText='display:inline-flex;align-items:center;padding:0 12px;min-height:34px;border-radius:8px;background:#ffc414;color:#08215b;font-weight:700;font-size:13px';
+    actions.append(bell,ad);
+    tabs.after(actions);
+  }else{
+    document.querySelector('.site-search')?.after(bell);
+  }
   const dialog=document.createElement('dialog');
   dialog.style.cssText='margin:auto;padding:20px;border:none;border-radius:14px;max-width:min(360px,90vw);background:white;color:#06205f;box-shadow:0 8px 60px #00173555;line-height:1.55';
   dialog.innerHTML='<form method="dialog" style="display:block"><strong style="font-size:19px"></strong><p style="margin:10px 0 16px;font-size:15px"></p><button type="button" style="background:#ffc414;color:#06205f;font-weight:bold;padding:9px 14px;border:none;border-radius:7px;cursor:pointer"></button> <button style="padding:9px;border:none;background:transparent;color:#06205f;cursor:pointer"></button></form>';
@@ -30,16 +47,18 @@
   function preference(){try{return localStorage.getItem(key)}catch{return null}}
   function sync(){
     const active=preference()!==null;
-    bell.lastChild.hidden=!active;
+    indicator.hidden=!active;
+    caption.textContent=active?(en?'My alerts':'मेरे अलर्ट'):(en?'Subscribe':'सब्सक्राइब करें');
     bell.title=en?'News alerts':'खबरों के अलर्ट';
-    bell.setAttribute('aria-label',bell.title);
+    bell.setAttribute('aria-label',caption.textContent+' · '+bell.title);
+    dialog.setAttribute('aria-label',bell.title);
     bell.setAttribute('aria-pressed',String(active));
     if(!active)alertBox.remove();
   }
   function settings(){
     sync();
     const active=preference()!==null;
-    dialog.querySelector('strong').textContent=bell.title;
+    dialog.querySelector('strong').textContent=en?'Get the latest news':'ताज़ा खबरों के अलर्ट पाएँ';
     dialog.querySelector('p').textContent=en?'See new headlines on this device while viewing the homepage or when you return.':'इस डिवाइस पर होमपेज खुला रहने या दोबारा खोलने पर नई खबर का अलर्ट दिखेगा।';
     const [toggle,close]=dialog.querySelectorAll('button');
     close.textContent=en?'Close':'बंद करें';
