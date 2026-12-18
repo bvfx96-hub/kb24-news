@@ -112,3 +112,25 @@
   window.addEventListener('resize',scan);
   scan();
 })().catch(()=>{});
+
+(()=>{
+  const slot=document.querySelector('.mobile-sticky-ad.banner-loading');
+  const image=slot?.querySelector('img');
+  if(!image)return;
+  const show=()=>{
+    if(!image.naturalWidth){slot.remove();return}
+    slot.classList.remove('banner-loading');
+    const close=document.createElement('button');
+    close.type='button';
+    close.className='dismiss-banner';
+    close.setAttribute('aria-label',document.documentElement.lang==='en'?'Close ad':'विज्ञापन बंद करें');
+    close.textContent='×';
+    close.onclick=()=>slot.remove();
+    slot.append(close);
+  };
+  if(image.complete)show();
+  else{
+    image.addEventListener('load',show,{once:true});
+    image.addEventListener('error',()=>slot.remove(),{once:true});
+  }
+})();
