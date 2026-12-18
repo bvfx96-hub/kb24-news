@@ -1,5 +1,11 @@
 const ADMIN_STORAGE_KEY = "khabriJunctionAdminData";
-const API_BASE_URL = window.KB24_API_BASE_URL || window.KJ_API_BASE_URL || "";
+// Keep the entire panel on the publisher host. Only panel requests go to the stateful backend.
+const panelPrefix = location.hostname === "www.commentbaaz.com" ? "/admin" : "";
+const API_BASE_URL = panelPrefix || window.KB24_API_BASE_URL || window.KJ_API_BASE_URL || "";
+if (panelPrefix) {
+  const backup = document.querySelector('a[href="/api/editor/export"]');
+  if (backup) backup.href = panelPrefix + "/api/editor/export";
+}
 const NEWS_SYNC_KEY = "khabriJunctionNewsSync";
 const newsSyncChannel = typeof BroadcastChannel === "function"
   ? new BroadcastChannel("khabri-junction-news-sync")
@@ -604,7 +610,7 @@ function setAccess(isAllowed) {
 }
 
 async function startPanel(method = "GET") {
-  const response = await fetch("/api/session", {
+  const response = await fetch(panelPrefix + "/api/session", {
     method,
     headers: { "Content-Type": "application/json", "X-KJ-Request": "panel" },
     body: method === "POST" ? JSON.stringify({
@@ -650,7 +656,7 @@ function handleLogin(event) {
 
 async function logoutAdmin() {
   try {
-    const response = await fetch("/api/session", { method: "DELETE", headers: { "X-KJ-Request": "panel" } });
+    const response = await fetch(panelPrefix + "/api/session", { method: "DELETE", headers: { "X-KJ-Request": "panel" } });
     if (!response.ok) throw new Error();
     localStorage.removeItem(ADMIN_STORAGE_KEY);
     for(const k of Object.keys(sessionStorage))if(k.startsWith("cb-recovery:"))sessionStorage.removeItem(k);

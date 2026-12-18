@@ -16,6 +16,14 @@
   ],
   "routes": [
     {
+      "src": "/admin/api/([a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)",
+      "dest": "https://kj24-news.onrender.com/api/$1",
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "X-Robots-Tag": "noindex"
+      }
+    },
+    {
       "src": "/(.*)",
       "dest": "/server.js"
     }

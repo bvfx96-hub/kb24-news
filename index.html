@@ -114,7 +114,7 @@
         document.head.appendChild(link);
       };
       preload("/mobile.css?v=fresh43", "style");
-      preload("/mobile.js?v=news45", "script");
+      preload("/mobile.js?v=brand47", "script");
       if (!location.hash || location.hash === "#home") {
         preload("/api/news?status=published&limit=50&recent=1", "fetch");
       }
@@ -641,8 +641,8 @@
           <li><a href="/fact-check-policy" data-en="Fact Check Policy" data-hi="फैक्ट चेक नीति">Fact Check Policy</a></li>
           <li><a href="/correction-policy" data-en="Correction Policy" data-hi="सुधार नीति">Correction Policy</a></li>
           <li><a href="/advertise" data-en="Advertise" data-hi="विज्ञापन">Advertise</a></li>
-          <li><a href="https://kj24-news.onrender.com/admin" data-en="Admin Login" data-hi="एडमिन लॉगिन">Admin Login</a></li>
-          <li><a href="https://kj24-news.onrender.com/admin?login=report" data-en="Reporter Login" data-hi="रिपोर्टर लॉगिन">Reporter Login</a></li>
+          <li><a href="https://www.commentbaaz.com/admin" data-en="Admin Login" data-hi="एडमिन लॉगिन">Admin Login</a></li>
+          <li><a href="https://www.commentbaaz.com/admin?login=report" data-en="Reporter Login" data-hi="रिपोर्टर लॉगिन">Reporter Login</a></li>
         </ul>
       </div>
       <div>
@@ -671,7 +671,7 @@
   <script>
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=news45" : "/script.js?v=premium42";
+    entry.src = compactView.matches ? "/mobile.js?v=brand47" : "/script.js?v=premium42";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{

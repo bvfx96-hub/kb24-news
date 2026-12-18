@@ -18,7 +18,7 @@ window.marketingDesk=(()=>{
     return btn;
   }
   async function request(path,method='GET',data){
-    const res=await fetch(path,{method,headers:{'Content-Type':'application/json','X-KJ-Request':'panel'},body:JSON.stringify(data),cache:'no-store'});
+    const res=await fetch((location.hostname === "www.commentbaaz.com" ? "/admin" : "") + path,{method,headers:{'Content-Type':'application/json','X-KJ-Request':'panel'},body:JSON.stringify(data),cache:'no-store'});
     if(res.status===401||res.status===403){location.reload();throw Error('फिर से लॉगिन करें।')}
     if(res.status===204)return;
     const result=await res.json().catch(()=>null);
