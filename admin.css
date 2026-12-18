@@ -239,7 +239,8 @@ body.locked .admin-main {
   gap: 8px;
 }
 
-.admin-sidebar a {
+.admin-sidebar a,
+.admin-sidebar button.sidebar-link {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -248,9 +249,16 @@ body.locked .admin-main {
   color: #e8edf5;
   text-decoration: none;
   font-weight: 700;
+  width: 100%;
+  border: 0;
+  background: none;
+  font-size: 1em;
+  text-align: left;
+  cursor: pointer;
 }
 
-.admin-sidebar a:hover {
+.admin-sidebar a:hover,
+.admin-sidebar button.sidebar-link:hover {
   background: rgba(255, 255, 255, 0.1);
 }
 

@@ -99,7 +99,7 @@ function checkArticle(item,original={}){
     d.showModal();
   });
 }
-cbField('cb-open').onclick=async()=>{
+async function openReportsPanel(initialTab=0){
   const d=document.createElement('dialog');
   d.className='cb-modal';
   document.body.append(d);
@@ -107,7 +107,7 @@ cbField('cb-open').onclick=async()=>{
   d.classList.add('reports-panel');
   panelHeader(d,'रिपोर्ट लोड हो रही है…');
   d.showModal();
-  let active=0,section;
+  let active=initialTab,section;
   const el=(tag,txt,parent=section)=>{
     const n=document.createElement(tag);n.textContent=txt;parent.append(n);return n;
   };
@@ -187,7 +187,9 @@ cbField('cb-open').onclick=async()=>{
     for(const i of entries)el('p',new Date(i.at).toLocaleDateString()+' · '+i.action+' ₹'+i.amount+' '+i.note);
   };
   try{await refresh();}catch(e){d.close();panelNotice(e.message);}
-};
+}
+cbField('cb-open').onclick=()=>openReportsPanel(0);
+cbField('cb-open-comments')?.addEventListener('click',e=>{e.preventDefault();openReportsPanel(1);});
 cbField('cb-stock').onclick=async()=>{
  const q=encodeURIComponent(cbField('cb-keyword').value.trim());
  if(!q)return panelNotice('फोटो का विषय लिखें');
