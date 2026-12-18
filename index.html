@@ -103,6 +103,23 @@
   </style>
   <script>
     const compactView=matchMedia("(max-width:760px)");
+    if (compactView.matches) {
+      // Start the mobile shell and its data while the HTML is still parsing.
+      const preload = (href, as) => {
+        const link = document.createElement("link");
+        link.rel = "preload";
+        link.as = as;
+        link.href = href;
+        if (as === "fetch") link.crossOrigin = "anonymous";
+        document.head.appendChild(link);
+      };
+      preload("/mobile.css?v=fresh43", "style");
+      preload("/mobile.js?v=news45", "script");
+      if (!location.hash || location.hash === "#home") {
+        preload("/api/news?status=published&limit=50&recent=1", "fetch");
+      }
+      if (location.hash !== "#city") preload("/api/site-settings?device=mobile", "fetch");
+    }
     let night=matchMedia("(prefers-color-scheme:dark)").matches;
     try {night=(JSON.parse(localStorage.getItem("cb-mode"))??(night?"dark":"light"))==="dark"} catch {}
     document.documentElement.classList.add("cb-opening");
@@ -148,7 +165,7 @@
       window.cbReady=async(extra)=>{
         if(done)return;
         done=true;
-        await Promise.all([minimum,styled,extra]);
+        await Promise.all([minimum, Promise.race([Promise.all([styled,extra]), wait(3000)])]);
         const photo=document.querySelector('#mobile .photo');
         if(photo)await Promise.race([photo.decode().catch(()=>{}),wait(450)]);
         clearTimeout(timeout);
