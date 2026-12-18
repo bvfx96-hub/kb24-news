@@ -1277,6 +1277,12 @@ async function uploadImage(file) {
   };
 }
 
+function waitForPhoto(input) {
+  if (!input?.disabled) return false;
+  showToast("फोटो अपलोड हो रही है", "working", "अपलोड पूरा होने के बाद सेव करें।");
+  return true;
+}
+
 async function uploadAndFill(input, targetField, label) {
   const file = input?.files?.[0];
 
@@ -1366,6 +1372,7 @@ async function loadAds() {
 
 async function saveAd(event) {
   event.preventDefault();
+  if (waitForPhoto(fields.adUpload)) return;
   try {
     const uploadedUrl = fields.adUpload?.files?.[0] ? (await uploadImage(fields.adUpload.files[0])).url : "";
     if(!uploadedUrl && /^https?:\/\/share\.google\//i.test(fields.adImage.value.trim()))throw Error("Google शेयर लिंक की जगह Upload Banner से फोटो चुनें।");
@@ -1528,7 +1535,7 @@ async function loadManualNews() {
 async function saveManualNews(event) {
   event.preventDefault();
   try {
-    if(fields.manualUpload.disabled)return showStatus("फोटो अपलोड होने तक रुकें।");
+    if (waitForPhoto(fields.manualUpload)) return;
     const uploadedUrl = fields.manualUpload?.files?.[0] ? (await uploadImage(fields.manualUpload.files[0])).url : "";
     const id = isReporter()?"":fields.manualId.value;
     const payload=manualPayload(uploadedUrl);
@@ -2290,6 +2297,7 @@ function fillNewsForm(index) {
 
 async function saveNewsItem(event) {
   event.preventDefault();
+  if (waitForPhoto(fields.newsUpload)) return;
   const submitButton = fields.newsFormSubmit;
   const {category,city}=storyTaxonomy("news");
   const titleInput = fields.newsTitleHi.value.trim() || fields.newsTitle.value.trim();

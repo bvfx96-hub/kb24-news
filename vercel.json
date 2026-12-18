@@ -16,6 +16,17 @@
   ],
   "routes": [
     {
+      "src": "/api/uploads/([a-fA-F0-9]{24})",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "https://kj24-news.onrender.com/api/uploads/$1",
+      "headers": {
+        "X-Content-Type-Options": "nosniff"
+      }
+    },
+    {
       "src": "/admin/api/([a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)",
       "dest": "https://kj24-news.onrender.com/api/$1",
       "headers": {
