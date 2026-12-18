@@ -98,8 +98,27 @@
  function card(a,i,hero){
   const title=esc(a.title),place=esc(labels[a.districtSlug]||a.district||a.city||a.category);
   const photo='<a href="'+url(a)+'"><img decoding="async" class="photo" '+(hero?'fetchpriority="high"':'loading="lazy"')+' src="'+esc(image(a))+'" alt="'+title+'"></a>';
-  const detail='<div class="details">'+icon(hero?'clock':'city')+(hero?'':place)+'<time>'+when(a.publishedAt||a.createdAt)+'</time><button aria-label="सेव करें" data-save="'+i+'" aria-pressed="'+isSaved(a)+'">'+icon('saved')+'</button>'+(hero?'<button aria-label="शेयर करें" data-share>'+icon('share')+'</button>':'')+'</div>';
-  return hero?'<article>'+photo+'<div class="byline">'+place+(a.breaking?'<span>● '+tr('ब्रेकिंग','Breaking')+'</span>':'')+'</div><h1><a href="'+url(a)+'">'+title+'</a></h1>'+detail+'</article>':'<article class="row"><div><a href="'+url(a)+'"><strong>'+title+'</strong></a>'+detail+'</div>'+photo+'</article>';
+  const detail='<div class="details">'+icon(hero?'clock':'city')+(hero?'':place)+'<time>'+when(a.publishedAt||a.createdAt)+'</time><button aria-label="सेव करें" data-save="'+i+'" aria-pressed="'+isSaved(a)+'">'+icon('saved')+'</button>'+(hero?'<button aria-label="शेयर करें" data-share="'+i+'">'+icon('share')+'</button>':'')+'</div>';
+  const cta=hero?'<a class="hero-cta" href="'+url(a)+'">'+tr('पूरी खबर पढ़ें','Read full story')+' ›</a>':'';
+  return hero?'<article>'+photo+'<div class="byline">'+place+(a.breaking?'<span>● '+tr('ब्रेकिंग','Breaking')+'</span>':'')+'</div><h1><a href="'+url(a)+'">'+title+'</a></h1>'+detail+cta+'</article>':'<article class="row"><div><a href="'+url(a)+'"><strong>'+title+'</strong></a>'+detail+'</div>'+photo+'</article>';
+ }
+ let heroTimer=null,heroPause=null;
+ function setupHeroCarousel(heroCount){
+  clearInterval(heroTimer);clearTimeout(heroPause);heroTimer=null;
+  const track=$('.hero-track');
+  if(!track||heroCount<2)return;
+  const dots=[...root.querySelectorAll('.hero-dots button')];
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const current=()=>Math.round(track.scrollLeft/track.clientWidth);
+  const go=i=>track.scrollTo({left:track.clientWidth*i,behavior:'smooth'});
+  const sync=()=>{const i=current();dots.forEach((d,j)=>j===i?d.setAttribute('aria-current','true'):d.removeAttribute('aria-current'))};
+  const next=()=>go((current()+1)%heroCount);
+  const resume=()=>{clearInterval(heroTimer);if(!reduced)heroTimer=setInterval(next,5000)};
+  const pause=()=>{clearInterval(heroTimer);heroTimer=null;clearTimeout(heroPause);heroPause=setTimeout(resume,9000)};
+  dots.forEach((d,i)=>d.onclick=()=>{go(i);pause()});
+  track.addEventListener('scroll',sync,{passive:true});
+  track.addEventListener('pointerdown',pause,{passive:true});
+  resume();
  }
  function route(){
   const [k,q]=location.hash.slice(1).split('/');
@@ -109,6 +128,7 @@
  function go(k,q=''){const next='#'+k+(q?'/'+encodeURIComponent(q):'');if(location.hash===next)route();else location.hash=next}
  async function render(k,q){
   view=k;const id=++serial;
+  clearInterval(heroTimer);clearTimeout(heroPause);heroTimer=null;
   sponsorBar("");
   root.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.go===k||(b.dataset.go==='city'&&!!cities[k]))));
   $('.tabs [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -119,7 +139,7 @@
   main.innerHTML='<p class="note">'+tr('लोड हो रहा है…','Loading…')+'</p>';
   try{
    const settings=get('/api/site-settings?device=mobile').catch(()=>({}));
-   const filter=cities[k]?'&city='+k:k==='india'||k==='search'?'&q='+encodeURIComponent(k==='india'?'भारत':q):k==='home'?'':'&categorySlug='+k;
+   const filter=cities[k]?'&city='+k:k==='india'||k==='search'?'&q='+encodeURIComponent(k==='india'?'भारत':q):k==='home'?'&recent=1':'&categorySlug='+k;
    const [raw,config]=await Promise.all([k==='saved'?saved:k==='video'?[]:get('/api/news?status=published&limit=50'+filter),settings]);
    if(id!==serial)return;
    if(k==="home")sponsorBar(config.ads?.["mobile-sticky"]);
@@ -129,11 +149,15 @@
    items=raw.filter(a=>local(a.articleUrl)).map(a=>({...a,title:(english?a.titleEn:a.titleHi)||a.title}));
    if(!items.length){main.innerHTML='<p class="note">'+(k==='saved'?tr('बुकमार्क दबाकर खबर यहाँ सेव करें।','Bookmark a story to save it here.'):tr('अभी कोई खबर नहीं मिली।','No stories found.'))+'</p>';return}
    const lead=k==='home',ad=config.ads?.homepage||config.ads?.header;
-   main.innerHTML=(lead?card(items[0],0,true)+'<div id="sponsor"></div>':'')+
-    (items.length>Number(lead)?'<h2>'+esc(lead?tr('ताज़ा खबरें','Latest news'):labels[k]||q)+'</h2>':'')+
-    items.map((a,i)=>lead&&!i?'':card(a,i,false)).join('');
+   const staleAt=lead?items.findIndex(a=>Date.now()-Date.parse(a.publishedAt||a.createdAt)>=6*3600000):0;
+   const heroCount=lead?(Math.min(staleAt<0?items.length:staleAt,12)||1):0;
+   const heroMarkup=lead?'<div class="hero-carousel"><div class="hero-track">'+items.slice(0,heroCount).map((a,i)=>card(a,i,true)).join('')+'</div>'+(heroCount>1?'<div class="hero-dots">'+Array.from({length:heroCount},(_,i)=>'<button aria-label="स्लाइड '+(i+1)+'" data-slide="'+i+'"'+(i?'':' aria-current="true"')+'></button>').join('')+'</div>':'')+'</div><div id="sponsor"></div>':'';
+   main.innerHTML=heroMarkup+
+    (items.length>heroCount?'<h2>'+esc(lead?tr('ताज़ा खबरें','Latest news'):labels[k]||q)+'</h2>':'')+
+    items.slice(heroCount).map((a,i)=>card(a,i+heroCount,false)).join('');
    if(lead)main.insertAdjacentHTML('beforeend',window.newsHighlights(items,english));
    if(lead && ad?.trim()) $('#sponsor').innerHTML=ad;
+   if(lead) setupHeroCarousel(heroCount);
   }catch{if(id===serial)main.innerHTML='<p class="note">खबरें लोड नहीं हुईं। <button id="retry">फिर कोशिश करें</button></p>'}
  }
  root.onclick=async e=>{
@@ -147,7 +171,7 @@
    b.setAttribute('aria-pressed',String(isSaved(a)));if(view==='saved')route();
   }
   if(b.hasAttribute('data-share')){
-   const {title,articleUrl}=items[0],link=new URL(articleUrl,location.origin).href;
+   const {title,articleUrl}=items[+b.dataset.share],link=new URL(articleUrl,location.origin).href;
    if(navigator.share){try{await navigator.share({title,url:link})}catch{}}
    else window.open('https://wa.me/?text='+encodeURIComponent(title+' '+link),'_blank','noopener');
   }

@@ -4098,34 +4098,51 @@ async function findRelatedNews(news, limit = 4) {
   return [...manualNews, ...aiNews].slice(0, limit);
 }
 
+function newsTimestamp(doc) {
+  return Date.parse(doc.publishedAt || doc.createdAt) || 0;
+}
+
 async function getCombinedPublishedNews(query = {}, limit = 24) {
   const mongoQuery = buildNewsQuery(query);
   const manualQuery = { ...mongoQuery };
   const shouldIncludeManual = !normalizeBoolean(query.all) && !normalizeBoolean(query.includeAll) && query.includeManual !== "false";
+  const chronological = normalizeBoolean(query.recent);
+  const sortSpec = chronological
+    ? { publishedAt: -1, createdAt: -1 }
+    : { featured: -1, trending: -1, breaking: -1, publishedAt: -1, createdAt: -1 };
 
   if (!shouldIncludeManual || !manualNewsCollection) {
     return newsCollection
       .find(mongoQuery)
-      .sort({ featured: -1, trending: -1, breaking: -1, publishedAt: -1, createdAt: -1 })
+      .sort(sortSpec)
       .limit(limit)
       .toArray();
   }
 
   manualQuery.status = query.status || "published";
-  const manualLimit = Math.ceil(limit * 0.65);
+  // A pure recency merge needs each source's own top `limit` candidates, not a
+  // pre-split 65/35 share, otherwise true chronological order across the two
+  // collections can't be reconstructed after merging.
+  const manualLimit = chronological ? limit : Math.ceil(limit * 0.65);
   const aiLimit = limit;
   const [manualNews, aiNews] = await Promise.all([
     manualNewsCollection
       .find(manualQuery)
-      .sort({ featured: -1, trending: -1, breaking: -1, publishedAt: -1, createdAt: -1 })
+      .sort(sortSpec)
       .limit(manualLimit)
       .toArray(),
     newsCollection
       .find(mongoQuery)
-      .sort({ featured: -1, trending: -1, breaking: -1, publishedAt: -1, createdAt: -1 })
+      .sort(sortSpec)
       .limit(aiLimit)
       .toArray()
   ]);
+
+  if (chronological) {
+    return [...manualNews, ...aiNews]
+      .sort((a, b) => newsTimestamp(b) - newsTimestamp(a))
+      .slice(0, limit);
+  }
 
   return [...manualNews, ...aiNews].slice(0, limit);
 }
