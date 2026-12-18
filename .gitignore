@@ -1,2 +1,10 @@
 .env
 .env
+
+node_modules/
+.env.*
+!.env.example
+temp_news.json
+*.pem
+*.key
+*.log

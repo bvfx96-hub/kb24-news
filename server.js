@@ -264,7 +264,7 @@ app.use(express.urlencoded({ extended: false, limit: "30mb" }));
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
 
   if (req.method === "GET" && !req.path.startsWith("/api/") && !req.path.startsWith("/admin")) {
