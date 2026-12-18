@@ -2936,6 +2936,7 @@ function serializeAutomationSettings(settings) {
       lastHeartbeatAt: cronHealth.lastHeartbeatAt || null,
       nextRunAt
     },
+    feedReport: settings.feedReport || null,
     sourceStats: Array.isArray(settings.sourceStats) ? settings.sourceStats : [],
     failedJobs: Array.isArray(settings.failedJobs) ? settings.failedJobs : [],
     logs: Array.isArray(settings.logs) ? settings.logs : [],
@@ -3295,10 +3296,13 @@ async function fetchAutomationFeedItems(settings, options = {}) {
   const limit = Number(options.limit || 8);
   const sourceStats = {};
   const failedJobs = [];
+  const feeds=[];
   const fetchPlans = async (plans, stage) => {
     const collected = [];
 
     for (const plan of plans) {
+      const count={name:plan.name,fresh:0,eligible:0,stale:0};
+      feeds.push(count);
       try {
         const rssResult = await fetchGoogleNewsItems(plan.query, {
           now,
@@ -3311,6 +3315,7 @@ async function fetchAutomationFeedItems(settings, options = {}) {
           ? rssResult.items.map(row=>({...row,feedTopic:plan.name}))
           : rssResult.items.filter(isChhattisgarhRelevant);
         const nonLocalSkipped = rssResult.items.length - relevantItems.length;
+        Object.assign(count,{fresh:rssResult.stats.fresh,eligible:relevantItems.filter(reportCheck.usableSource).length,stale:rssResult.stats.stale});
         collected.push(...relevantItems);
         mergeSourceStats(sourceStats, rssResult.stats.sources);
         if (nonLocalSkipped > 0) {
@@ -3326,6 +3331,7 @@ async function fetchAutomationFeedItems(settings, options = {}) {
           nonLocalSkipped
         });
       } catch (error) {
+        count.failed=true;
         updateSourceStat(sourceStats, plan.name, "errors");
         failedJobs.push({
           type: "fetch",
@@ -3363,7 +3369,8 @@ async function fetchAutomationFeedItems(settings, options = {}) {
   deduped=dedupeFetchedItems([...deduped,...topics],sourceStats);
   selected=editions.mix(selected,deduped.filter(row=>row.feedTopic && reportCheck.usableSource(row)),limit,now);
   return {
-    items: selected,
+    items: editions.candidates(selected,deduped.filter(reportCheck.usableSource),limit),
+    feeds,
     stats: {
       total: deduped.length,
       fresh: deduped.filter((item) => item.isFresh).length,
@@ -3440,6 +3447,9 @@ Source summary: ${item.summary || "No summary available"}
 Source URL: ${item.sourceUrl}
 
 Rewrite rules:
+- When the input supports it, write 3 to 5 distinct short Hindi paragraphs. Lead with the outcome, then give supporting evidence, chronology and explicitly reported next steps. For sparse facts keep it brief. Do not repeat the summary or pad the article.
+- Preserve the stated location, date and units. Leave city empty if uncertain. The source URL is not evidence of anything beyond the supplied text.
+${item.retryRewrite ? "Previous draft rejected. Reconstruct the event from individual facts, change the lead and sentence structure, and check for overlap before returning. Do not change facts to avoid overlap." : ""}
 - Do NOT copy-paste the source headline, source summary, or source wording.
 - First extract only verified facts, then write a new article from scratch.
 - Create a fresh Hindi headline in Comment बाज़'s own style.
@@ -3537,10 +3547,10 @@ async function saveGeneratedNews(item, article) {
     || await manualNewsCollection.findOne(recentTitle,{projection:{_id:1}});
   if(prior)return {skipped:true,reason:"recent-duplicate",id:String(prior._id)};
   const combinedText = `${item.title} ${item.summary} ${articleToSave.title} ${articleToSave.summary} ${articleToSave.body} ${articleToSave.category}`;
-  const guess=taxonomy.suggest(articleToSave.title,articleToSave.summary,articleToSave.body);
+  const guess=editions.classify(item,articleToSave,taxonomy);
   const topic=categoryFromValue(articleToSave.category);
   const category=guess.category || (topic && !taxonomy.placeKey(topic.label) && topic.label!=="Raipur Promotion" ? topic.label : "News");
-  const city=guess.city || (guess.ambiguous?"":taxonomy.placeKey(articleToSave.city)||taxonomy.placeKey(item.districtHint));
+  const city=guess.city;
   const slug = await uniqueArticleSlug(articleToSave.titleEn || articleToSave.title, sourceHash);
   const thumbnailFields = await buildThumbnailFields({
     title: articleToSave.title,
@@ -3795,7 +3805,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
       const hasFetchRetry = retryJobs.some((job) => job.type === "fetch");
       items = retryJobs
         .filter((job) => job.type === "item")
-        .map(itemFromFailedJob)
+        .map(job=>({...itemFromFailedJob(job),retryRewrite:true}))
         .filter((item) => item.title && item.sourceUrl)
         .slice(0, limit);
       result.fresh = items.length;
@@ -3807,7 +3817,8 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
     if (shouldFetchRss) {
       const rssResult = await fetchAutomationFeedItems(settings, { now, limit });
       items = rssResult.items;
-      result.fetched = items.length;
+      result.feedReport={at:now,rows:rssResult.feeds};
+      result.fetched = 0;
       result.fresh = rssResult.stats.fresh;
       result.stale = rssResult.stats.stale;
       failedJobs.push(...rssResult.failedJobs);
@@ -3816,7 +3827,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
         sourceStats[stat.sourceName] = { ...stat };
       }
 
-      await addAutomationLog("fetched", `Fetched ${items.length} fresh local and topic RSS items`, {
+      await addAutomationLog("fetched", `Shortlisted ${items.length} candidates including reserves, rewrite limit ${limit}`, {
         localFirst: true,
         fallbackUsed: rssResult.stats.usedFallback,
         total: rssResult.stats.total,
@@ -3825,7 +3836,12 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
       });
     }
 
+    let attempts=0;
     for (const item of items) {
+      if(attempts>=limit)break;
+      const feed=result.feedReport?.rows.find(row=>row.name===item.feedSourceName);
+      const bump=key=>{if(feed)feed[key]=(feed[key]||0)+1};
+      if(result.feedReport)result.fetched++;
       itemsHandled.add(item.sourceUrl);
       const freshness = freshnessInfo(item.sourcePublishedAt || item.publishedAt, now);
       const statName = item.sourceName || "Google News";
@@ -3855,6 +3871,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
         });
 
         if (exists) {
+          bump("duplicates");
           result.skipped += 1;
           result.duplicates += 1;
           updateSourceStat(sourceStats, statName, "duplicates");
@@ -3873,9 +3890,12 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
           await addAutomationLog("source-skipped","स्रोत में पर्याप्त जानकारी नहीं है",{runId});
           continue;
         }
+        attempts++;
+        bump("attempts");
         const article = await generateHindiArticle(item);
         if(article?.insufficient || (article?.body!=="CB_NEEDS_REPORT" && reportCheck.incomplete(article))){
           result.skipped++;
+          bump("thin");
           await addAutomationLog("report-skipped","अधूरी रिपोर्ट छोड़ी गई: "+item.title,{runId});
           continue;
         }
@@ -3884,6 +3904,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
         const saved = await saveGeneratedNews(item, article);
 
         if (saved.skipped) {
+          bump("duplicates");
           result.skipped += 1;
           result.duplicates += 1;
           updateSourceStat(sourceStats, statName, "duplicates");
@@ -3895,6 +3916,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
           updateSourceStat(sourceStats, statName, "generated");
           result.generated += 1;
           result.created += 1;
+          bump("pending");
           result.pending += 1;
           updateSourceStat(sourceStats, statName, "pending");
           await addAutomationLog("pending", `Saved pending article: ${article.title}`, {
@@ -3907,6 +3929,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
       } catch (error) {
         result.errors.push(`${item.title}: ${error.message}`);
         updateSourceStat(sourceStats, statName, "errors");
+        bump("errors");
         failedJobs.push(failedJobFromItem(item, error));
         await addAutomationLog("error", `Automation error: ${item.title}`, {
           error: error.message,
@@ -3965,6 +3988,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
         lastRunMessage: automationMessage(result),
         nextRunAt: nextScheduled,
         staleRemoved,
+        ...(result.feedReport?{feedReport:result.feedReport}:{}),
         sourceStats: sourceStatsList,
         failedJobs: retainedFailedJobs,
         cronHealth: {

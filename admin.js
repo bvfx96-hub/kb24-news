@@ -1092,6 +1092,18 @@ function renderAutomationSettings(settings) {
   const runText = settings.running ? "Running now" : settings.lastRunStatus || "never-run";
   const sourceStats = Array.isArray(settings.sourceStats) ? settings.sourceStats : [];
   const failedJobs = Array.isArray(settings.failedJobs) ? settings.failedJobs.length : 0;
+  const box=document.getElementById("feedBreakdown");
+  const report=settings.feedReport;
+  if(box){
+    box.hidden=!report?.rows?.length;
+    if(!box.hidden){
+      const headings=["फीड","ताज़ा","प्रारंभिक जाँच पास","पुरानी","डुप्लिकेट","AI प्रयास","अधूरी","ड्राफ्ट","त्रुटि"];
+      const rows=report.rows.map(row=>[row.name,row.fresh,row.eligible,row.stale,row.duplicates,row.attempts,row.thin,row.pending,row.failed?"फीड विफल":row.errors]);
+      box.querySelector("div").innerHTML=`<small>आखिरी RSS रन · ${escapeHTML(formatDateTime(report.at))} · एक खबर कई फीड में मिल सकती है</small>
+      <table style="width:100%;white-space:nowrap;font-size:12px;border-collapse:collapse">
+      ${[headings,...rows].map((line,i)=>`<tr style="border-bottom:1px solid #ccd6e4">${line.map(v=>i?`<td style="padding:5px">${escapeHTML(String(v??0))}</td>`:`<th style="position:sticky;top:0;background:#092253;color:white;padding:5px">${v}</th>`).join("")}</tr>`).join("")}</table>`;
+    }
+  }
   const topSources = sourceStats.slice(0, 3).map((item) => (
     `${item.sourceName}: fresh ${Number(item.fresh || 0)}, pending ${Number(item.pending || 0)}, dup ${Number(item.duplicates || 0)}`
   )).join(" | ");
@@ -1965,6 +1977,7 @@ async function runLastFailedJobs() {
     return;
   }
 
+  if(!window.confirm("पिछले 12 घंटों की अधिकतम 8 फेल खबरों पर फिर कोशिश करें? API शुल्क लग सकता है। खबरें समीक्षा में रहेंगी।"))return;
   fields.runFailedJobs.disabled = true;
   showStatus("Retrying last failed AI jobs...");
 

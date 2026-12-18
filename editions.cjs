@@ -31,3 +31,33 @@ function mix(local,other,limit,now){
   return [...head,...extra,...local.slice(reserve)].slice(0,limit);
 }
 module.exports={feeds,mix,publicSlug,videoOK};
+
+// Reserve candidates do not consume an AI slot until duplicate and source checks pass.
+function candidates(primary,pool,limit){
+  const key=n=>n.sourceHash||n.sourceUrl||n.storyHash||n;
+  const seen=new Set(primary.map(key));
+  const reserve=pool.filter(n=>!seen.has(key(n)));
+  const ranked=rows=>rows.sort((a,b)=>detail(b)-detail(a));
+  function detail(n){
+    const words=s=>String(s||'').toLowerCase().match(/[\p{L}\p{M}\d]+/gu)||[];
+    const known=new Set(words(n.title));
+    return Math.min(30,new Set(words(n.summary).filter(w=>!known.has(w))).size);
+  }
+  const extra=mix(ranked(reserve.filter(n=>!n.feedTopic)),ranked(reserve.filter(n=>n.feedTopic)),limit*3,new Date());
+  return [...primary,...extra];
+}
+function classify(item,article,taxonomy){
+  const text=[item.title,item.summary].join(' ');
+  const source=taxonomy.suggest(item.title,item.summary,'');
+  const draft=taxonomy.suggest(article.title,article.summary,article.body);
+  let category=source.category||draft.category;
+  if(!category || category==='News'){
+    if(/वनडे|टी-?20|टेस्ट सीरीज|बल्लेबाज|गेंदबाज/.test(text))category='Sports';
+    else if(/तापमान|शीतलहर|ठंड|बादल/.test(text))category='Weather';
+    else if(/गबन|हिरासत|एफआईआर|\bFIR\b/.test(text))category='Crime';
+    else category=({'Cricket Hindi':'Sports','Bollywood Hindi':'Entertainment','World Hindi':'World'})[item.feedSourceName]||category;
+  }
+  const city=source.ambiguous?'':source.city||'';
+  return {category,city};
+}
+Object.assign(module.exports,{candidates,classify});
