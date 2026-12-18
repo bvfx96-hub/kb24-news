@@ -386,9 +386,10 @@ async function renderFeed(){
 
 app.get("/updates.json",async(req,res)=>{
   try{
+    const mixed=req.query.mix==="1";
     const recent=async col=>col.find({status:"published"},{projection:{
       title:1,titleHi:1,titleEn:1,slug:1,category:1,categorySlug:1,city:1,publishedAt:1,createdAt:1
-    }}).sort({publishedAt:-1,createdAt:-1}).limit(12).toArray();
+    }}).sort({publishedAt:-1,createdAt:-1}).limit(mixed?60:12).toArray();
     if(!remoteReader && !mongoReady)await connectToMongo();
     const feed=remoteReader?await renderFeed():(await Promise.all([recent(newsCollection),recent(manualNewsCollection)])).flat();
     const seen=new Set();
@@ -397,8 +398,8 @@ app.get("/updates.json",async(req,res)=>{
     for(const n of [...feed].sort((a,b)=>stamp(b)-stamp(a))){
       if(!n.slug||seen.has(n.slug))continue;
       seen.add(n.slug);
-      result.push({title:n.title,titleHi:n.titleHi,titleEn:n.titleEn,url:articlePath(n),publishedMs:stamp(n)});
-      if(result.length===8)break;
+      result.push({title:n.title,titleHi:n.titleHi,titleEn:n.titleEn,url:articlePath(n),category:n.categorySlug||n.category,publishedMs:mixed?(Date.parse(n.publishedAt)||0):stamp(n)});
+      if(result.length===(mixed?60:8))break;
     }
     res.set("Cache-Control","public,max-age=15,s-maxage=20").json(result);
   }catch{res.status(503).json([])}

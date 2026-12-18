@@ -4,7 +4,7 @@
   bar.className = 'cb-newsline';
   bar.hidden = true;
   bar.innerHTML = '<strong></strong><div class="cb-window"><div class="cb-scroll"></div></div><button type="button"></button>';
-  bar.querySelector('strong').textContent = en ? 'Latest' : 'ताज़ा अपडेट';
+  bar.querySelector('strong').textContent = en ? 'Latest' : 'ताज़ा खबर';
   document.body.prepend(bar);
   const lane = bar.querySelector('.cb-scroll');
   const control = bar.querySelector('button');
@@ -164,11 +164,28 @@
   applyPause();
   control.onclick=()=>{paused=!paused;applyPause()};
   const mobile=document.body.classList.contains('cb-mobile');
+  const topics={sports:'खेल',crime:'अपराध',politics:'राजनीति',breaking:'ब्रेकिंग',health:'स्वास्थ्य',education:'शिक्षा',business:'कारोबार',entertainment:'मनोरंजन',technology:'टेक',india:'देश',world:'दुनिया',jobs:'नौकरी',local:'स्थानीय',astrology:'ज्योतिष'};
+  function topic(row){
+    return String(row.category||row.url?.split('/')[2]||'local').trim().toLowerCase();
+  }
   function freshHeadlines(rows,now){
-    const hour=3600000;
-    const recent=rows.filter(row=>row.publishedMs>0 && row.publishedMs<=now && now-row.publishedMs<=12*hour);
-    const latest=recent.filter(row=>now-row.publishedMs<=6*hour);
-    return latest.length?latest:recent;
+    const groups=new Map(),seen=new Set(),mixed=[];
+    for(const row of [...rows].sort((a,b)=>b.publishedMs-a.publishedMs)){
+      const age=now-row.publishedMs;
+      if(!row.publishedMs||age<0||age>=6*3600000||seen.has(row.url))continue;
+      seen.add(row.url);
+      const key=topic(row);
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(row);
+    }
+    // Keep each topic newest-first and take one per topic on each pass.
+    while(groups.size){
+      for(const [key,items] of groups){
+        mixed.push(items.shift());
+        if(!items.length)groups.delete(key);
+      }
+    }
+    return mixed;
   }
   let last='',loading=false,cache=[],offset=0;
   async function refresh(){
@@ -176,7 +193,7 @@
     loading=true;
     try{
       try{
-        const response=await fetch('/updates.json',{cache:'no-cache'});
+        const response=await fetch(mobile?'/updates.json?mix=1':'/updates.json',{cache:'no-cache'});
         if(response.ok){
           const rows=await response.json();
           if(Array.isArray(rows)){
@@ -195,7 +212,14 @@
         if(!item.url?.startsWith('/category/') || new URL(item.url,location.href).origin!==location.origin)continue;
         link.href=item.url+(en?'?lang=en':'');
         link.textContent=(en?item.titleEn:item.titleHi)||item.title;
-        if(link.textContent)group.append(link);
+        if(!link.textContent)continue;
+        if(mobile){
+          const key=topic(item),label=document.createElement('span');
+          label.textContent=(!en&&topics[key])||key.replace(/-/g,' ').replace(/^./,c=>c.toUpperCase());
+          label.style.cssText='color:#ffcf42;margin-right:7px;font-weight:800';
+          link.prepend(label);
+        }
+        group.append(link);
       }
       notify(group.firstElementChild);
       if(last && paused && !mobile)return;

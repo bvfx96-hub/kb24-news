@@ -1661,3 +1661,12 @@ body.news-editor-modal-open #newsEditor #newsForm .editor-modal-head{font-size:1
 }
 dialog.reports-panel{height:min(76dvh,560px);scroll-padding-top:110px}
 .reports-panel section:empty{display:none}
+@media(max-width:760px){
+ #newsList{gap:4px}
+ #newsList article.news-item{padding:5px 7px;gap:2px;grid-template-columns:minmax(0,1fr)}
+ #newsList .news-item-head strong{font-size:14px;line-height:1.28}
+ #newsList .item-actions{gap:4px;flex-wrap:wrap}
+ #newsList .item-actions>button{font-size:11px;padding:4px 5px;min-height:32px}
+ #newsList .item-actions i{display:none}
+ #newsList summary{font-size:11px;line-height:1.6}
+}

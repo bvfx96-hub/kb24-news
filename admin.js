@@ -3247,7 +3247,7 @@ for(const id of ['manualCms','adManager']){
 
 const picker=document.querySelector('#panelPicker');
 const queueFind=document.querySelector('#queueFind');
-const queueSize=()=>innerWidth<700?(innerHeight<640?1:2):innerWidth<=1000?3:innerHeight<800?4:6;
+const queueSize=()=>innerWidth<=760?4:innerWidth<=1000?3:innerHeight<800?4:6;
 let previousSize=queueSize(),pageNumber=0;
 window.addEventListener('resize',()=>{
   const next=queueSize();
