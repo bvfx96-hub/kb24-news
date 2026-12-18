@@ -109,9 +109,9 @@
     document.documentElement.classList.toggle("cb-night",compactView.matches&&night);
   </script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700;800&display=swap">
-  <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=premium38" onload="this.media='all'">
+  <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=premium42" onload="this.media='all'">
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <noscript><link rel="stylesheet" href="/style.css?v=premium38"><style>#cb-intro{display:none}</style></noscript>
+  <noscript><link rel="stylesheet" href="/style.css?v=premium42"><style>#cb-intro{display:none}</style></noscript>
 <link rel="preload" as="image" href="/assets/Comment_Baaz_Premium.svg">
 <style>
 #realVideos[hidden]{display:none!important}
@@ -126,7 +126,7 @@
 .kb-ranked em{font:800 18px Arial;color:#5073ad}
 .kb-ranked small{margin-left:auto;white-space:nowrap}
 @media(max-width:1000px){.kb-photos{grid-auto-columns:154px}.kb-photos b{font-size:14px}}
-</style></head>
+</style><style>#sponsor:empty{display:none}</style></head>
 <body>
   <div id="cb-intro" role="status" aria-label="Comment बाज़ खुल रहा है">
     <img alt="Comment बाज़" width="100" height="100" src="/assets/Comment_Baaz_Premium.svg">
@@ -178,10 +178,7 @@
     </div>
   </header>
 
-  <div class="ad-slot top-banner-ad header-ad adsense-ready">
-    <strong data-en="ADVERTISEMENT" data-hi="विज्ञापन">ADVERTISEMENT</strong>
-    <span data-en="Local business, stock marketing and digital campaigns" data-hi="लोकल बिजनेस, स्टॉक मार्केटिंग और डिजिटल कैंपेन">Local business, stock marketing and digital campaigns</span>
-  </div>
+  <div class="ad-slot top-banner-ad header-ad adsense-ready"></div>
 
   <nav class="main-menu" aria-label="Main menu">
     <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="menuLinks">
@@ -301,10 +298,7 @@
       </article>
 
       <aside class="side-stack">
-        <div class="ad-slot vertical-ad">
-          <strong data-en="FOR AD" data-hi="विज्ञापन">FOR AD</strong>
-          <span data-en="Book banner, news sponsor or campaign slot" data-hi="बैनर, न्यूज़ स्पॉन्सर या कैंपेन स्लॉट बुक करें">Book banner, news sponsor or campaign slot</span>
-        </div>
+        <div class="ad-slot vertical-ad"></div>
       </aside>
     </section>
 
@@ -400,10 +394,7 @@
           </div>
         </article>
 
-        <div class="ad-slot news-ad-slot">
-          <strong data-en="AD SPACE" data-hi="विज्ञापन स्पेस">AD SPACE</strong>
-          <span data-en="Reserved for local sponsor" data-hi="लोकल स्पॉन्सर के लिए रिजर्व">Reserved for local sponsor</span>
-        </div>
+        
       </div>
     </section>
 
@@ -512,10 +503,7 @@
           </div>
         </article>
 
-        <div class="ad-slot news-ad-slot">
-          <strong data-en="AD SPACE" data-hi="विज्ञापन स्पेस">AD SPACE</strong>
-          <span data-en="Responsive display ad slot" data-hi="रेस्पॉन्सिव डिस्प्ले एड स्लॉट">Responsive display ad slot</span>
-        </div>
+        
       </div>
     </section>
 
@@ -586,10 +574,7 @@
     </section>
 
     <section class="bottom-ad reveal">
-      <div class="ad-slot wide-bottom-ad">
-        <strong data-en="BOTTOM AD SPACE" data-hi="बॉटम विज्ञापन स्पेस">BOTTOM AD SPACE</strong>
-        <span data-en="Responsive ad banner area for AdSense or direct local sponsors" data-hi="AdSense या लोकल स्पॉन्सर के लिए रेस्पॉन्सिव बैनर एरिया">Responsive ad banner area for AdSense or direct local sponsors</span>
-      </div>
+      <div class="ad-slot wide-bottom-ad"></div>
     </section>
 
   </main>
@@ -669,7 +654,7 @@
   <script>
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=news38" : "/script.js?v=premium38";
+    entry.src = compactView.matches ? "/mobile.js?v=news42" : "/script.js?v=premium42";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
@@ -680,7 +665,7 @@
     document.head.appendChild(entry);
     compactView.addEventListener("change", () => location.reload());
   </script>
-<script defer src="/reader.js"></script></body>
+<script defer src="/reader.js?v=42"></script></body>
 </html>
 
 

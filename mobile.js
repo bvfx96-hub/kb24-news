@@ -123,7 +123,7 @@
     (items.length>Number(lead)?'<h2>'+esc(lead?tr('ताज़ा खबरें','Latest news'):labels[k]||q)+'</h2>':'')+
     items.map((a,i)=>lead&&!i?'':card(a,i,false)).join('');
    if(lead)main.insertAdjacentHTML('beforeend',window.newsHighlights(items,english));
-   if(lead)$('#sponsor').innerHTML=ad||'<a href="/advertise" class="promo"><div><small>विज्ञापन</small><strong>अपने शहर तक पहुँचें</strong></div><b>विज्ञापन दें ›</b></a>';
+   if(lead && ad?.trim()) $('#sponsor').innerHTML=ad;
   }catch{if(id===serial)main.innerHTML='<p class="note">खबरें लोड नहीं हुईं। <button id="retry">फिर कोशिश करें</button></p>'}
  }
  root.onclick=async e=>{

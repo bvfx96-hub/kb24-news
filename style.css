@@ -4718,3 +4718,11 @@ a.cb-brand img,.site-header a.cb-brand img{width:58px;height:58px;object-fit:con
 .article-main .article-taxonomy-chips span {min-height:0;max-width:100%;font-size:12px;padding:1px 7px;background:#f1f5fa;border:none;color:#244369}
 .article-main .article-meta {margin:5px 0 8px;padding-bottom:6px;gap:1px 10px;font-size:12px}
 .article-main .share-row {margin:8px 0}
+
+.ad-slot:empty,.bottom-ad:has(.wide-bottom-ad:empty),.side-stack:has(>.vertical-ad:only-child:empty),
+.portal-side-ad:empty {display:none!important}
+:is(.ad-slot,.portal-side-ad,#sponsor):has(ins[data-cb-unit]:not([data-ad-status="filled"])):not(:has(img)){
+  min-height:0;height:auto;background:none;border:0;padding:0;margin-block:0;box-shadow:none;
+}
+:is(.ad-slot,.portal-side-ad,#sponsor):has(ins[data-cb-unit]:not([data-ad-status="filled"])):not(:has(img)) small,
+ins[data-cb-unit][data-ad-status="unfilled"]{display:none!important}

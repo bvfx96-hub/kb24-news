@@ -1264,17 +1264,12 @@ function renderNotificationFooter(notification = {}) {
 function applyAdCode(selector, code) {
   const target = document.querySelector(selector);
 
-  if (target && code) {
-    target.dataset.filled="yes";
-    target.innerHTML = code;
-    target.classList.add("adsense-ready");
-  } else if (target) {
-    if (target.classList.contains("top-banner-ad")) {
-      target.classList.add("adsense-ready");
-    } else {
-      target.classList.remove("adsense-ready");
-    }
-  }
+  if(!target)return;
+  const markup=code?.trim()||"";
+  target.innerHTML=markup;
+  target.classList.toggle("adsense-ready",Boolean(markup));
+  if(markup)target.dataset.filled="yes";
+  else delete target.dataset.filled;
 }
 
 async function loadSiteSettings() {

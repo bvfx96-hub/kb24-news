@@ -134,3 +134,18 @@
     image.addEventListener('error',()=>slot.remove(),{once:true});
   }
 })();
+
+// A failed banner should never leave an empty frame over the news.
+(()=>{
+  function discard(img){
+    if(!(img instanceof HTMLImageElement))return;
+    const slot=img.closest('.ad-slot,.portal-side-ad,#sponsor');
+    if(!slot)return;
+    if(slot.querySelector('ins[data-cb-unit]'))(img.closest('.managed-ad-media')||img).remove();
+    else {slot.replaceChildren();delete slot.dataset.filled}
+  }
+  document.addEventListener('error',e=>discard(e.target),true);
+  document.querySelectorAll('.ad-slot img,.portal-side-ad img,#sponsor img').forEach(img=>{
+    if(img.complete&&!img.naturalWidth)discard(img);
+  });
+})();
