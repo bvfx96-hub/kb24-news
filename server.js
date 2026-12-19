@@ -1,6 +1,7 @@
 ﻿require("dotenv").config();
 
 const crypto = require("crypto");
+const compression = require("compression");
 const cors = require("cors");
 const cron = require("node-cron");
 const express = require("express");
@@ -233,6 +234,7 @@ app.disable("x-powered-by");
 const client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
 app.set("trust proxy", true);
 app.disable("x-powered-by");
+app.use(compression());
 const protection=require("./protection.cjs");
 app.use((req,res,next)=>{
   res.set("Content-Security-Policy","base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https://wa.me https://api.whatsapp.com; upgrade-insecure-requests");
@@ -519,9 +521,18 @@ const publicFiles = express.static(__dirname, {
   lastModified: true,
   maxAge: "1h",
   setHeaders(res, filePath) {
-    if (/(admin|desk)\.js$/i.test(filePath)) res.setHeader("Cache-Control", "no-store");
+    if (/\.html$/i.test(filePath) || /(admin|desk)\.js$/i.test(filePath)) {
+      res.setHeader("Cache-Control", "no-store");
+      return;
+    }
     if (/\.(?:png|jpe?g|gif|webp|svg|ico|woff2?)$/i.test(filePath)) {
       res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
+      return;
+    }
+    // These are only ever referenced with a cache-busting ?v= query string,
+    // so it's safe to let browsers keep them for a long time.
+    if (/\.(?:js|css)$/i.test(filePath)) {
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     }
   }
 });
