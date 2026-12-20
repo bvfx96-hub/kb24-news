@@ -1,3 +1,4 @@
+const security=require('./security.cjs');
 const crypto = require("node:crypto");
 const attempts = new Map();
 const sessions = new Map();
@@ -18,7 +19,7 @@ function sessionId(req) {
 const LOCK_MS = 6 * 60 * 60 * 1000;
 const {isIP} = require('node:net');
 
-function loginInfo(req, username, ip) {
+async function loginInfo(req, username, ip) {
   const clean = value => String(value || '').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,160);
   const reported = clean(req.get('x-vercel-forwarded-for')).split(',')[0].trim();
   const city = clean(req.get('x-vercel-ip-city'));
@@ -27,7 +28,7 @@ function loginInfo(req, username, ip) {
   return {
     username:typeof username==='string' && /^[a-z0-9._-]{1,40}$/i.test(username) ? username : 'unknown',
     ip:isIP(reported) ? reported : ip, viaProxy:Boolean(isIP(reported)),
-    place:[place,clean(req.get('x-vercel-ip-country-region')),clean(req.get('x-vercel-ip-country'))].filter(Boolean).join(', '),
+    place:await security.locate(isIP(reported)?reported:ip,place,clean(req.get('x-vercel-ip-country-region')),clean(req.get('x-vercel-ip-country'))),
     device:clean(req.get('user-agent'))
   };
 }
@@ -70,6 +71,21 @@ function installAccess(app) {
         !(req.method === "POST" && ["/push/subscribe", "/news-analytics/click"].includes(path))) return deny();
     if (Object.values(req.query).some(value => typeof value !== "string")) return deny();
 
+    if(user?.role==='superadmin' && !(path==='/session'&&!read)){
+      try{
+        const store=app.locals.loginStore();
+        const row=await security.policy(store);
+        if(entry.epoch!==row?.epoch){
+          sessions.delete(id);
+          return path==='/session'?res.json({user:null}):res.status(401).json({error:'फिर लॉगिन करें।'});
+        }
+        if(path==='/session/security'){
+          const info=await loginInfo(req,user.username,req.ips.at(-1)||req.socket.remoteAddress);
+          return await security.manage(req,res,entry,store,row,event=>app.locals.recordLogin?.({...info,event,at:new Date(),role:'Admin'}));
+        }
+      }catch{return res.status(503).json({error:'सुरक्षा सेटिंग उपलब्ध नहीं है।'})}
+    }
+    if(path==='/session/security')return deny();
     if(user?.role==='reporter' && entry.version && !(path==='/session' && req.method!=='GET')){
       try{
         if(!await app.locals.marketingActive(user.username,entry.version)){
@@ -96,7 +112,7 @@ function installAccess(app) {
       const { username,password }=req.body || {};
       const admin = ["admin", "superadmin"].includes(username);
       const marketing=!admin && username!=="reporter";
-      const info=loginInfo(req,username,ip);
+      const info=await loginInfo(req,username,ip);
       const log=(event,extra={})=>app.locals.recordLogin?.({
         ...info,at:new Date(),role:admin?'Admin':'Reporter',event,...extra
       });
@@ -117,7 +133,7 @@ function installAccess(app) {
         res.set('Retry-After',String(Math.max(1,Math.ceil((state.until-Date.now())/1000))));
         return res.status(429).json({error:'लॉगिन लॉक है। '+state.until.toLocaleString('hi-IN',{timeZone:'Asia/Kolkata'})+' IST के बाद कोशिश करें।'});
       };
-      let version,secret;
+      let version,secret,policy,newDevice,recovered=false;
       try {
         const store=app.locals.loginStore?.();
         if(!store) return res.sendStatus(503);
@@ -136,20 +152,30 @@ function installAccess(app) {
           return deny();
         }
         secret=marketing?null:admin?process.env.KJ_ADMIN_TOTP_SECRET:process.env.KJ_REPORTER_TOTP_SECRET;
-        if(!require('./protection.cjs').totpOK(secret,req.body?.otp,key)){
+        policy=admin?await security.policy(store):null;
+        const otp=req.body?.otp;
+        const managed=policy?.box&&!secret;
+        if(managed)secret=true;
+        if(managed ? !await security.verify(store,policy,password,otp) : !require('./protection.cjs').totpOK(secret,otp,key)){
+          if(otp){
+            const failure=await loginAttempt(store,key,'failure');
+            if(failure.until)return locked(failure);
+          }
           log('otp');return res.status(401).json({otp:true,error:'Authenticator code required'});
         }
+        recovered=Boolean(managed&&otp?.length===20);
         const result=await loginAttempt(store,key,'success');
         if(result.until)return locked(result);
       } catch { return res.sendStatus(503); }
-      log('success',{twoFactor:Boolean(secret)});
       attempts.delete(ip);
       sessions.delete(id);
       const token = crypto.randomBytes(32).toString("hex");
       const account = marketing ? {username,role:"reporter",name:"News Reporter"} : { username, twoFactor: Boolean(secret), role: admin ? "superadmin" : "reporter", name: admin ? "Super Admin" : "News Reporter" };
       const maxAge = 8 * 3600000;
-      sessions.set(token, { user: account, version, until: now + maxAge });
+      sessions.set(token, { user: account, version, epoch:policy?.epoch, until: now + maxAge });
       res.cookie(cookie, token, { maxAge, httpOnly: true, secure: true, sameSite: "strict", path: "/" });
+      try{newDevice=await security.device(req,res,app.locals.loginStore(),key)}catch{newDevice=true}
+      log('success',{twoFactor:Boolean(secret),newDevice,recovered});
       return res.json({ user: account });
     }
     if (user?.role === "superadmin") return next();

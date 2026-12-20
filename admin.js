@@ -622,7 +622,9 @@ async function startPanel(method = "GET") {
   if(result.otp){
     document.querySelector("#otpLabel").hidden=false;
     document.querySelector("#loginOtp").focus();
-    throw Error("Authenticator का नया 6 अंकों का कोड डालें।");
+    fields.loginError.textContent="Authenticator का नया 6 अंकों का कोड या रिकवरी कोड डालें। तीन गलत प्रयास पर 6 घंटे का लॉक लगेगा।";
+    document.querySelector("#loginOtp").select();
+    return;
   }
   if (!response.ok) throw new Error(response.status === 429 ? result.error : "लॉगिन विकल्प, ID और पासवर्ड जाँचें।");
   document.querySelector("#loginOtp").value="";
@@ -3397,14 +3399,15 @@ document.getElementById('historyBtn').onclick=async()=>{
     const filter=document.createElement('input');
     filter.type='search';filter.placeholder='ID, IP, डिवाइस या स्थान खोजें';
     filter.style.cssText='width:100%;padding:10px;border:1px solid #b5c4db;border-radius:8px';
+    addSecurityControls(d);
     d.append(help,filter);
     const stamp=t=>new Date(t).toLocaleString('hi-IN',{timeZone:'Asia/Kolkata'});
     for(const row of rows){
       const card=document.createElement('section');
       card.style.cssText='margin:10px 0;border:1px solid #d0dbeb;padding:12px;border-radius:10px;overflow-wrap:anywhere';
       const title=document.createElement('strong');
-      const event=({invalid:'गलत ID या लॉगिन विकल्प',blocked:'लॉक के दौरान प्रयास',locked:'6 घंटे लॉक',limited:'बहुत अधिक प्रयास',failed:'लॉगिन असफल',otp:'OTP अधूरा'})[row.event]||(row.twoFactor?'सफल • 2FA':'सफल');
-      title.textContent=[row.username,row.role,event,row.count && row.count+'/3'].filter(Boolean).join(' · ');
+      const event=({invalid:'गलत ID या लॉगिन विकल्प',blocked:'लॉक के दौरान प्रयास',locked:'6 घंटे लॉक',limited:'बहुत अधिक प्रयास',failed:'लॉगिन असफल',otp:'OTP जाँच',enabled:'2FA चालू',disabled:'2FA बंद',revoked:'सभी डिवाइस से लॉगआउट'})[row.event]||(row.twoFactor?'सफल • 2FA':'सफल');
+      title.textContent=[row.username,row.role,event,row.newDevice&&"नया ब्राउज़र",row.recovered&&"रिकवरी कोड",row.count && row.count+'/3'].filter(Boolean).join(' · ');
       title.style.color=!row.event||row.event==='success'?'#00634c':'#a12224';
       card.append(title);
       const mail=({pending:'भेजा जा रहा है',accepted:'मेल सेवा ने स्वीकार किया',failed:'भेजने में त्रुटि',unconfigured:'मेल सेवा कॉन्फ़िगर नहीं है'})[row.mail];
@@ -3594,4 +3597,87 @@ function shareActions(parent,item){
       }
     }catch{btn.disabled=false;showStatus('कार्ड नहीं बना। फिर कोशिश करें।','error')}
   };
+}
+
+async function addSecurityControls(dialog){
+  const box=document.createElement('div');
+  box.style.cssText='padding:14px;border:1px solid #bfcee2;border-radius:12px;background:#f4f8ff';
+  dialog.append(box);
+  const call=data=>apiRequest('/api/session/security',data?{method:'POST',body:JSON.stringify(data)}:{});
+  const status=document.createElement('p');
+  status.setAttribute('role','status');
+  status.style.color='#92221b';
+  const button=(name,fn)=>{
+    const b=document.createElement('button');
+    b.type='button';b.textContent=name;b.style.margin='4px';
+    b.onclick=async()=>{
+      status.textContent='';
+      const buttons=box.querySelectorAll('button');
+      buttons.forEach(el=>el.disabled=true);
+      try{await fn()}catch(err){status.textContent=err.message}
+      finally{buttons.forEach(el=>el.disabled=false)}
+    };
+    box.append(b);
+  };
+  const field=(label,max)=>{
+    const l=document.createElement('label'),input=document.createElement('input');
+    l.textContent=label;input.type='password';input.maxLength=max;input.autocomplete='off';
+    l.append(input);box.append(l);
+    return input;
+  };
+  const render=async()=>{
+    const state=await call();
+    box.replaceChildren();
+    const label=document.createElement('strong');
+    label.textContent=state.enabled?'Google Authenticator • चालू':'Google Authenticator • बंद';
+    box.append(label);
+    if(state.external)box.append('2FA की सेटिंग Render से बदलें।');
+    else{
+      if(state.enabled)box.append('बचे हुए रिकवरी कोड • '+state.remaining+'। Render में पासवर्ड बदलने से पहले 2FA बंद करें और बाद में फिर चालू करें।');
+      button(state.enabled?'2FA बंद करें':'2FA सेट करें',async()=>{
+        box.replaceChildren(label);
+        const password=field('मौजूदा एडमिन पासवर्ड',4096);
+        const submit=async(action,code)=>{
+          if(!password.value||!code.value.trim())throw Error('पासवर्ड और कोड भरें।');
+          const result=await call({action,password:password.value,code:code.value.trim()});
+          password.value=code.value='';
+          currentAdminUser.twoFactor=result.enabled;
+          await render();
+          status.textContent='सेटिंग बदल गई। बाकी डिवाइस लॉगआउट हो गए हैं।';
+        };
+        if(state.enabled){
+          const code=field('नया Authenticator कोड या बचा हुआ रिकवरी कोड',20);
+          button('बंद करने की पुष्टि करें',()=>submit('disable',code));
+        }else button('सेटअप कुंजी बनाएँ',async()=>{
+          if(!password.value)throw Error('पासवर्ड भरें।');
+          const setup=await call({action:'start',password:password.value});
+          box.replaceChildren(label,password.parentElement);
+          const guide=document.createElement('p');
+          guide.textContent='10 मिनट के अंदर Google Authenticator में + → Enter a setup key चुनें। नाम Comment Baaz और प्रकार Time based रखें। यह कुंजी किसी को न भेजें।';
+          const key=document.createElement('strong');key.textContent=setup.secret;
+          const codes=document.createElement('pre');
+          codes.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px';
+          codes.textContent=setup.codes.join('\n');
+          const saved=document.createElement('label');
+          saved.innerHTML='<input type="checkbox"> मैंने ये एक बार इस्तेमाल होने वाले रिकवरी कोड सुरक्षित रख लिए हैं।';
+          box.append(guide,key,'फोन खोने पर लॉगिन के लिए ये कोड अलग सुरक्षित जगह रखें। ये दोबारा नहीं दिखेंगे।',codes,saved);
+          const code=field('Authenticator का 6 अंकों का कोड',6);
+          code.inputMode='numeric';
+          button('2FA चालू करें',async()=>{
+            if(!saved.firstChild.checked)throw Error('पहले रिकवरी कोड सुरक्षित रखें।');
+            await submit('enable',code);
+          });
+          button('रद्द करें',render);box.append(status);
+        });
+        button('रद्द करें',render);box.append(status);
+      });
+    }
+    button('सभी डिवाइस से लॉगआउट',async()=>{
+      if(!confirm('इस ब्राउज़र सहित सभी डिवाइस पर Super Admin का लॉगिन समाप्त करें?'))return;
+      await call({action:'revoke'});
+      await logoutAdmin();
+    });
+    box.append(status);
+  };
+  try{await render()}catch(err){box.textContent=err.message}
 }
