@@ -280,8 +280,36 @@ app.use((req, res, next) => {
 
 require("./access.cjs")(app);
 require("./marketing.cjs")(app,requireDatabase,()=>({accounts:marketingAccounts,ads:adsCollection}));
-app.locals.recordLogin=(entry)=>{
-  if(settingsCollection)settingsCollection.updateOne({_id:"login-history"},{$push:{logins:{$each:[entry],$slice:-30}}},{upsert:true}).catch(()=>console.warn("Login history unavailable"));
+app.locals.loginStore=()=>settingsCollection;
+app.locals.reporterExists=async username=>Boolean(await marketingAccounts.findOne({_id:username},{projection:{_id:1}}));
+async function sendSecurityAlert(entry){
+  if(!process.env.RESEND_API_KEY)return 'unconfigured';
+  const when=date=>date.toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST';
+  const event=entry.event==='locked'?'Login locked for 6 hours':'Successful login';
+  const lines=[event, 'Account: '+entry.username+' ('+entry.role+')','Time: '+when(entry.at),
+    'Network IP (reported): '+entry.ip,'Approximate location: '+(entry.place||'unavailable'),
+    'Browser: '+entry.device];
+  if(entry.until)lines.push('Locked until: '+when(entry.until));
+  lines.push('If this was unexpected, review Login History in your Comment Baaz admin panel and secure your account.');
+  try{
+    const result=await fetch('https://api.resend.com/emails',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
+      headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({from:process.env.SECURITY_MAIL_FROM||'Comment Baaz <onboarding@resend.dev>',
+        to:['cbnewsofficial24@gmail.com'],subject:'Comment Baaz | '+event,text:lines.join('\n')})
+    });
+    return result.ok?'accepted':'failed';
+  }catch{return 'failed'}
+}
+app.locals.recordLogin=entry=>{
+  const alert=['locked','success'].includes(entry.event);
+  const eventId=require('node:crypto').randomUUID();
+  const history=settingsCollection?.updateOne({_id:'login-history'},
+    {$push:{logins:{$each:[{...entry,eventId,mail:alert?'pending':null}],$slice:-200}}},{upsert:true})
+    .catch(()=>console.warn('Login history unavailable'));
+  if(alert) Promise.all([history,sendSecurityAlert(entry)]).then(([,status])=>
+    settingsCollection.updateOne({_id:'login-history','logins.eventId':eventId},{$set:{'logins.$.mail':status}})
+  ).catch(()=>console.warn('Security alert status unavailable'));
 };
 app.get("/api/login-history",requireDatabase,async(req,res,next)=>{
   try{res.json((await settingsCollection.findOne({_id:"login-history"}))?.logins?.reverse()||[])}catch(e){next(e)}
@@ -2098,6 +2126,10 @@ function normalizeNews(input, existing = {}) {
     delete normalized.imageCrop;
   }
 
+  if (cmsUploadedImage) {
+    normalized.sourceImage = normalized.image = cmsUploadedImage;
+    normalized.optimizedThumbnail = normalized.aiThumbnail = "";
+  }
   return normalized;
 }
 
@@ -4447,6 +4479,7 @@ async function backfillNewsThumbnails() {
   let updated = 0;
 
   for (const doc of docs) {
+    if (uploadedFeaturedImage(doc)) continue;
     try {
       const prepared = normalizeNews({
         ...doc,

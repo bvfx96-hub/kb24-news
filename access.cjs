@@ -15,6 +15,48 @@ function sessionId(req) {
   return req.headers.cookie?.split(/;\s*/).find(v => v.startsWith(cookie + "="))?.slice(cookie.length + 1);
 }
 
+const LOCK_MS = 6 * 60 * 60 * 1000;
+const {isIP} = require('node:net');
+
+function loginInfo(req, username, ip) {
+  const clean = value => String(value || '').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,160);
+  const reported = clean(req.get('x-vercel-forwarded-for')).split(',')[0].trim();
+  const city = clean(req.get('x-vercel-ip-city'));
+  let place = city;
+  try { place = clean(decodeURIComponent(city)); } catch {}
+  return {
+    username:typeof username==='string' && /^[a-z0-9._-]{1,40}$/i.test(username) ? username : 'unknown',
+    ip:isIP(reported) ? reported : ip, viaProxy:Boolean(isIP(reported)),
+    place:[place,clean(req.get('x-vercel-ip-country-region')),clean(req.get('x-vercel-ip-country'))].filter(Boolean).join(', '),
+    device:clean(req.get('user-agent'))
+  };
+}
+
+// One document per account. Compare and swap prevents concurrent requests from losing failures.
+async function loginAttempt(store, key, outcome) {
+  const _id='auth-lock:'+key;
+  for(let i=0;i<8;i++){
+    const row=await store.findOne({_id});
+    const now=Date.now();
+    if(row?.until > now) return {until:row.until};
+    if(outcome==='check') return {};
+    const filter={_id,revision:row?.revision ?? {$exists:false}};
+    if(outcome==='success'){
+      if(!row || (await store.deleteOne(filter)).deletedCount) return {};
+      continue;
+    }
+    const count=(row?.until ? 0 : row?.count || 0)+1;
+    const until=count>=3 ? new Date(now+LOCK_MS) : null;
+    const next={count,until,revision:crypto.randomUUID()};
+    try {
+      if(!row) await store.insertOne({_id,...next});
+      else if(!(await store.updateOne(filter,{$set:next})).matchedCount) continue;
+      return {count,until,justLocked:Boolean(until)};
+    } catch(e){ if(e.code!==11000)throw e; }
+  }
+  throw Error('Login state busy');
+}
+
 function installAccess(app) {
   app.use("/api", async (req, res, next) => {
     res.set("Cache-Control", "private, no-store");
@@ -51,36 +93,56 @@ function installAccess(app) {
         bucket = { count: 0, until: now + 600000 };
         attempts.set(ip, bucket);
       }
-      const warn=(event)=>app.locals.recordLogin?.({
-        at:new Date(),event,role:"Login",device:String(req.get("User-Agent")||"").slice(0,160)
+      const { username,password }=req.body || {};
+      const admin = ["admin", "superadmin"].includes(username);
+      const marketing=!admin && username!=="reporter";
+      const info=loginInfo(req,username,ip);
+      const log=(event,extra={})=>app.locals.recordLogin?.({
+        ...info,at:new Date(),role:admin?'Admin':'Reporter',event,...extra
       });
       if (++bucket.count > 10) {
-        if(bucket.count===11)warn("limited");
+        if(bucket.count===11)log("limited");
         res.set("Retry-After",String(Math.ceil((bucket.until-now)/1000)));
         return res.status(429).json({ error: "Too many attempts. Please wait." });
       }
-      const failed=()=>{
-        if(bucket.count===1 || bucket.count===5) warn("failed");
-        return deny();
-      };
-      const { username, password } = req.body || {};
-      const admin = ["admin", "superadmin"].includes(username);
-      const marketing=!admin && username!=="reporter";
-      if(typeof username!=="string"||typeof password!=="string"||username.length>128||password.length>4096)return failed();
-      if(req.body.loginMode && req.body.loginMode!==(admin?'admin':'report'))
-        return failed();
-      let version;
-      if(marketing){
-        try{version=await app.locals.marketingLogin(username,password)}catch{return res.sendStatus(503)}
-        if(!version)return failed();
+      if(typeof username!=="string" || typeof password!=="string" || !password || password.length>4096 ||
+          !/^[a-z][a-z0-9._-]{2,39}$/.test(username) ||
+          (req.body.loginMode && req.body.loginMode!==(admin?'admin':'report'))){
+        log('invalid');return deny();
       }
-      const expected = admin ? process.env.KJ_ADMIN_PASSWORD : process.env.KJ_REPORTER_PASSWORD;
-      if (!marketing && (!expected || expected.length < 16 ||
-          process.env.KJ_ADMIN_PASSWORD === process.env.KJ_REPORTER_PASSWORD ||
-          typeof password !== "string" || !crypto.timingSafeEqual(digest(expected), digest(password)))) return failed();
-      const secret=marketing?null:admin?process.env.KJ_ADMIN_TOTP_SECRET:process.env.KJ_REPORTER_TOTP_SECRET;
-      if(!require('./protection.cjs').totpOK(secret,req.body?.otp,admin?'admin':'reporter')){if(bucket.count===1||bucket.count===5)warn('otp');return res.status(401).json({otp:true,error:'Authenticator code required'})}
-      app.locals.recordLogin?.({at:new Date(),role:marketing?'Reporter '+username:admin?'Admin':'Reporter',device:String(req.get('User-Agent')||'').slice(0,180),twoFactor:Boolean(secret)});
+      const key=admin?'admin':username;
+      const locked=state=>{
+        if(state.justLocked)log('locked',{until:state.until,count:3});
+        else log('blocked',{until:state.until});
+        res.set('Retry-After',String(Math.max(1,Math.ceil((state.until-Date.now())/1000))));
+        return res.status(429).json({error:'लॉगिन लॉक है। '+state.until.toLocaleString('hi-IN',{timeZone:'Asia/Kolkata'})+' IST के बाद कोशिश करें।'});
+      };
+      let version,secret;
+      try {
+        const store=app.locals.loginStore?.();
+        if(!store) return res.sendStatus(503);
+        if(marketing && !(await app.locals.reporterExists(username))){
+          log('failed');return deny();
+        }
+        const state=await loginAttempt(store,key,'check');
+        if(state.until)return locked(state);
+        const expected=admin?process.env.KJ_ADMIN_PASSWORD:process.env.KJ_REPORTER_PASSWORD;
+        if(!marketing && (!expected || expected.length<16 || process.env.KJ_ADMIN_PASSWORD===process.env.KJ_REPORTER_PASSWORD))return deny();
+        if(marketing)version=await app.locals.marketingLogin(username,password);
+        if(marketing ? !version : !crypto.timingSafeEqual(digest(expected),digest(password))){
+          const failure=await loginAttempt(store,key,'failure');
+          if(failure.until)return locked(failure);
+          log('failed',{count:failure.count});
+          return deny();
+        }
+        secret=marketing?null:admin?process.env.KJ_ADMIN_TOTP_SECRET:process.env.KJ_REPORTER_TOTP_SECRET;
+        if(!require('./protection.cjs').totpOK(secret,req.body?.otp,key)){
+          log('otp');return res.status(401).json({otp:true,error:'Authenticator code required'});
+        }
+        const result=await loginAttempt(store,key,'success');
+        if(result.until)return locked(result);
+      } catch { return res.sendStatus(503); }
+      log('success',{twoFactor:Boolean(secret)});
       attempts.delete(ip);
       sessions.delete(id);
       const token = crypto.randomBytes(32).toString("hex");

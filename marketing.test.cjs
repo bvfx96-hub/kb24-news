@@ -18,10 +18,22 @@ function fixture(){
   updateOne:async(q,u)=>{assert.ok(q.adsenseCode);assert.ok(q._id.equals(ad._id));Object.assign(ad,u.$set);return {matchedCount:1}},
   deleteOne:async q=>{assert.ok(q.adsenseCode);assert.ok(q._id.equals(ad._id));ad.deleted=true;return {deletedCount:1}}
  };
+ const locks=new Map();
+ const store={
+   findOne:async q=>locks.get(q._id),
+   insertOne:async row=>{if(locks.has(row._id))throw {code:11000};locks.set(row._id,row)},
+   updateOne:async(q,u)=>{
+     if(!locks.has(q._id)||locks.get(q._id).revision!==q.revision)return {matchedCount:0};
+     locks.set(q._id,{...locks.get(q._id),...u.$set});return {matchedCount:1};
+   },
+   deleteOne:async q=>({deletedCount:locks.get(q._id)?.revision===q.revision && locks.delete(q._id)?1:0})
+ };
+ app.locals.loginStore=()=>store;
+ app.locals.reporterExists=async id=>people.has(id);
  app.use(express.json());
  require('./access.cjs')(app);
  require('./marketing.cjs')(app,(req,res,next)=>next(),()=>({accounts,ads}));
- return {app,ad,people};
+ return {app,ad,people,locks};
 }
 module.exports=fixture;
 if(!process.env.KB24_UI_FIXTURE)test('Reporter submission requires approval, ads stay admin-only, revocation ends sessions',async t=>{
@@ -58,4 +70,27 @@ if(!process.env.KB24_UI_FIXTURE)test('Reporter submission requires approval, ads
  assert.equal((await call(owner,item,'DELETE',{confirm:String(ad._id)})).status,204);
  assert.equal((await call(owner,users+'/'+member.username,'DELETE')).status,204);
  assert.equal((await call(staff,list)).status,401);
+});
+
+if(!process.env.KB24_UI_FIXTURE)test('Three incorrect passwords lock both admin aliases for six hours, not the reporter',async t=>{
+ const {app,locks}=fixture(),events=[];
+ app.locals.recordLogin=row=>events.push(row);
+ const server=app.listen(0,'127.0.0.1');
+ await new Promise(r=>server.once('listening',r));t.after(()=>server.close());
+ const password=process.env.KJ_ADMIN_PASSWORD=randomUUID(),reporter=process.env.KJ_REPORTER_PASSWORD=randomUUID();
+ delete process.env.KJ_ADMIN_TOTP_SECRET;delete process.env.KJ_REPORTER_TOTP_SECRET;
+ const login=(username,password)=>fetch('http://127.0.0.1:'+server.address().port+'/api/session',{method:'POST',headers:{'X-KJ-Request':'panel','Content-Type':'application/json'},body:JSON.stringify({username,password})});
+ assert.equal((await login('admin','bad')).status,401);
+ assert.equal((await login('admin',password)).status,200);
+ const responses=await Promise.all(['admin','superadmin','admin'].map(id=>login(id,'wrong')));
+ assert.deepEqual(responses.map(x=>x.status).sort(),[401,401,429]);
+ const lock=locks.get('auth-lock:admin');
+ assert.ok(Math.abs(lock.until-Date.now()-21600000)<5000);
+ assert.equal((await login('superadmin',password)).status,429);
+ assert.equal((await login('reporter',reporter)).status,200);
+ assert.equal(events.filter(x=>x.event==='locked').length,1);
+ assert.equal(JSON.stringify(events).includes(password),false);
+ lock.until=new Date(Date.now()-100);
+ assert.equal((await login('admin',password)).status,200);
+ assert.equal(locks.size,0);
 });

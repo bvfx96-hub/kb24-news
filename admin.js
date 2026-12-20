@@ -1344,50 +1344,92 @@ async function uploadImage(file) {
   };
 }
 
-function waitForPhoto(input) {
-  if (input?.disabled) {
-    showToast("फोटो अपलोड हो रही है", "working", "अपलोड पूरा होने के बाद सेव करें।");
-    return true;
+const selectedPhotos=new Map();
+function clearSelection(input){
+  if(!input)return;
+  const old=selectedPhotos.get(input);
+  if(old){
+    selectedPhotos.delete(input);
+    URL.revokeObjectURL(old.src);
+    old.box.remove();
   }
-  if (input?.dataset.uploadFailed) {
-    showToast("फोटो अपलोड विफल रही", "error", "दोबारा फोटो चुनें, या फाइल हटाकर बिना नई फोटो के सेव करें।");
-    return true;
-  }
-  return false;
-}
-
-async function uploadAndFill(input, targetField, label) {
-  const file = input?.files?.[0];
-
-  if (!file) {
-    delete input?.dataset.uploadFailed;
-    return;
-  }
-  if (!targetField) {
-    return;
-  }
-
-  input.disabled = true;
+  input.disabled=false;
+  input.value="";
   delete input.dataset.uploadFailed;
-  showStatus(`${label} upload ho raha hai...`);
-
-  try {
-    const uploaded = await uploadImage(file);
-    targetField.value = uploaded.url;
-    targetField.dispatchEvent(new Event("input",{bubbles:true}));
-    input.value = "";
-    showStatus(`${label} uploaded. Ab Save dabayein.`, "success");
-    showToast(`${label} uploaded`, "success", "Save News Item dabane par article update ho jayega.");
-  } catch (error) {
-    input.dataset.uploadFailed = "1";
-    showStatus(`${label} upload failed: ${error.message}`, "error");
-    showToast(`${label} upload failed`, "error", error.message);
-  } finally {
-    input.disabled = false;
-  }
+}
+function photoForPreview(input,url){
+  const photo=selectedPhotos.get(input);
+  return photo && (!photo.url || photo.url===url) ? photo.src : url;
+}
+function waitForPhoto(input){
+  if(!input?.disabled && !input?.dataset.uploadFailed)return false;
+  const message=input.disabled?"फोटो अपलोड हो रही है। पूरा होने पर सेव करें।":"फोटो अपलोड नहीं हुई। दोबारा अपलोड करें या चयन हटाएँ।";
+  showStatus(message,"error");
+  showToast(message,"error");
+  return true;
+}
+async function uploadAndFill(input,targetField,label){
+  const file=input?.files?.[0];
+  if(!file||!targetField)return;
+  const old=selectedPhotos.get(input);
+  const original=old&&!old.url?old.original:targetField.value;
+  clearSelection(input);
+  const box=document.createElement('div');
+  box.style.cssText='display:grid;gap:6px;font-size:14px;overflow-wrap:anywhere';
+  const img=new Image();
+  img.style.cssText='display:block;width:100%;max-height:190px;object-fit:contain;background:#edf2fa;border-radius:8px';
+  img.alt='चुनी हुई फोटो';
+  const status=document.createElement('span');
+  status.setAttribute('role','status');
+  const retry=document.createElement('button'),cancel=document.createElement('button');
+  retry.type=cancel.type='button';
+  retry.className=cancel.className='ghost-btn';
+  retry.textContent='दोबारा अपलोड करें';
+  cancel.textContent='चयन हटाएँ';
+  for(const btn of [retry,cancel])btn.addEventListener('click',e=>e.preventDefault());
+  box.append(img,status,retry,cancel);
+  input.parentElement.append(box);
+  const photo={box,original,src:URL.createObjectURL(file),url:''};
+  selectedPhotos.set(input,photo);
+  img.src=photo.src;
+  const setUrl=value=>{
+    targetField.value=value;
+    targetField.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  cancel.onclick=()=>{clearSelection(input);setUrl(original)};
+  const run=async()=>{
+    if(input.disabled||selectedPhotos.get(input)!==photo)return;
+    input.disabled=true;
+    delete input.dataset.uploadFailed;
+    retry.hidden=true;
+    status.textContent='फोटो अपलोड हो रही है…';
+    status.style.color='#0b3970';
+    try{
+      const uploaded=await uploadImage(file);
+      if(selectedPhotos.get(input)!==photo)return;
+      if(!uploaded.url||!/^https?:/.test(uploaded.url))throw Error('फोटो का लिंक नहीं मिला।');
+      photo.url=uploaded.url;
+      setUrl(photo.url);
+      status.style.color='#067447';
+      status.textContent='✓ फोटो अपलोड हो गई। बदलाव सेव करें।';
+      showStatus(label+' uploaded. Ab Save dabayein.','success');
+    }catch(error){
+      if(selectedPhotos.get(input)!==photo)return;
+      input.dataset.uploadFailed='1';
+      retry.hidden=false;
+      status.style.color='#a10d25';
+      status.textContent='अपलोड विफल। '+error.message;
+      showToast(label+' upload failed','error',error.message);
+    }finally{
+      if(selectedPhotos.get(input)===photo)input.disabled=false;
+    }
+  };
+  retry.onclick=run;
+  return run();
 }
 
 function clearAdForm() {
+  clearSelection(fields.adUpload);
   if (!fields.adForm) return;
   fields.adId.value = "";
   setCampaign({}); fields.adTitle.value = "";
@@ -1401,6 +1443,7 @@ function clearAdForm() {
 }
 
 function fillAdForm(ad) {
+  clearSelection(fields.adUpload);
   fields.adId.value = ad._id || "";
   setCampaign(ad); fields.adTitle.value = ad.title || "";
   fields.adPosition.value = ad.position || "homepage";
@@ -1490,6 +1533,7 @@ async function deleteCurrentAd() {
 }
 
 function clearManualForm() {
+  clearSelection(fields.manualUpload);
   if (!fields.manualNewsForm) return;
   fields.manualId.value = "";
   fields.manualTitleHi.value = "";
@@ -1515,6 +1559,7 @@ function clearManualForm() {
 }
 
 function fillManualForm(item) {
+  clearSelection(fields.manualUpload);
   fields.manualId.value = item._id || "";
   fields.manualTitleHi.value = item.titleHi || item.title || "";
   fields.manualTitleEn.value = item.titleEn || "";
@@ -1742,7 +1787,7 @@ function previewManualNews() {
   const meta = previewMetaMarkup(payload);
   openPreviewModal({
     credit:payload.imageCredit, badge: payload.category || "MANUAL",
-    image: payload.image || fallbackImage,
+    image: photoForPreview(fields.manualUpload,payload.image) || fallbackImage,
     status: payload.status || "pending",
     localized: {
       hi: {
@@ -1769,7 +1814,7 @@ function previewNewsDraft() {
 
   openPreviewModal({
     credit:cbField("newsCredit").value, badge,
-    image: fields.newsImage.value.trim() || fallbackImage,
+    image: photoForPreview(fields.newsUpload,fields.newsImage.value.trim()) || fallbackImage,
     status,
     localized: {
       hi: {
@@ -1791,7 +1836,7 @@ function previewAdItem(ad = null) {
     title: fields.adTitle.value.trim() || "Advertisement",
     position: fields.adPosition.value || "homepage",
     target: fields.adTarget.value || "all",
-    image: absolutizeBackendUrl(fields.adImage.value.trim()),
+    image: photoForPreview(fields.adUpload,absolutizeBackendUrl(fields.adImage.value.trim())),
     linkUrl: fields.adLinkUrl.value.trim(),
     adsenseCode: fields.adCode.value.trim(),
     enabled: fields.adEnabled.checked
@@ -2322,6 +2367,7 @@ function fillTicker() {
 }
 
 function clearNewsForm() {
+  clearSelection(fields.newsUpload);
   closeNewsEditorPanel();
   fields.editingIndex.value = "";
   fields.newsTag.value = "";
@@ -2346,6 +2392,7 @@ function clearNewsForm() {
 }
 
 function fillNewsForm(index) {
+  clearSelection(fields.newsUpload);
   const item = state.news[index];
 
   if (!item) {
@@ -3345,11 +3392,29 @@ document.getElementById('historyBtn').onclick=async()=>{
     d.innerHTML='<button type="button">बंद करें</button><h2>लॉगिन और सुरक्षा अलर्ट</h2>';
     d.querySelector('button').onclick=()=>d.close();
     d.onclose=()=>d.remove();
+    const help=document.createElement('p');
+    help.textContent='हाल की 200 एंट्री • समय IST • नेटवर्क और स्थान अनुमानित हैं। VPN या प्रॉक्सी से बदल सकते हैं।';
+    const filter=document.createElement('input');
+    filter.type='search';filter.placeholder='ID, IP, डिवाइस या स्थान खोजें';
+    filter.style.cssText='width:100%;padding:10px;border:1px solid #b5c4db;border-radius:8px';
+    d.append(help,filter);
+    const stamp=t=>new Date(t).toLocaleString('hi-IN',{timeZone:'Asia/Kolkata'});
     for(const row of rows){
-      const p=document.createElement('p');
-      p.textContent=[formatDateTime(row.at),row.role,({limited:'बहुत अधिक प्रयास • अस्थायी रोक',failed:'लॉगिन असफल',otp:'OTP सत्यापन अधूरा'})[row.event]||(row.twoFactor?'सफल • 2FA':'सफल • पासवर्ड'),row.device].join(' · ');
-      d.append(p);
+      const card=document.createElement('section');
+      card.style.cssText='margin:10px 0;border:1px solid #d0dbeb;padding:12px;border-radius:10px;overflow-wrap:anywhere';
+      const title=document.createElement('strong');
+      const event=({invalid:'गलत ID या लॉगिन विकल्प',blocked:'लॉक के दौरान प्रयास',locked:'6 घंटे लॉक',limited:'बहुत अधिक प्रयास',failed:'लॉगिन असफल',otp:'OTP अधूरा'})[row.event]||(row.twoFactor?'सफल • 2FA':'सफल');
+      title.textContent=[row.username,row.role,event,row.count && row.count+'/3'].filter(Boolean).join(' · ');
+      title.style.color=!row.event||row.event==='success'?'#00634c':'#a12224';
+      card.append(title);
+      const mail=({pending:'भेजा जा रहा है',accepted:'मेल सेवा ने स्वीकार किया',failed:'भेजने में त्रुटि',unconfigured:'मेल सेवा कॉन्फ़िगर नहीं है'})[row.mail];
+      for(const value of [stamp(row.at),row.until&&'लॉक समाप्ति • '+stamp(row.until),row.ip&&'IP • '+row.ip,row.place,row.device,mail&&'ईमेल • '+mail]){
+        if(!value)continue;
+        const line=document.createElement('div');line.textContent=value;card.append(line);
+      }
+      d.append(card);
     }
+    filter.oninput=()=>d.querySelectorAll('section').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(filter.value.trim().toLowerCase()));
     if(!rows.length)d.append('अभी कोई रिकॉर्ड नहीं है।');
     document.body.append(d);panelHeader(d);d.showModal();
   }catch(e){showStatus(e.message,'error')}
@@ -3359,6 +3424,10 @@ document.getElementById('historyBtn').onclick=async()=>{
 for(const prefix of ['news','manual','ad']){
   const file=document.getElementById(prefix+'Upload');
   const field=document.getElementById(prefix+'Image');
+  field.addEventListener('input',()=>{
+    const photo=selectedPhotos.get(file);
+    if(photo && field.value!==photo.url)clearSelection(file);
+  });
   const picker=document.createElement('button');
   picker.type='button';picker.className='ghost-btn';
   picker.textContent='Media Library';
@@ -3387,7 +3456,7 @@ for(const prefix of ['news','manual','ad']){
           tile.style.cssText='background:#eef3fb;overflow-wrap:anywhere;font-size:12px';
           tile.append(img,String(item.name).slice(0,30));
           tile.onclick=()=>{
-            file.value='';
+            clearSelection(file);
             field.value=new URL(item.url,location.origin).href;
             field.dispatchEvent(new Event('input',{bubbles:true}));
             dialog.close();
