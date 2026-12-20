@@ -2234,7 +2234,7 @@ async function requireDatabase(req, res, next) {
   <title>Loading News | Comment बाज़</title>
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article45">
+  <link rel="stylesheet" href="/style.css?v=article46">
 </head>
 <body class="article-page">
   <main class="portal-shell">
@@ -2244,7 +2244,7 @@ async function requireDatabase(req, res, next) {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-<script defer src="/reader.js?v=45"></script></body>
+<script defer src="/reader.js?v=46"></script></body>
 </html>`);
     }
 
@@ -5039,7 +5039,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <link rel="apple-touch-icon" href="/assets/Comment_Baaz_Premium.svg">
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article45">
+  <link rel="stylesheet" href="/style.css?v=article46">
   <script type="application/ld+json">${renderNewsSchema(article, related, req)}</script>
   <script type="application/ld+json">${renderBreadcrumbSchema(news, req, language)}</script>
 </head>
@@ -5104,7 +5104,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   </main>
   ${mobileStickyAd ? `<div class="mobile-sticky-ad adsense-ready${/<img\b/i.test(mobileStickyAd)?" banner-loading":""}">${mobileStickyAd}</div>` : ""}
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=45"></script></body>
+<script defer src="/reader.js?v=46"></script></body>
 </html>`;
 }
 
@@ -5144,7 +5144,7 @@ function renderSearchPage(results, query, req) {
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article45">
+  <link rel="stylesheet" href="/style.css?v=article46">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SearchResultsPage","name":${JSON.stringify(title)},"description":${JSON.stringify(description)}}</script>
 </head>
 <body class="article-page">
@@ -5163,7 +5163,7 @@ function renderSearchPage(results, query, req) {
     <div class="search-results">${resultCards || "<p>No published news found.</p>"}</div>
   </main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=45"></script></body>
+<script defer src="/reader.js?v=46"></script></body>
 </html>`;
 }
 
@@ -5283,7 +5283,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article45">
+  <link rel="stylesheet" href="/style.css?v=article46">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":${JSON.stringify(title)},"description":${JSON.stringify(routeDescription)},"url":${JSON.stringify(canonical)}}</script>
 </head>
 <body class="article-page">
@@ -5308,7 +5308,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
     </section>
   </main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=45"></script></body>
+<script defer src="/reader.js?v=46"></script></body>
 </html>`;
 }
 
@@ -5393,13 +5393,13 @@ function renderWebStoriesIndex(news, req) {
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article45">
+  <link rel="stylesheet" href="/style.css?v=article46">
 </head>
 <body class="article-page">
   <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a>${topLanguages(req,language)}</header>
   <main class="web-stories-shell"><h1>Web Stories</h1><div class="web-story-grid">${cards || "<p>No published stories yet.</p>"}</div></main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=45"></script></body>
+<script defer src="/reader.js?v=46"></script></body>
 </html>`;
 }
 
@@ -6138,7 +6138,7 @@ app.get("/authors/comment-baaj", (req, res) => {
   const language=requestedLanguage(req);
   const base=publicBaseUrl(req), canonical=`${base}/authors/comment-baaj`;
   const schema={"@context":"https://schema.org","@type":"ProfilePage",mainEntity:{"@type":"Organization",name:"Comment बाज़ Desk",url:canonical,logo:`${base}/assets/Comment_Baaz_Premium.svg`,parentOrganization:{"@type":"NewsMediaOrganization",name:"Comment बाज़",url:`${base}/`},areaServed:{"@type":"State",name:"Chhattisgarh"}}};
-  res.type("html").send(`<!DOCTYPE html><html lang="${language}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(editionUrl(canonical,req))}"><link rel="stylesheet" href="/style.css?v=article45"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a>${topLanguages(req,language)}</header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">${language==="en"?"We publish local news, government updates and public notices from Chhattisgarh.":"यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।"}</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
+  res.type("html").send(`<!DOCTYPE html><html lang="${language}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(editionUrl(canonical,req))}"><link rel="stylesheet" href="/style.css?v=article46"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a>${topLanguages(req,language)}</header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">${language==="en"?"We publish local news, government updates and public notices from Chhattisgarh.":"यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।"}</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
 });
 
 const STATIC_PAGE_ROUTES = {
@@ -6926,7 +6926,7 @@ app.use((req, res) => {
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article45">
+  <link rel="stylesheet" href="/style.css?v=article46">
 </head>
 <body class="article-page">
   <main class="portal-shell">
@@ -6939,7 +6939,7 @@ app.use((req, res) => {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-<script defer src="/reader.js?v=45"></script></body>
+<script defer src="/reader.js?v=46"></script></body>
 </html>`);
   }
 
