@@ -6028,12 +6028,19 @@ app.get("/api/news-analytics", requireDatabase, async (req, res, next) => {
   }
 });
 
+async function findAnalyticsArticle(id, source) {
+  if (!ObjectId.isValid(id)) return null;
+  const oid = new ObjectId(id);
+  const primary = source === "ai" ? newsCollection : manualNewsCollection;
+  const secondary = source === "ai" ? manualNewsCollection : newsCollection;
+  return (await primary.findOne({ _id: oid })) || (await secondary.findOne({ _id: oid }));
+}
+
 app.post("/api/news-analytics/click", requireDatabase, async (req, res, next) => {
   try {
     const id = normalizeText(req.body?.id);
     const source = normalizeText(req.body?.source || "manual");
-    const collection = source === "ai" ? newsCollection : manualNewsCollection;
-    const news = ObjectId.isValid(id) ? await collection.findOne({ _id: new ObjectId(id) }) : null;
+    const news = await findAnalyticsArticle(id, source);
 
     if (!news) {
       return res.status(404).json({ error: "article not found" });
@@ -6050,8 +6057,7 @@ app.post("/api/news-analytics/view", requireDatabase, async (req, res, next) => 
   try {
     const id = normalizeText(req.body?.id);
     const source = normalizeText(req.body?.source || "manual");
-    const collection = source === "ai" ? newsCollection : manualNewsCollection;
-    const news = ObjectId.isValid(id) ? await collection.findOne({ _id: new ObjectId(id) }) : null;
+    const news = await findAnalyticsArticle(id, source);
 
     if (!news) {
       return res.status(404).json({ error: "article not found" });
