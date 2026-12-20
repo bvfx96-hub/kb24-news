@@ -115,12 +115,18 @@ async function locate(ip,city,region,country){
   if(/^[A-Z]{2}$/.test(country))country=new Intl.DisplayNames(['hi'],{type:'region'}).of(country);
   return [city,region,country].filter(Boolean).join(', ');
 }
+function readableDevice(ua){
+  ua=String(ua||'');
+  const os=/windows/i.test(ua)?'Windows':/android/i.test(ua)?'Android':/iphone|ipad/i.test(ua)?'iPhone/iPad':/mac os/i.test(ua)?'Mac':/linux/i.test(ua)?'Linux':'';
+  const browser=/edg\//i.test(ua)?'Edge':/opr\/|opera/i.test(ua)?'Opera':/chrome\//i.test(ua)?'Chrome':/firefox\//i.test(ua)?'Firefox':/safari\//i.test(ua)?'Safari':'';
+  return [browser,os].filter(Boolean).join(' · ')||'अज्ञात डिवाइस';
+}
 function message(entry){
   const stamp=d=>d.toLocaleString('hi-IN',{timeZone:'Asia/Kolkata'})+' IST';
   const event=({locked:'खाता 6 घंटे के लिए लॉक',enabled:'2FA चालू हुआ',disabled:'2FA बंद हुआ',revoked:'सभी डिवाइस से लॉगआउट'})[entry.event]||
     (entry.newDevice?'सावधान • नए ब्राउज़र से लॉगिन':'सफल लॉगिन');
   const warning=entry.newDevice||['disabled','locked'].includes(entry.event);
-  const rows=[['खाता',entry.username+' ('+entry.role+')'],['समय',stamp(entry.at)],['अनुमानित स्थान',entry.place||'उपलब्ध नहीं'],['नेटवर्क IP',entry.ip],['ब्राउज़र',entry.device]];
+  const rows=[['खाता',entry.username+' ('+entry.role+')'],['समय',stamp(entry.at)],['अनुमानित स्थान',entry.place||'उपलब्ध नहीं'],['नेटवर्क IP',entry.ip],['ब्राउज़र',readableDevice(entry.device)]];
   if(entry.until)rows.push(['लॉक खुलेगा',stamp(entry.until)]);
   if(entry.recovered)rows.push(['सत्यापन','रिकवरी कोड इस्तेमाल हुआ']);
   const note=(entry.newDevice?'इस ब्राउज़र की पहचान नहीं हुई। कुकी मिटाने पर भी ऐसा हो सकता है। ':'')+'अगर यह आपने नहीं किया, तो अपने एडमिन पैनल में लॉगिन इतिहास जाँचें, सभी डिवाइस से लॉगआउट करें और पासवर्ड बदलें। स्थान IP पर आधारित है और गलत हो सकता है।';
@@ -128,4 +134,4 @@ function message(entry){
   const html='<div lang="hi" style="font:16px/1.6 Arial,sans-serif;color:#11264a;max-width:540px;margin:auto;border:1px solid #dde4ef"><div style="background:#062453;color:white;padding:16px;border-bottom:4px solid #ffc400"><b>Comment बाज़</b> · सुरक्षा सूचना</div><div style="padding:18px"><h2 style="color:'+(warning?'#aa2818':'#046550')+'">'+event+'</h2>'+rows.map(([label,v])=>'<p style="overflow-wrap:anywhere"><b>'+label+'</b><br>'+esc(v)+'</p>').join('')+'<p style="background:#f1f5fb;padding:12px">'+note+'</p><small>IP location data by MaxMind GeoLite2 · www.maxmind.com</small></div></div>';
   return {subject:'Comment Baaz | '+event,html,text:[event,...rows.map(r=>r.join(' • ')),note].join('\n')};
 }
-module.exports={policy,manage,verify,device,locate,message};
+module.exports={policy,manage,verify,device,locate,message,readableDevice};

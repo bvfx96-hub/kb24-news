@@ -3351,6 +3351,12 @@ bindEvents();
 setAccess(false);
 startPanel().catch(() => setAccess(false));
 
+function readableDevice(ua){
+  ua=String(ua||'');
+  const os=/windows/i.test(ua)?'Windows':/android/i.test(ua)?'Android':/iphone|ipad/i.test(ua)?'iPhone/iPad':/mac os/i.test(ua)?'Mac':/linux/i.test(ua)?'Linux':'';
+  const browser=/edg\//i.test(ua)?'Edge':/opr\/|opera/i.test(ua)?'Opera':/chrome\//i.test(ua)?'Chrome':/firefox\//i.test(ua)?'Firefox':/safari\//i.test(ua)?'Safari':'';
+  return [browser,os].filter(Boolean).join(' · ')||'अज्ञात डिवाइस';
+}
 document.getElementById('historyBtn').onclick=async()=>{
   try{
     const rows=await apiRequest('/api/login-history');
@@ -3376,7 +3382,7 @@ document.getElementById('historyBtn').onclick=async()=>{
       title.style.color=!row.event||row.event==='success'?'#00634c':'#a12224';
       card.append(title);
       const mail=({pending:'भेजा जा रहा है',accepted:'मेल सेवा ने स्वीकार किया',failed:'भेजने में त्रुटि',unconfigured:'मेल सेवा कॉन्फ़िगर नहीं है'})[row.mail];
-      for(const value of [stamp(row.at),row.until&&'लॉक समाप्ति • '+stamp(row.until),row.ip&&'IP • '+row.ip,row.place,row.device,mail&&'ईमेल • '+mail]){
+      for(const value of [stamp(row.at),row.until&&'लॉक समाप्ति • '+stamp(row.until),row.ip&&'IP • '+row.ip,row.place,readableDevice(row.device),mail&&'ईमेल • '+mail]){
         if(!value)continue;
         const line=document.createElement('div');line.textContent=value;card.append(line);
       }
