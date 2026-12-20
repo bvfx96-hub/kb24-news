@@ -2253,7 +2253,7 @@ async function requireDatabase(req, res, next) {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-<script defer src="/reader.js?v=46"></script></body>
+<script defer src="/reader.js?v=47"></script></body>
 </html>`);
     }
 
@@ -5114,7 +5114,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   </main>
   ${mobileStickyAd ? `<div class="mobile-sticky-ad adsense-ready${/<img\b/i.test(mobileStickyAd)?" banner-loading":""}">${mobileStickyAd}</div>` : ""}
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=46"></script></body>
+<script defer src="/reader.js?v=47"></script></body>
 </html>`;
 }
 
@@ -5174,7 +5174,7 @@ function renderSearchPage(results, query, req) {
     <div class="search-results">${resultCards || "<p>No published news found.</p>"}</div>
   </main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=46"></script></body>
+<script defer src="/reader.js?v=47"></script></body>
 </html>`;
 }
 
@@ -5320,7 +5320,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
     </section>
   </main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=46"></script></body>
+<script defer src="/reader.js?v=47"></script></body>
 </html>`;
 }
 
@@ -5412,7 +5412,7 @@ function renderWebStoriesIndex(news, req) {
   <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a>${topLanguages(req,language)}</header>
   <main class="web-stories-shell"><h1>Web Stories</h1><div class="web-story-grid">${cards || "<p>No published stories yet.</p>"}</div></main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=46"></script></body>
+<script defer src="/reader.js?v=47"></script></body>
 </html>`;
 }
 
@@ -6959,7 +6959,7 @@ app.use((req, res) => {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-<script defer src="/reader.js?v=46"></script></body>
+<script defer src="/reader.js?v=47"></script></body>
 </html>`);
   }
 
