@@ -481,6 +481,14 @@ if(remoteReader){
     const list=items.filter(n=>city?n.city===slug:n.categorySlug===slug||(slug==="breaking"&&n.breaking));
     res.send(renderCategoryLandingPage({path:req.path,title:info.label,category:city?"Local News":info.label,description:info.label+" समाचार"},list,await publicSettings(readerDevice(req)),req));
   }));
+  app.get("/:category/:slug",fromFeed(async(items,req,res,next)=>{
+    if(!categoryFromValue(req.params.category))return next();
+    const article=items.find(n=>n.slug===req.params.slug||editions.publicSlug(n)===req.params.slug) || await archivedArticle(req.params.slug);
+    if(article && redirectOldArticle(req,res,article))return;
+    if(!article)return next();
+    res.set("Cache-Control","private, no-store");
+    res.send(renderArticlePage(article,items.filter(n=>n!==article).slice(0,4),req,{},await publicSettings(readerDevice(req))));
+  }));
 }
 
 async function renderHomepage(req) {
