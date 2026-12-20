@@ -48,6 +48,11 @@
       }
     },
     {
+      "src": "/api/news-analytics/view",
+      "methods": ["POST"],
+      "dest": "https://kj24-news.onrender.com/api/news-analytics/view"
+    },
+    {
       "src": "/(.*)",
       "dest": "/server.js"
     }

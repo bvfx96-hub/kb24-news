@@ -68,7 +68,7 @@ function installAccess(app) {
     const read = ["GET", "HEAD"].includes(req.method);
     const deny = () => res.status(user ? 403 : 401).json({ error: "Access denied" });
     if (!read && req.get("X-KJ-Request") !== "panel" &&
-        !(req.method === "POST" && ["/push/subscribe", "/news-analytics/click"].includes(path))) return deny();
+        !(req.method === "POST" && ["/push/subscribe", "/news-analytics/click", "/news-analytics/view"].includes(path))) return deny();
     if (Object.values(req.query).some(value => typeof value !== "string")) return deny();
 
     if(user?.role==='superadmin' && !(path==='/session'&&!read)){
@@ -187,7 +187,7 @@ function installAccess(app) {
       return next();
     }
     if (req.method === "POST") {
-      if (["/push/subscribe", "/news-analytics/click"].includes(path)) return next();
+      if (["/push/subscribe", "/news-analytics/click", "/news-analytics/view"].includes(path)) return next();
       if (user?.role === "reporter") {
         if (path === "/uploads") return next();
         if (path === "/manual-news") {

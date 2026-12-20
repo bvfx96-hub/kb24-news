@@ -21,6 +21,9 @@
   const box=document.querySelector('#cb-feedback');
   if(!box)return;
   const key=box.dataset.key;
+  const viewPayload=JSON.stringify({id:key,source:box.dataset.source});
+  if(navigator.sendBeacon)navigator.sendBeacon('/api/news-analytics/view',new Blob([viewPayload],{type:'application/json'}));
+  else fetch('/api/news-analytics/view',{method:'POST',headers:{'Content-Type':'application/json'},body:viewPayload,keepalive:true}).catch(()=>{});
   const msg=box.querySelector('[role=status]');
   const refresh=async()=>{
     const data=await (await fetch('/cb/comments/'+key,{cache:'no-store'})).json();

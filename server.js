@@ -5083,7 +5083,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
       <div class="article-body">${paragraphs}</div>
       ${/^https?:\/\//i.test(news.sourceUrl||"") ? `<p><a href="${escapeHTML(news.sourceUrl)}" rel="noopener" target="_blank">मूल स्रोत पढ़ें</a></p>` : ""}
       ${news.automated?'<p><a href="/transparency">इस खबर को तैयार करने में AI की मदद ली गई है।</a></p>':""}
-      <section id="cb-feedback" data-key="${escapeHTML(String(news._id))}">
+      <section id="cb-feedback" data-key="${escapeHTML(String(news._id))}" data-source="${news.automated ? "ai" : "manual"}">
       <details><summary>60 सेकंड में खबर</summary><p>${escapeHTML(article.summary)}</p></details>
       <h2>क्या यह खबर उपयोगी थी?</h2><button data-vote="yes">हाँ</button> <button data-vote="no">नहीं</button>
       <p id="cb-result"></p><form><label>आपकी राय<textarea required maxlength="500" placeholder="व्यक्तिगत जानकारी न लिखें"></textarea></label><button>समीक्षा के लिए भेजें</button></form>
@@ -6036,6 +6036,24 @@ app.post("/api/news-analytics/click", requireDatabase, async (req, res, next) =>
   }
 });
 
+app.post("/api/news-analytics/view", requireDatabase, async (req, res, next) => {
+  try {
+    const id = normalizeText(req.body?.id);
+    const source = normalizeText(req.body?.source || "manual");
+    const collection = source === "ai" ? newsCollection : manualNewsCollection;
+    const news = ObjectId.isValid(id) ? await collection.findOne({ _id: new ObjectId(id) }) : null;
+
+    if (!news) {
+      return res.status(404).json({ error: "article not found" });
+    }
+
+    await incrementAnalytics(news, "view");
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 async function sendCategoryPage(req, res, next, rawSlug) {
   try {
     const categoryAlias = {
@@ -6443,7 +6461,6 @@ app.get("/news/:slug", requireDatabase, async (req, res, next) => {
     }
 
     if(redirectOldArticle(req,res,news))return;
-    await incrementAnalytics(news, "view");
     const related = await findRelatedNews(news, 4);
     const adjacent = await findAdjacentNews(news);
     res.set("Cache-Control","private, no-store");
@@ -6469,7 +6486,6 @@ app.get("/category/:category/:slug", requireDatabase, async (req, res, next) => 
     }
 
     if(redirectOldArticle(req,res,news))return;
-    await incrementAnalytics(news, "view");
     const related = await findRelatedNews(news, 4);
     const adjacent = await findAdjacentNews(news);
     res.set("Cache-Control","private, no-store");
@@ -6494,7 +6510,6 @@ app.get("/:category/:slug", requireDatabase, async (req, res, next) => {
     }
 
     if(redirectOldArticle(req,res,news))return;
-    await incrementAnalytics(news, "view");
     const related = await findRelatedNews(news, 4);
     const adjacent = await findAdjacentNews(news);
     res.set("Cache-Control","private, no-store");
