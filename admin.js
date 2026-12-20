@@ -948,6 +948,11 @@ async function apiRequest(path, options = {}) {
         // Keep the status-based message when the response is not JSON.
       }
 
+      if (response.status === 401 && currentAdminUser) {
+        setAccess(false);
+        fields.loginError.textContent = "Session समाप्त हो गया है। कृपया दोबारा लॉगिन करें।";
+      }
+
       throw new Error(friendlyErrorMessage(message));
     }
 
