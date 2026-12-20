@@ -43,18 +43,18 @@
     let body='',start=0;
     text=String(text||'');
     for(const match of text.matchAll(tokenPattern)){
-      body+=text.slice(start,match.index);
+      body+=items.length?text.slice(start,match.index).trimStart():text.slice(start,match.index);
       const values=match[2].split('|');
       if(values.length!==3||items.length>=20)invalid('मीडिया लाइन जाँचें। एक भाषा में अधिकतम 20 आइटम जोड़ें।');
       const [src,caption,credit]=values.map(v=>v.replace(/%25|%7C|%5D|%5B/g,decodeURIComponent));
       const before=compact(body);
       items.push({...clean({kind:match[1],src,caption,credit}),at:before.length,anchor:before.slice(-48)});
-      body+=' ';
+      body=body.trimEnd()+' ';
       start=match.index+match[0].length;
     }
-    body+=text.slice(start);
+    body+=items.length?text.slice(start).trimStart():text.slice(start);
     if(body.includes('[[CB:'))invalid();
-    return {body:items.length?compact(body):text,items};
+    return {body:items.length?body.trim():text,items};
   }
   function validate(data){
     const result={};
@@ -70,7 +70,22 @@
   }
   function split(text,items){
     if(!items?.length)return [text];
-    text=compact(text);
+    // Media anchors count compacted whitespace, but paragraph and list breaks
+    // must survive editing, preview and publication.
+    const original=String(text||'').trim();
+    const gaps=[];
+    let removed=0;
+    for(const m of original.matchAll(/\s{2,}/gu)){
+      const from=m.index-removed;
+      removed+=m[0].length-1;
+      gaps.push({from,removed});
+    }
+    let cursor=0,offset=0;
+    function position(i){
+      while(cursor<gaps.length&&gaps[cursor].from<i)offset=gaps[cursor++].removed;
+      return i+offset;
+    }
+    text=compact(original);
     const parts=[];
     let last=0;
     for(const item of items){
@@ -80,10 +95,10 @@
         if(found!==-1)end=found+item.anchor.length;
         else while(end<text.length&&end>0&&text[end]!==' '&&text[end-1]!==' ')end++;
       }
-      parts.push(text.slice(last,end).trim(),item);
+      parts.push(original.slice(position(last),position(end)).trim(),item);
       last=end;
     }
-    parts.push(text.slice(last).trim());
+    parts.push(original.slice(position(last)).trim());
     return parts;
   }
   function hydrate(row){

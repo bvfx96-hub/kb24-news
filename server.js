@@ -533,7 +533,7 @@ app.get("/:legacy.html", (req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:inline-media|admin|marketing|highlights|editorial|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:article-format|inline-media|admin|marketing|highlights|editorial|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
     return publicFiles(req, res, next);
   }
   next();
@@ -820,7 +820,7 @@ function cleanNewsCopyText(value, options = {}) {
     .replace(/&#160;/giu, " ")
     .replace(/&amp;/giu, "&")
     .replace(/\|\s*google news\s*$/iu, "")
-    .replace(/\s{2,}/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
     .trim();
 
   [options.sourceName, options.feedSourceName].map((item) => normalizeText(item)).filter(Boolean).forEach((name) => {
@@ -4932,37 +4932,7 @@ function readerAds(ads={}){
     /data-cb-unit/.test(value)||!/adsbygoogle|data-ad-slot/i.test(value)?value:studio.adUnit(value,publisher.ads)]));
 }
 
-function listLikeBodyLine(paragraph) {
-  if (paragraph.length > 90) return null;
-  const match = paragraph.match(/^([^:：\n]{2,40})[:：]\s*(\S.{0,70})$/);
-  if (!match) return null;
-  const [, label, value] = match;
-  if (!/\d/.test(value)) return null;
-  return { label: normalizeText(label), value: normalizeText(value) };
-}
-
-function formatBodyParagraphs(paragraphs) {
-  const blocks = [];
-  let index = 0;
-  while (index < paragraphs.length) {
-    const items = [];
-    let cursor = index;
-    while (cursor < paragraphs.length) {
-      const item = listLikeBodyLine(paragraphs[cursor]);
-      if (!item) break;
-      items.push(item);
-      cursor += 1;
-    }
-    if (items.length >= 2) {
-      blocks.push(`<ul class="article-stat-list">${items.map((item) => `<li><strong>${escapeHTML(item.label)}:</strong> ${escapeHTML(item.value)}</li>`).join("")}</ul>`);
-      index = cursor;
-    } else {
-      blocks.push(`<p>${escapeHTML(paragraphs[index])}</p>`);
-      index += 1;
-    }
-  }
-  return blocks;
-}
+const articleFormat=require("./article-format.js");
 
 function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const language = requestedLanguage(req);
@@ -5010,26 +4980,8 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     ? `<a href="${escapeHTML(articleUrl(adjacent.next, req))}?lang=${language}"><span>${language === "hi" ? "\u0905\u0917\u0932\u0940 \u0916\u092c\u0930" : "Next story"}</span><strong>${escapeHTML(localizedValue(adjacent.next, "title", language))}</strong></a>`
     : "";
   const bodyText = stripBodyImages(article.body || article.summary);
-  const rawParagraphs = bodyText
-    .split(/\n{2,}/)
-    .map((paragraph) => normalizeText(paragraph))
-    .filter(Boolean);
-  const sentenceParagraphs = (bodyText.match(/[^।.!?]+[।.!?]?/g) || [])
-    .map((sentence) => normalizeText(sentence))
-    .filter(Boolean)
-    .reduce((groups, sentence, index) => {
-      const groupIndex = Math.floor(index / 2);
-      groups[groupIndex] = [groups[groupIndex], sentence].filter(Boolean).join(" ");
-      return groups;
-    }, [])
-    .filter(Boolean);
-  const articleParagraphs = rawParagraphs.length >= 3 ? rawParagraphs : (sentenceParagraphs.length > 1 ? sentenceParagraphs : rawParagraphs);
-  const media = news.inlineMedia?.[language];
-  const paragraphItems = media?.length
-    ? articleMedia.split(bodyText,media).flatMap(part=>typeof part==='string'
-      ? formatBodyParagraphs(part.split(/\n+|(?<=[।.!?])\s+(?=[^0-9])/u).filter(Boolean))
-      : [articleMedia.render(part,language)])
-    : formatBodyParagraphs(articleParagraphs);
+  const paragraphItems = articleMedia.split(bodyText,news.inlineMedia?.[language])
+    .flatMap(part=>typeof part==='string'?articleFormat.blocks(part):[articleMedia.render(part,language)]);
   const displayAds=readerAds(settings.ads);
   const headerAd = normalizeText(displayAds?.header);
   const inArticleAd = normalizeText(displayAds?.inArticle || displayAds?.["article-top"] || displayAds?.["article-bottom"] || displayAds?.sidebar || displayAds?.homepage);
@@ -5105,7 +5057,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
       <a class="portal-back" href="${escapeHTML(categoryUrl)}">${escapeHTML(labels.home)} / ${escapeHTML(news.category || labels.news)}</a>
       <span class="tag">${escapeHTML(categoryLabel)}</span>
       ${language === "en" && hasHindiText(article.title) ? "<p>English translation unavailable. Showing the Hindi original.</p>" : ""}
-      <h1>${escapeHTML(article.title)}</h1>
+      <h1 style="font-weight:800;line-height:1.38">${escapeHTML(article.title)}</h1>
       <p class="article-summary">${escapeHTML(article.summary)}</p>
       <figure class="article-hero-figure">
         ${articleImageMarkup(articleBanner, article.title, "article-hero-image", { loading: "eager" })}
