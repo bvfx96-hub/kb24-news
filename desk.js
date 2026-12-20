@@ -139,14 +139,14 @@ async function openReportsPanel(initialTab=0){
     select(active);
     section=panels[0];
     el('h2','प्रकाशन और आर्काइव');
-    if(!queue.length)el('p','कोई लेख नहीं है।');
+    if(!queue.length){const p=el('p','');p.className='cb-empty';p.innerHTML='<i class="fa-solid fa-folder-open" aria-hidden="true"></i>कोई लेख नहीं है।';}
     for(const a of queue){
       const row=el('p',a.title+' · '+(a.scheduledAt?new Date(a.scheduledAt).toLocaleString():'आर्काइव')+' ');
       el('button','वापस समीक्षा में',row).onclick=()=>send({action:'restore',key:a._id,manual:a.manual});
     }
     section=panels[1];
     el('h2','पाठकों की राय');
-    if(!comments.length)el('p','अभी कोई प्रतिक्रिया नहीं है।');
+    if(!comments.length){const p=el('p','');p.className='cb-empty';p.innerHTML='<i class="fa-solid fa-comment-dots" aria-hidden="true"></i>अभी कोई प्रतिक्रिया नहीं है।';}
     for(const c of comments){
       const row=el('p',c.message);
       const ref=el('small','लेख #'+String(c.key).slice(-6)+(c.approved?' · स्वीकृत':' · समीक्षा बाकी'),row);

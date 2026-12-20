@@ -3371,30 +3371,42 @@ document.getElementById('historyBtn').onclick=async()=>{
     d.querySelector('button').onclick=()=>d.close();
     d.onclose=()=>d.remove();
     const help=document.createElement('p');
+    help.className='security-help';
     help.textContent='हाल की 200 एंट्री • समय IST • नेटवर्क और स्थान अनुमानित हैं। VPN या प्रॉक्सी से बदल सकते हैं।';
     const filter=document.createElement('input');
     filter.type='search';filter.placeholder='ID, IP, डिवाइस या स्थान खोजें';
-    filter.style.cssText='width:100%;padding:10px;border:1px solid #b5c4db;border-radius:8px';
+    filter.className='security-filter';
     addSecurityControls(d);
-    d.append(help,filter);
+    const log=document.createElement('div');
+    log.className='security-log';
+    d.append(help,filter,log);
     const stamp=t=>new Date(t).toLocaleString('hi-IN',{timeZone:'Asia/Kolkata'});
     for(const row of rows){
       const card=document.createElement('section');
-      card.style.cssText='margin:10px 0;border:1px solid #d0dbeb;padding:12px;border-radius:10px;overflow-wrap:anywhere';
+      card.className='security-entry';
+      const danger=row.event&&row.event!=='success';
+      if(danger)card.dataset.tone='danger';
+      card.append(Object.assign(document.createElement('span'),{className:'security-entry-dot'}));
+      const body=document.createElement('div');
+      body.className='security-entry-body';
       const title=document.createElement('strong');
+      title.className='security-entry-title';
       const event=({invalid:'गलत ID या लॉगिन विकल्प',blocked:'लॉक के दौरान प्रयास',locked:'6 घंटे लॉक',limited:'बहुत अधिक प्रयास',failed:'लॉगिन असफल',otp:'OTP जाँच',enabled:'2FA चालू',disabled:'2FA बंद',revoked:'सभी डिवाइस से लॉगआउट'})[row.event]||(row.twoFactor?'सफल • 2FA':'सफल');
       title.textContent=[row.username,row.role,event,row.newDevice&&"नया ब्राउज़र",row.recovered&&"रिकवरी कोड",row.count && row.count+'/3'].filter(Boolean).join(' · ');
-      title.style.color=!row.event||row.event==='success'?'#00634c':'#a12224';
-      card.append(title);
+      body.append(title);
+      const meta=document.createElement('div');
+      meta.className='security-entry-meta';
       const mail=({pending:'भेजा जा रहा है',accepted:'मेल सेवा ने स्वीकार किया',failed:'भेजने में त्रुटि',unconfigured:'मेल सेवा कॉन्फ़िगर नहीं है'})[row.mail];
       for(const value of [stamp(row.at),row.until&&'लॉक समाप्ति • '+stamp(row.until),row.ip&&'IP • '+row.ip,row.place,readableDevice(row.device),mail&&'ईमेल • '+mail]){
         if(!value)continue;
-        const line=document.createElement('div');line.textContent=value;card.append(line);
+        const span=document.createElement('span');span.textContent=value;meta.append(span);
       }
-      d.append(card);
+      body.append(meta);
+      card.append(body);
+      log.append(card);
     }
-    filter.oninput=()=>d.querySelectorAll('section').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(filter.value.trim().toLowerCase()));
-    if(!rows.length)d.append('अभी कोई रिकॉर्ड नहीं है।');
+    filter.oninput=()=>log.querySelectorAll('section').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(filter.value.trim().toLowerCase()));
+    if(!rows.length){const empty=document.createElement('p');empty.className='cb-empty';empty.innerHTML='<i class="fa-solid fa-shield-halved" aria-hidden="true"></i>अभी कोई रिकॉर्ड नहीं है।';d.append(empty);}
     document.body.append(d);panelHeader(d);d.showModal();
   }catch(e){showStatus(e.message,'error')}
 };
