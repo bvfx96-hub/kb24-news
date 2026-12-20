@@ -307,6 +307,7 @@ app.locals.recordLogin=entry=>{
 app.get("/api/login-history",requireDatabase,async(req,res,next)=>{
   try{res.json((await settingsCollection.findOne({_id:"login-history"}))?.logins?.reverse()||[])}catch(e){next(e)}
 });
+const articleMedia=require("./inline-media.js");
 const reportCheck=require("./report-check.js");
 app.get('/api/editor/media',requireDatabase,async(req,res,next)=>{
   try{
@@ -532,7 +533,7 @@ app.get("/:legacy.html", (req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:admin|marketing|highlights|editorial|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
+  if (/^\/(?:assets\/[\w.\/-]+\.(?:png|webp|svg|jpg|jpeg|gif|ico|woff2?|mp4)|(?:inline-media|admin|marketing|highlights|editorial|script|policy-language|reader|desk|mobile|report-check|push-worker|headlines)\.js|(?:style|admin|mobile)\.css|admin\.html)$/i.test(req.path) && !req.path.includes("..")) {
     return publicFiles(req, res, next);
   }
   next();
@@ -2035,6 +2036,7 @@ function normalizeNews(input, existing = {}) {
   const news = {
     title,
     summary: normalizeText(input.summary),
+    inlineMedia: articleMedia.validate(input.inlineMedia ?? existing.inlineMedia),
     body: normalizeText(input.body),
     titleEn: normalizeText(input.titleEn || input.title || existing.titleEn || existing.title),
     summaryEn: normalizeText(input.summaryEn || input.summary || existing.summaryEn || existing.summary),
@@ -2147,6 +2149,7 @@ function serializeNews(doc) {
     _id: String(doc._id),
     title: doc.title,
     summary: doc.summary,
+    inlineMedia: doc.inlineMedia,
     body: doc.body,
     titleEn: normalizeText(doc.titleEn),
     summaryEn: normalizeText(doc.summaryEn),
@@ -5021,7 +5024,12 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     }, [])
     .filter(Boolean);
   const articleParagraphs = rawParagraphs.length >= 3 ? rawParagraphs : (sentenceParagraphs.length > 1 ? sentenceParagraphs : rawParagraphs);
-  const paragraphItems = formatBodyParagraphs(articleParagraphs);
+  const media = news.inlineMedia?.[language];
+  const paragraphItems = media?.length
+    ? articleMedia.split(bodyText,media).flatMap(part=>typeof part==='string'
+      ? formatBodyParagraphs(part.split(/\n+|(?<=[।.!?])\s+(?=[^0-9])/u).filter(Boolean))
+      : [articleMedia.render(part,language)])
+    : formatBodyParagraphs(articleParagraphs);
   const displayAds=readerAds(settings.ads);
   const headerAd = normalizeText(displayAds?.header);
   const inArticleAd = normalizeText(displayAds?.inArticle || displayAds?.["article-top"] || displayAds?.["article-bottom"] || displayAds?.sidebar || displayAds?.homepage);

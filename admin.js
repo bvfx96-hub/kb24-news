@@ -790,7 +790,13 @@ function listLikeBodyLine(paragraph) {
   return { label: label.trim(), value: value.trim() };
 }
 
-function formatBodyHtml(text = "") {
+function formatBodyHtml(text = "",lang="hi") {
+  if(String(text).includes('[[CB:')){
+    try{
+      const data=CBMedia.parse(text);
+      return CBMedia.split(data.body,data.items).map(p=>typeof p==='string'?(p?formatBodyHtml(p,lang):''):CBMedia.render(p,lang)).join('');
+    }catch(e){return '<p role="alert">'+escapeHTML(e.message)+'</p>'}
+  }
   const bodyText = String(text || "").trim();
   if (!bodyText) {
     return "<p></p>";
@@ -960,6 +966,8 @@ async function apiRequest(path, options = {}) {
   const { loadingMessage, ...fetchOptions } = options;
   if (options.body && ["PUT","POST"].includes(options.method) && /^\/api\/(manual-news|news)(\/[a-f0-9]{24})?(\/approve)?$/i.test(path)) {
     const item = JSON.parse(options.body);
+    prepareInlineCopy(item);
+    fetchOptions.body=JSON.stringify(item);
     if (item.status==="published" || path.endsWith("/approve")) {
       const id=path.split('/')[3];
       const original=id && path.startsWith('/api/news/') && state.news.find(n=>n._id===id);
@@ -998,7 +1006,12 @@ async function apiRequest(path, options = {}) {
       return null;
     }
 
-    return response.json();
+    const data=await response.json();
+    if(/^\/api\/(?:manual-news|news)(?:[/?]|$)/.test(path)){
+      if(Array.isArray(data))data.forEach(CBMedia.hydrate);
+      else CBMedia.hydrate(data);
+    }
+    return data;
   } finally {
     setAdminLoading(false);
   }
@@ -1665,6 +1678,7 @@ async function saveManualNews(event) {
     const uploadedUrl = fields.manualUpload?.files?.[0] ? (await uploadImage(fields.manualUpload.files[0])).url : "";
     const id = isReporter()?"":fields.manualId.value;
     const payload=manualPayload(uploadedUrl);
+    payload.editInline=true;
     if(isSuperAdmin() && event.submitter===cbField('approveManual'))payload.status='published';
     const saved = await apiRequest(id ? `/api/manual-news/${id}` : "/api/manual-news", {
       method: id ? "PUT" : "POST",
@@ -1700,8 +1714,8 @@ async function saveManualNews(event) {
   }
 }
 
-function previewMarkupFromText(text = "") {
-  return formatBodyHtml(text);
+function previewMarkupFromText(text = "",lang="hi") {
+  return formatBodyHtml(text,lang);
 }
 
 function renderPreviewModalLanguage() {
@@ -1800,7 +1814,7 @@ function previewManualNews() {
       en: {
         title: payload.titleEn || payload.title,
         summary: payload.summaryEn || "",
-        bodyHtml: `${meta}${previewMarkupFromText(payload.bodyEn || payload.bodyHi || "")}`
+        bodyHtml: `${meta}${previewMarkupFromText(payload.bodyEn || payload.bodyHi || "", "en")}`
       }
     }
   });
@@ -1827,7 +1841,7 @@ function previewNewsDraft() {
       en: {
         title: fields.newsTitle.value.trim() || fields.newsTitleHi.value.trim(),
         summary: fields.newsSummary.value.trim() || fields.newsSummaryHi.value.trim(),
-        bodyHtml: `${meta}${previewMarkupFromText(fields.newsBody.value.trim() || fields.newsBodyHi.value.trim())}`
+        bodyHtml: `${meta}${previewMarkupFromText(fields.newsBody.value.trim() || fields.newsBodyHi.value.trim(), "en")}`
       }
     }
   });
@@ -2262,6 +2276,7 @@ function newsPayload(item, overrides = {}) {
     tag: item.categoryBadge || item.tag || category,
     categoryBadge: item.categoryBadge || item.tag || category,
     sourceCredit: item.sourceCredit || item.sourceName || item.feedSourceName || "",
+    editInline:item.editInline,
     ...overrides
   };
 }
@@ -2447,6 +2462,7 @@ async function saveNewsItem(event) {
     summary: summaryInput,
     summaryEn: fields.newsSummary.value.trim(),
     summaryHi: fields.newsSummaryHi.value.trim(),
+    editInline:true,
     body: bodyInput,
     bodyEn: fields.newsBody.value.trim(),
     bodyHi: fields.newsBodyHi.value.trim(),
@@ -2698,7 +2714,7 @@ function previewNewsItem(index) {
           ${meta}
           ${sourceLine ? `<strong>Source</strong><p>${sourceLine}</p>` : ""}
           <strong>English Copy</strong>
-          ${formatBodyHtml(item.bodyEn || item.summaryEn || item.titleEn || "English translation is being prepared.")}
+          ${formatBodyHtml(item.bodyEn || item.summaryEn || item.titleEn || "English translation is being prepared.", "en")}
         `
       }
     }
@@ -3681,3 +3697,130 @@ async function addSecurityControls(dialog){
   };
   try{await render()}catch(err){box.textContent=err.message}
 }
+
+function prepareInlineCopy(item){
+  const edited=item.editInline;
+  delete item.editInline;
+  if(!edited&&!['body','bodyHi','bodyEn'].some(key=>item[key]?.includes('[[CB:')))return;
+  const hi=CBMedia.parse(item.bodyHi),en=CBMedia.parse(item.bodyEn);
+  item.inlineMedia={hi:hi.items,en:en.items};
+  for(const [key,copy] of [['bodyHi',hi],['bodyEn',en]]){
+    if(copy.items.length&&!copy.body)throw Error('मीडिया के साथ खबर भी लिखें।');
+    if(typeof item[key]==='string')item[key]=copy.body;
+  }
+  if(typeof item.body==='string')item.body=CBMedia.parse(item.body).body;
+}
+
+function mountBodyTools(field){
+  if(!field)return;
+  const names={Photo:'फोटो',Graphic:'ग्राफिक्स',YouTube:'YouTube',Source:'सोर्स लिंक'};
+  const toolbar=document.createElement('span');
+  toolbar.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;min-width:0';
+  const hint=document.createElement('small');
+  hint.textContent='जहाँ मीडिया चाहिए, वहाँ कर्सर रखें। बदलाव के लिए मीडिया की लाइन पर क्लिक करें।';
+  hint.style.cssText='display:block;font-size:12px;color:#52617c;line-height:1.5;font-weight:500';
+  field.before(toolbar);
+  field.after(hint);
+  const edit=document.createElement('button');
+  edit.type='button';edit.className='ghost-btn';edit.hidden=true;
+  edit.textContent='मीडिया बदलें या हटाएँ';
+  hint.after(edit);
+  function selected(){
+    const pos=field.selectionStart;
+    const start=field.value.lastIndexOf('[[CB:',pos);
+    if(start<0)return;
+    const end=field.value.indexOf(']]',start)+2;
+    if(end<2||pos>end)return;
+    try{
+      const item=CBMedia.parse(field.value.slice(start,end)).items[0];
+      if(item)return {start,end,item};
+    }catch{}
+  }
+  const refresh=()=>{edit.hidden=!selected()};
+  for(const event of ['click','keyup','input','select','focus'])field.addEventListener(event,refresh);
+  edit.onclick=e=>{
+    e.preventDefault();
+    const range=selected();
+    if(range)open(range.item.kind,range);
+    else refresh();
+  };
+  for(const kind of Object.keys(names)){
+    const b=document.createElement('button');
+    b.type='button';b.textContent='+ '+names[kind];
+    b.style.cssText='display:inline-flex;align-items:center;background:#eef4ff;border:1px solid #cedcf3;color:#073573;padding:7px 10px;font:600 13px/1.4 system-ui;border-radius:8px;width:auto;min-height:36px;cursor:pointer';
+    b.onclick=e=>{e.preventDefault();open(kind)};
+    toolbar.append(b);
+  }
+  function open(kind,range){
+    const old=range?.item;
+    const start=range?.start??selected()?.end??field.selectionStart;
+    const end=range?.end??start;
+    const initial=field.value;
+    const photo=['Photo','Graphic'].includes(kind);
+    const source=kind==='Source';
+    const dialog=document.createElement('dialog');
+    dialog.className='cb-modal';
+    dialog.style.maxWidth='min(92vw,510px)';
+    dialog.innerHTML='<h2></h2><form><label class="pick"></label><img hidden alt="चुनी हुई तस्वीर" style="max-width:100%;max-height:200px;object-fit:contain"><label>'+(source?'लिंक पर दिखने वाला नाम':'कैप्शन')+'<input name="caption" maxlength="220"></label><label>क्रेडिट / श्रेय<input name="credit" maxlength="100"></label><div role="alert" style="color:#9e1d22;margin-bottom:8px"></div><button type="submit">'+(old?'बदलाव रखें':'बॉडी में जोड़ें')+'</button></form>';
+    const form=dialog.querySelector('form'),pick=form.querySelector('.pick'),preview=form.querySelector('img');
+    const control=document.createElement('input');
+    control.type=photo?'file':'url';
+    if(photo)control.accept='image/jpeg,image/png,image/webp';
+    else control.placeholder=source?'https://…':'https://youtu.be/…';
+    control.required=!photo||!old;
+    pick.append(photo?(old?'नई फाइल चुनें या पुरानी रखें':'JPG, PNG या WebP चुनें'):(source?'सोर्स का पूरा लिंक':'YouTube वीडियो का लिंक'),control);
+    if(old){
+      form.elements.caption.value=old.caption;
+      form.elements.credit.value=old.credit;
+      if(photo){preview.src='/api/uploads/'+old.src;preview.hidden=false}
+      else control.value=source?old.src:'https://youtu.be/'+old.src;
+    }
+    let url,busy=false;
+    if(photo)control.onchange=()=>{
+      if(url)URL.revokeObjectURL(url);
+      const file=control.files[0];
+      url=file?URL.createObjectURL(file):null;
+      preview.hidden=!url&&!old;
+      if(!preview.hidden)preview.src=url||'/api/uploads/'+old.src;
+    };
+    const submit=form.querySelector('button'),error=form.querySelector('[role=alert]');
+    function insert(text){
+      if(field.value!==initial)throw Error('खबर बदल गई है। दोबारा जगह चुनें।');
+      field.setRangeText(text,start,end,'end');
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      dialog.close();
+    }
+    if(old){
+      const remove=document.createElement('button');remove.type='button';remove.textContent='हटाएँ';
+      remove.style.cssText='margin-left:10px;background:#ffebeb;color:#9e1d22';
+      remove.onclick=()=>{if(!busy)insert('')};
+      form.append(remove);
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(busy)return;
+      busy=true;error.textContent='';
+      const controls=[...form.elements];
+      controls.forEach(el=>el.disabled=true);
+      const previous=submit.textContent;
+      try{
+        let src=photo?old?.src:control.value.trim();
+        if(photo&&control.files[0]){
+          submit.textContent='अपलोड हो रहा है…';
+          const result=await uploadImage(control.files[0]);
+          src=new URL(result.apiUrl||result.url,location.href).pathname.match(/^\/api\/uploads\/([a-f0-9]{24})$/i)?.[1];
+          if(!src)throw Error('फोटो अपलोड की पुष्टि नहीं हुई। फिर कोशिश करें।');
+        }
+        const token=CBMedia.mark({kind,src,caption:form.elements.caption.value,credit:form.elements.credit.value});
+        if(!old&&CBMedia.parse(field.value).items.length>=20)throw Error('एक भाषा में अधिकतम 20 आइटम जोड़ें।');
+        if(dialog.open)insert(old?token:'\n\n'+token+'\n\n');
+      }catch(err){error.textContent=err.message}
+      finally{busy=false;controls.forEach(el=>el.disabled=false);submit.textContent=previous}
+    };
+    document.body.append(dialog);
+    panelHeader(dialog,names[kind]+(old?' बदलें':' जोड़ें'));
+    dialog.onclose=()=>{if(url)URL.revokeObjectURL(url);dialog.remove();field.focus();refresh()};
+    dialog.showModal();
+  }
+}
+for(const id of ['newsBodyHi','newsBody','manualBodyHi','manualBodyEn'])mountBodyTools(document.getElementById(id));

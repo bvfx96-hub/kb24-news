@@ -193,9 +193,10 @@ function installAccess(app) {
         if (path === "/manual-news") {
           res.locals.submittedBy=user.username;
           const allowed=['title','titleHi','titleEn','body','bodyHi','bodyEn','summary','summaryHi','summaryEn','category','city','image','sourceImage','imageCredit','metaTitle','metaDescription','slug','language'];
+          const inlineMedia=req.body?.inlineMedia;
           req.body=Object.fromEntries(allowed.filter(k=>typeof req.body?.[k]==='string').map(k=>[k,req.body[k]]));
           if(!req.body.titleHi?.trim()||!req.body.bodyHi?.trim())return res.status(400).json({error:'हेडलाइन और पूरी खबर लिखें।'});
-          req.body = { ...req.body, status: "pending", featured: false, trending: false, breaking: false, automated: false };
+          req.body = { ...req.body, inlineMedia, status: "pending", featured: false, trending: false, breaking: false, automated: false };
           return next();
         }
       }
