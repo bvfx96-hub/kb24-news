@@ -125,7 +125,7 @@
       content='<iframe style="display:block;border:0;width:100%;aspect-ratio:16/9;height:auto;border-radius:10px" loading="lazy" title="'+label+'" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen src="https://www.youtube-nocookie.com/embed/'+src+'"></iframe><a '+attrs+' href="https://youtu.be/'+src+'" style="font-size:14px;text-decoration:underline">'+(hi?'YouTube पर देखें':'Watch on YouTube')+' ↗</a>';
     }else{
       const path='/api/uploads/'+src;
-      content='<a '+attrs+' href="'+path+'"><img loading="lazy" decoding="async" src="'+path+'" alt="'+label+'" style="display:block;width:100%;max-width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain;border-radius:10px"></a>';
+      content='<a '+attrs+' data-cb-zoom href="'+path+'"><img loading="lazy" decoding="async" src="'+path+'" alt="'+label+'" style="display:block;width:100%;max-width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain;border-radius:10px;cursor:zoom-in"></a>';
     }
     const info=[kind!=='Source'&&cap,by&&((hi?'श्रेय • ':'Credit • ')+by)].filter(Boolean).join(' · ');
     return '<figure class="cb-body-media" style="margin:20px 0;max-width:100%;overflow-wrap:anywhere">'+content+(info?'<figcaption style="font-size:14px;line-height:1.55;margin-top:6px">'+info+'</figcaption>':'')+'</figure>';

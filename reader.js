@@ -145,6 +145,41 @@
   }
 })();
 
+// Fullscreen zoom for in-body photos and graphics.
+(()=>{
+  let overlay=null;
+  function close(){
+    overlay?.remove();
+    overlay=null;
+    document.body.classList.remove('cb-lightbox-open');
+  }
+  function open(src,alt){
+    close();
+    overlay=document.createElement('div');
+    overlay.className='cb-lightbox';
+    overlay.setAttribute('role','dialog');
+    overlay.setAttribute('aria-modal','true');
+    const img=document.createElement('img');
+    img.src=src;img.alt=alt||'';
+    const closeBtn=document.createElement('button');
+    closeBtn.type='button';closeBtn.className='cb-lightbox-close';
+    closeBtn.setAttribute('aria-label','बंद करें');closeBtn.textContent='×';
+    overlay.append(img,closeBtn);
+    overlay.addEventListener('click',e=>{if(e.target===overlay||e.target===closeBtn)close()});
+    document.body.append(overlay);
+    document.body.classList.add('cb-lightbox-open');
+  }
+  document.addEventListener('click',e=>{
+    const link=e.target.closest('a[data-cb-zoom]');
+    if(!link)return;
+    const img=link.querySelector('img');
+    if(!img)return;
+    e.preventDefault();
+    open(img.currentSrc||img.src,img.alt);
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+})();
+
 // Copy-link share button.
 (()=>{
   const isEnglish=document.documentElement.lang==='en';

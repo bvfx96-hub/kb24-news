@@ -44,7 +44,7 @@
     function heading(label){
       flushText();flushList();
       facts=/^(?:मुख्य|खास बातें|प्रमुख बिंदु|Key |Highlights)/iu.test(label);
-      out.push('<h2 style="font-size:1.18em;font-weight:800;line-height:1.5;margin:1.15em 0 .5em;border-inline-start:4px solid #ffbf00;padding-inline-start:.55em;overflow-wrap:anywhere">'+esc(label)+'</h2>');
+      out.push('<h2 style="font-size:1.32em;font-weight:800;line-height:1.45;margin:1.15em 0 .5em;color:#06205f;border-inline-start:4px solid #ffbf00;padding-inline-start:.55em;overflow-wrap:anywhere">'+esc(label)+'</h2>');
     }
     let blank=false;
     for(const raw of String(text||'').replace(/\r\n?/g,'\n').split('\n')){
