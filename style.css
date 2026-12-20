@@ -2437,6 +2437,14 @@ section {
   text-align: center;
   font-size: 0.82rem;
 }
+.portal-footer.has-cookie-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  text-align: left;
+}
 
 .news-modal {
   position: fixed;

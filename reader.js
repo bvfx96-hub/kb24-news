@@ -94,9 +94,12 @@
   const panel=document.createElement('dialog');
   panel.style.cssText='margin:auto;padding:20px;border:0;border-radius:14px;width:min(90vw,380px);background:white;color:#17181a;font:16px/1.6 system-ui';
   panel.innerHTML='<form method="dialog"><strong>कुकी विकल्प</strong><p>इन सेवाओं से Google को ब्राउज़र और पेज की जानकारी मिल सकती है। आप दोनों बंद रख सकते हैं। <a href="/cookie-policy">नीति पढ़ें</a></p><label><input name="analytics" type="checkbox"> Google Analytics से पाठक आँकड़े</label><br><label><input name="ads" type="checkbox"> Google के विज्ञापन</label><p><button value="no">दोनों बंद रखें</button> <button value="save">चुनाव सहेजें</button></p></form>';
+  const footerBar=document.querySelector('.portal-footer');
   const button=document.createElement('button');
   button.textContent='कुकी विकल्प';
-  button.style.cssText='display:block;margin:12px auto 85px;padding:6px 10px;background:#ffb000;color:#111;border:0;border-radius:6px';
+  button.style.cssText=footerBar
+    ?'flex:0 0 auto;padding:6px 10px;background:#ffb000;color:#111;border:0;border-radius:6px;font-size:13px'
+    :'display:block;margin:12px auto 85px;padding:6px 10px;background:#ffb000;color:#111;border:0;border-radius:6px';
   const form=panel.querySelector('form');
   const keys=['analytics','ads'];
   button.onclick=()=>{
@@ -116,7 +119,9 @@
     const units=document.querySelector('ins[data-cb-unit]');
     if(!ga&&!units)return;
     if(!button.isConnected){
-      document.body.append(panel,button);
+      document.body.append(panel);
+      if(footerBar){footerBar.classList.add('has-cookie-btn');footerBar.append(button);}
+      else document.body.append(button);
       form.elements.analytics.disabled=!ga;
     }
     start();
