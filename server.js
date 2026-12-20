@@ -2233,6 +2233,7 @@ async function requireDatabase(req, res, next) {
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>Loading News | Comment बाज़</title>
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article46">
 </head>
@@ -5038,6 +5039,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/Comment_Baaz_Premium.svg">
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article46">
   <script type="application/ld+json">${renderNewsSchema(article, related, req)}</script>
@@ -5143,6 +5145,7 @@ function renderSearchPage(results, query, req) {
   <meta property="og:description" content="${escapeHTML(description)}">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article46">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SearchResultsPage","name":${JSON.stringify(title)},"description":${JSON.stringify(description)}}</script>
@@ -5282,6 +5285,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <meta property="og:image" content="${escapeHTML(publicBaseUrl(req))}/assets/Comment_Baaz_Premium.svg">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article46">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":${JSON.stringify(title)},"description":${JSON.stringify(routeDescription)},"url":${JSON.stringify(canonical)}}</script>
@@ -5392,6 +5396,7 @@ function renderWebStoriesIndex(news, req) {
   <link rel="canonical" href="${publicBaseUrl(req)}/web-stories">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article46">
 </head>
@@ -6931,6 +6936,7 @@ app.use((req, res) => {
   <title>Page Not Found | Comment बाज़</title>
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article46">
 </head>
