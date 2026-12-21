@@ -1145,6 +1145,8 @@ function renderDashboard(report = {}) {
     ["Rejected", report.rejectedNews],
     ["Views", report.views],
     ["Clicks", report.clicks],
+    ["Views Today", report.todayViews],
+    ["Clicks Today", report.todayClicks],
     ["Today", report.todayNews],
     ["Ads Active", `${Number(report.activeAds || 0)}/${Number(report.totalAds || 0)}`],
     ["Subscribers", report.subscribers],

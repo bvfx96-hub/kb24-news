@@ -30,6 +30,7 @@ const NEWS_COLLECTION = "news";
 const ADS_COLLECTION = "ads";
 const MANUAL_NEWS_COLLECTION = "manual_news";
 const NEWS_ANALYTICS_COLLECTION = "news_analytics";
+const DAILY_ANALYTICS_COLLECTION = "daily_analytics";
 const PUSH_SUBSCRIBERS_COLLECTION = "push_subscribers";
 const SETTINGS_COLLECTION = "settings";
 const UPLOADS_COLLECTION = "uploads";
@@ -249,6 +250,7 @@ let newsCollection;
 let adsCollection,marketingAccounts;
 let manualNewsCollection;
 let newsAnalyticsCollection;
+let dailyAnalyticsCollection;
 let pushSubscribersCollection, browserPush;
 let settingsCollection;
 let uploadsCollection;
@@ -1072,6 +1074,11 @@ function formatIST(value) {
     second: "2-digit",
     hour12: false
   }).format(date);
+}
+
+function istDateKey(value = new Date()) {
+  const date = parseDateCandidate(value) || new Date();
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(date);
 }
 
 function startOfISTDay(value = new Date()) {
@@ -2231,11 +2238,11 @@ function serializeNews(doc) {
 }
 
 async function requireDatabase(req, res, next) {
-  if (!mongoReady || !newsCollection || !settingsCollection || !adsCollection || !manualNewsCollection || !newsAnalyticsCollection || !pushSubscribersCollection) {
+  if (!mongoReady || !newsCollection || !settingsCollection || !adsCollection || !manualNewsCollection || !newsAnalyticsCollection || !dailyAnalyticsCollection || !pushSubscribersCollection) {
     await connectToMongo();
   }
 
-  if (!mongoReady || !newsCollection || !settingsCollection || !adsCollection || !manualNewsCollection || !newsAnalyticsCollection || !pushSubscribersCollection) {
+  if (!mongoReady || !newsCollection || !settingsCollection || !adsCollection || !manualNewsCollection || !newsAnalyticsCollection || !dailyAnalyticsCollection || !pushSubscribersCollection) {
     res.set("Cache-Control", "no-store");
     if (req.accepts("html")) {
       return res.status(503).type("html").send(`<!DOCTYPE html>
@@ -4331,6 +4338,14 @@ async function incrementAnalytics(news, type = "view") {
 
   const collection = source === "manual" ? manualNewsCollection : newsCollection;
   await collection.updateOne({ _id: news._id }, { $inc: { [field]: 1 }, $set: { analyticsUpdatedAt: new Date() } });
+
+  if (dailyAnalyticsCollection) {
+    await dailyAnalyticsCollection.updateOne(
+      { _id: istDateKey() },
+      { $inc: { [field]: 1 }, $set: { updatedAt: new Date() } },
+      { upsert: true }
+    );
+  }
 }
 
 async function backfillNewsMetadata() {
@@ -5669,7 +5684,8 @@ app.get("/api/dashboard/analytics", requireDatabase, async (req, res, next) => {
       activeAds,
       subscribers,
       analyticsSummary,
-      trending
+      trending,
+      todayAnalytics
     ] = await Promise.all([
       newsCollection.countDocuments({}),
       manualNewsCollection.countDocuments({}),
@@ -5693,9 +5709,11 @@ app.get("/api/dashboard/analytics", requireDatabase, async (req, res, next) => {
           }
         }
       ]).toArray(),
-      getTrendingNews(8)
+      getTrendingNews(8),
+      dailyAnalyticsCollection ? dailyAnalyticsCollection.findOne({ _id: istDateKey() }) : null
     ]);
     const totals = analyticsSummary[0] || { views: 0, clicks: 0 };
+    const todayTotals = todayAnalytics || { views: 0, clicks: 0 };
 
     res.json({
       totalNews: totalAi + totalManual,
@@ -5711,6 +5729,8 @@ app.get("/api/dashboard/analytics", requireDatabase, async (req, res, next) => {
       subscribers,
       views: Number(totals.views || 0),
       clicks: Number(totals.clicks || 0),
+      todayViews: Number(todayTotals.views || 0),
+      todayClicks: Number(todayTotals.clicks || 0),
       trendingArticles: trending.map(serializeNews),
       automationLogs: Array.isArray(automation.logs) ? automation.logs.slice(0, 12) : [],
       cronHealth: automation.cronHealth || {},
@@ -7003,6 +7023,7 @@ async function connectToMongo() {
     marketingAccounts=database.collection("marketing_accounts");
     manualNewsCollection = database.collection(MANUAL_NEWS_COLLECTION);
     newsAnalyticsCollection = database.collection(NEWS_ANALYTICS_COLLECTION);
+    dailyAnalyticsCollection = database.collection(DAILY_ANALYTICS_COLLECTION);
     pushSubscribersCollection = database.collection(PUSH_SUBSCRIBERS_COLLECTION);
     browserPush = require("./push.cjs").service(database,pushSubscribersCollection);
     settingsCollection = database.collection(SETTINGS_COLLECTION);
