@@ -2240,7 +2240,7 @@ async function requireDatabase(req, res, next) {
   <meta name="google" content="notranslate">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>Loading News | Comment बाज़</title>
-  <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article47">
@@ -5046,7 +5046,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   ${preview ? '<meta name="twitter:image" content="' + preview + '">' : ''}
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/Comment_Baaz_Premium.svg">
-  <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article47">
@@ -5152,7 +5152,7 @@ function renderSearchPage(results, query, req) {
   <meta property="og:title" content="${escapeHTML(title)}">
   <meta property="og:description" content="${escapeHTML(description)}">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article47">
@@ -5292,7 +5292,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <meta property="og:url" content="${escapeHTML(editionUrl(canonical,req))}">
   <meta property="og:image" content="${escapeHTML(publicBaseUrl(req))}/assets/Comment_Baaz_Premium.svg">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article47">
@@ -5403,7 +5403,7 @@ function renderWebStoriesIndex(news, req) {
   <meta name="description" content="Mobile-first Web Stories from Comment बाज़.">
   <link rel="canonical" href="${publicBaseUrl(req)}/web-stories">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article47">
@@ -6943,7 +6943,7 @@ app.use((req, res) => {
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>Page Not Found | Comment बाज़</title>
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
-  <script>try{JSON.parse(localStorage.getItem("cb-mode"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
+  <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article47">
