@@ -479,7 +479,7 @@ if(remoteReader){
     const slug=req.params.slug,city=req.path.startsWith("/district/");
     const info=city?districtDefinitionFromValue(slug):categoryFromValue(slug);
     if(!info)return res.sendStatus(404);
-    const list=items.filter(n=>city?n.city===slug:n.categorySlug===slug||(slug==="breaking"&&n.breaking));
+    const list=items.filter(n=>city?n.city===slug:n.categorySlug===info.slug||(info.slug==="breaking"&&n.breaking));
     res.send(renderCategoryLandingPage({path:req.path,title:info.label,category:city?"Local News":info.label,description:info.label+" समाचार"},list,await publicSettings(readerDevice(req)),req));
   }));
   app.get("/:category/:slug",fromFeed(async(items,req,res,next)=>{
