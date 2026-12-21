@@ -70,7 +70,7 @@
   };
   const preference=key=>{try{return localStorage.getItem('cb-opt-'+key)}catch{return 'no'}};
   function start(){
-    if(ga&&!analytics&&preference('analytics')!=='no'){
+    if(ga&&!analytics&&preference('analytics')==='yes'){
       analytics=true;
       window.dataLayer=window.dataLayer||[];
       function gtag(){window.dataLayer.push(arguments)}
@@ -98,8 +98,7 @@
   button.textContent='कुकी विकल्प';
   const form=panel.querySelector('form');
   const keys=['analytics','ads'];
-  const defaultOn={analytics:true,ads:false};
-  const isOn=key=>defaultOn[key]?preference(key)!=='no':preference(key)==='yes';
+  const isOn=key=>preference(key)==='yes';
   button.onclick=()=>{
     for(const key of keys)form.elements[key].checked=isOn(key);
     panel.showModal();
