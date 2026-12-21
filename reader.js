@@ -78,8 +78,8 @@
       gtag('config',measurement,{allow_google_signals:false,allow_ad_personalization_signals:false});
       load('https://www.googletagmanager.com/gtag/js?id='+measurement);
     }
-    document.documentElement.classList.toggle('cb-ad-consent',preference('ads')==='yes');
-    if(preference('ads')!=='yes')return;
+    document.documentElement.classList.toggle('cb-ad-consent',preference('ads')!=='no');
+    if(preference('ads')==='no')return;
     for(const unit of document.querySelectorAll('ins[data-cb-unit]:not([data-started])')){
       const client=unit.dataset.adClient;
       if(!/^ca-pub-\d{16}$/.test(client)||!unit.offsetWidth)continue;
@@ -101,7 +101,8 @@
   button.textContent=en?'Cookie Options':'कुकी विकल्प';
   const form=panel.querySelector('form');
   const keys=['analytics','ads'];
-  const isOn=key=>preference(key)==='yes';
+  const defaultOn={analytics:false,ads:true};
+  const isOn=key=>defaultOn[key]?preference(key)!=='no':preference(key)==='yes';
   button.onclick=()=>{
     for(const key of keys)form.elements[key].checked=isOn(key);
     panel.showModal();
