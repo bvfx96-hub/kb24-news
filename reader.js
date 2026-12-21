@@ -118,7 +118,7 @@
     if(!ga&&!units)return;
     if(!button.isConnected){
       document.body.append(panel);
-      const footerBar=document.querySelector('.portal-footer, footer.links');
+      const footerBar=document.querySelector('.portal-footer, footer.links, .footer-bottom');
       const mobileLinks=footerBar?.classList.contains('links');
       button.style.cssText=!footerBar
         ?'display:block;margin:12px auto 85px;padding:6px 10px;background:#ffb000;color:#111;border:0;border-radius:6px'

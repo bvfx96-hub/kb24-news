@@ -1506,6 +1506,21 @@ section {
   font-size: 0.78rem;
 }
 
+.footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 10px 13px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.footer-bottom .copyright {
+  padding: 0;
+  border-top: none;
+}
+
 .policy-page {
   min-height: 100vh;
   background:
