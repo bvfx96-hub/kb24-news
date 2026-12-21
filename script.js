@@ -1654,87 +1654,6 @@ function addCardMeta() {
   });
 }
 
-function hydrateHomepageSections(news = []) {
-  const published = Array.isArray(news)
-    ? news.filter((item) => !item.status || item.status === "published")
-    : [];
-
-  if (!published.length) {
-    return;
-  }
-
-  document.getElementById("kb24-empty").hidden = true;
-  homepageLiveNews = published.slice();
-  document.querySelectorAll(".admin-updates-section").forEach((section) => section.remove());
-
-  const sorted = published.slice().sort((a, b) => (
-    Number(Boolean(b.breaking)) - Number(Boolean(a.breaking)) ||
-    Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
-    Number(Boolean(b.trending)) - Number(Boolean(a.trending)) ||
-    new Date(b.publishedAt || b.createdAt || 0) - new Date(a.publishedAt || a.createdAt || 0)
-  ));
-
-  const storyUsed = new Set();
-  const topStoriesNews = [
-    ...takeNews(sorted, 5, storyUsed, (item) => item.breaking || item.featured || item.trending),
-    ...takeNews(sorted, 5, storyUsed)
-  ].slice(0, 5);
-
-  if (topStoriesNews.length) {
-    topStories.splice(0, topStories.length, ...topStoriesNews.map(newsToStory));
-    storyIndex = 0;
-    renderTopStory(false);
-    refreshHomepageTicker(topStoriesNews.concat(sorted));
-    updateHomepageSeo(topStoriesNews[0]);
-  }
-
-  const used = new Set(topStoriesNews.map((item) => newsIdentity(item)));
-  const cityCards = Array.from(document.querySelectorAll(".city-grid .news-card"));
-  ["durg", "bhilai", "raipur"].forEach((slug, index) => {
-    const item = takeNews(sorted, 1, used, (newsItem) => newsMatches(newsItem, slug))[0] || takeNews(sorted, 1, used)[0];
-    applyNewsToCard(cityCards[index], item);
-  });
-
-  const districtCards = Array.from(document.querySelectorAll(".district-news-grid .district-card"));
-  ["durg", "bhilai", "rajnandgaon", "bilaspur"].forEach((slug, index) => {
-    const item = takeNews(sorted, 1, used, (newsItem) => newsMatches(newsItem, slug))[0] || takeNews(sorted, 1, used)[0];
-    applyNewsToCard(districtCards[index], item, { mode: "district" });
-  });
-
-  setSectionTitleForGrid(".latest-grid", "Trending News", "ट्रेंडिंग न्यूज़");
-  Array.from(document.querySelectorAll(".latest-grid .news-card")).forEach((card) => {
-    const item = takeNews(sorted, 1, used, (newsItem) => newsItem.trending || newsMatches(newsItem, "sports") || newsMatches(newsItem, "politics") || newsMatches(newsItem, "health") || newsMatches(newsItem, "jobs"))[0]
-      || takeNews(sorted, 1, used)[0];
-    applyNewsToCard(card, item);
-  });
-
-  Array.from(document.querySelectorAll(".entertainment-grid .news-card")).forEach((card) => {
-    const item = takeNews(sorted, 1, used, (newsItem) => newsMatches(newsItem, "entertainment"))[0]
-      || takeNews(sorted, 1, used)[0];
-    applyNewsToCard(card, item);
-  });
-
-  Array.from(document.querySelectorAll(".world-grid .news-card")).forEach((card) => {
-    const item = takeNews(sorted, 1, used, (newsItem) => !newsItem.city && !newsMatches(newsItem, "durg") && !newsMatches(newsItem, "bhilai") && !newsMatches(newsItem, "raipur"))[0]
-      || takeNews(sorted, 1, used)[0];
-    applyNewsToCard(card, item);
-  });
-
-  Array.from(document.querySelectorAll(".mini-news-grid article")).forEach((card) => {
-    const item = takeNews(sorted, 1, used)[0];
-    applyNewsToCard(card, item);
-  });
-
-  const videoGrid = document.querySelector(".video-grid");
-  if (videoGrid?.dataset.customVideos !== "true") {
-    Array.from(document.querySelectorAll(".video-grid .video-card")).forEach((card) => {
-      const item = takeNews(sorted, 1, used, (newsItem) => newsItem.trending || /video|reel|viral/i.test(`${newsItem.category || ""} ${newsItem.title || ""} ${newsItem.summary || ""}`))[0]
-        || takeNews(sorted, 1, used)[0];
-      applyNewsToCard(card, item);
-    });
-  }
-}
-
 setupHomepageNewsSync();
 
 const FINAL_SITE_MOJIBAKE_BYTES = {
@@ -1991,11 +1910,14 @@ hydrateHomepageSections = function hydrateHomepageSections(news = []) {
   homepageLiveNews = published.slice();
   document.querySelectorAll(".admin-updates-section").forEach((section) => section.remove());
 
+  const FLAG_BOOST_WINDOW_MS = 24 * 60 * 60 * 1000;
+  const newsTime = (item) => new Date(item.publishedAt || item.createdAt || 0).getTime();
+  const isFresh = (item) => Date.now() - newsTime(item) < FLAG_BOOST_WINDOW_MS;
   const sorted = published.slice().sort((a, b) => (
-    Number(Boolean(b.breaking)) - Number(Boolean(a.breaking)) ||
-    Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
-    Number(Boolean(b.trending)) - Number(Boolean(a.trending)) ||
-    new Date(b.publishedAt || b.createdAt || 0) - new Date(a.publishedAt || a.createdAt || 0)
+    Number(Boolean(b.breaking) && isFresh(b)) - Number(Boolean(a.breaking) && isFresh(a)) ||
+    Number(Boolean(b.featured) && isFresh(b)) - Number(Boolean(a.featured) && isFresh(a)) ||
+    Number(Boolean(b.trending) && isFresh(b)) - Number(Boolean(a.trending) && isFresh(a)) ||
+    newsTime(b) - newsTime(a)
   ));
 
   const storyUsed = new Set();
