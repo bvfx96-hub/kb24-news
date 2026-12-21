@@ -1517,6 +1517,7 @@ summary{cursor:pointer;font-size:13px;font-weight:600}
 .review-tabs button{padding:5px 10px;min-height:32px;font-size:12px;gap:4px}
 .queue-tools{display:flex;gap:6px;align-items:center;font-size:13px}
 .queue-tools button{cursor:pointer;min-width:34px;height:34px;font-size:20px;background:white;border:1px solid var(--line);border-radius:6px}
+.queue-tools button#toggleViews.active{background:#06205f;color:#fff;border-color:#06205f}
 .queue-tools input{flex:1;min-width:0}
 #newsEditor .editor-layout{grid-template-columns:minmax(0,1fr);gap:8px}
 #newsList{gap:6px;grid-template-columns:minmax(0,1fr)}

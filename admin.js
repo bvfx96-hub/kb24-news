@@ -96,6 +96,7 @@ let state = {
   manualNews: []
 };
 let activeStatusFilter = "pending";
+let showViews = localStorage.getItem("cb-admin-show-views") === "1";
 let currentAdminUser = null;
 
 const fields = {
@@ -1600,8 +1601,7 @@ function renderManualNews() {
       <div class="news-item-meta">
         ${statusPillMarkup(status)}
         <small>${escapeHTML(item.city || "no district")}</small>
-        <small>Views ${Number(item.views || 0)}</small>
-        <small>Clicks ${Number(item.clicks || 0)}</small>
+        ${showViews ? `<small>Views ${Number(item.views || 0)}</small><small>Clicks ${Number(item.clicks || 0)}</small>` : ""}
       </div>
       <p>${escapeHTML(item.summaryHi || item.summary || "")}</p>
       <div class="item-actions">
@@ -2853,6 +2853,7 @@ function renderNewsList() {
         ${item.breaking ? "<small>BREAKING</small>" : ""}
         ${item.trending ? "<small>TRENDING</small>" : ""}
         ${item.featured ? "<small>TOP STORY</small>" : ""}
+        ${showViews ? `<small>Views ${Number(item.views || 0)}</small><small>Clicks ${Number(item.clicks || 0)}</small>` : ""}
       </div>
       <p>${escapeHTML(item.summaryHi || item.summary || item.body || "No summary added.")}</p>
       <div class="item-actions">
@@ -3291,6 +3292,17 @@ window.addEventListener('resize',()=>{
 queueFind.oninput=()=>{pageNumber=0;renderNewsList()};
 document.querySelector('#prevPage').onclick=()=>{pageNumber=Math.max(0,pageNumber-1);renderNewsList()};
 document.querySelector('#nextPage').onclick=()=>{pageNumber++;renderNewsList()};
+const toggleViewsBtn=document.querySelector('#toggleViews');
+toggleViewsBtn.setAttribute('aria-pressed',String(showViews));
+toggleViewsBtn.classList.toggle('active',showViews);
+toggleViewsBtn.onclick=()=>{
+  showViews=!showViews;
+  localStorage.setItem('cb-admin-show-views',showViews?'1':'0');
+  toggleViewsBtn.setAttribute('aria-pressed',String(showViews));
+  toggleViewsBtn.classList.toggle('active',showViews);
+  renderNewsList();
+  renderManualNews();
+};
 document.querySelector('#saveNotes').onclick=()=>{syncTicker();saveLocalState('Saved on this device')};
 async function refreshInbox(){
   if(!isSuperAdmin())return;
