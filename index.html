@@ -129,13 +129,13 @@
     let night=matchMedia("(prefers-color-scheme:dark)").matches;
     try {night=(JSON.parse(localStorage.getItem("cb-mode"))??(night?"dark":"light"))==="dark"} catch {}
     document.documentElement.classList.add("cb-opening");
-    document.documentElement.classList.toggle("cb-night",compactView.matches&&night);
+    document.documentElement.classList.toggle("cb-dark",!compactView.matches&&night);
   </script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700;800&display=swap">
-  <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=premium43" onload="this.media='all'">
+  <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=premium44" onload="this.media='all'">
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <noscript><link rel="stylesheet" href="/style.css?v=premium43"><style>#cb-intro{display:none}</style></noscript>
+  <noscript><link rel="stylesheet" href="/style.css?v=premium44"><style>#cb-intro{display:none}</style></noscript>
 <link rel="preload" as="image" href="/assets/Comment_Baaz_Premium.svg">
 <style>
 #realVideos[hidden]{display:none!important}
@@ -205,6 +205,7 @@
         <button class="active" type="button" data-lang="hi">हिंदी</button>
         <button type="button" data-lang="en">English</button>
       </div>
+      <button type="button" id="themeToggle" aria-label="थीम बदलें"><i class="fa-solid fa-moon"></i></button>
       <a href="/advertise">विज्ञापन दें</a>
     </div>
   </header>
@@ -686,6 +687,19 @@
 
   <script src="/highlights.js?v=2"></script>
   <script>
+    if (!compactView.matches) {
+      const themeBtn = document.querySelector('#themeToggle');
+      const applyTheme = (dark) => {
+        document.documentElement.classList.toggle('cb-dark', dark);
+        themeBtn.querySelector('i').className = dark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+      };
+      applyTheme(document.documentElement.classList.contains('cb-dark'));
+      themeBtn.onclick = () => {
+        const dark = !document.documentElement.classList.contains('cb-dark');
+        applyTheme(dark);
+        try { localStorage.setItem('cb-mode', JSON.stringify(dark ? 'dark' : 'light')); } catch {}
+      };
+    }
 
     const entry = document.createElement("script");
     entry.src = compactView.matches ? "/mobile.js?v=brand47" : "/script.js?v=premium42";

@@ -601,7 +601,7 @@ function applyAdminData() {
 
 async function loadMongoNews() {
   try {
-    const news = (await apiRequest("/api/news?status=published&limit=60")).map(normalizeApiNewsItem);
+    const news = (await apiRequest("/api/news?status=published&limit=60&recent=1")).map(normalizeApiNewsItem);
     if (!news.length) {
       renderHomepageEmptyState();
       bindNewsOpenButtons();

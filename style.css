@@ -303,6 +303,17 @@ img {
   background: var(--red);
 }
 
+#themeToggle {
+  cursor: pointer;
+  width: 38px;
+  height: 38px;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--soft-ink);
+}
+
 .weather-chip {
   display: flex;
   align-items: center;
@@ -4875,6 +4886,32 @@ html.cb-dark .mini-news-grid p {
 }
 html.cb-dark .card-body p {
   color: #c3c9d8;
+}
+html.cb-dark .site-header {
+  background: #122251;
+  border-bottom-color: #2d3f6e;
+}
+html.cb-dark .site-search {
+  background: #0b1736;
+  border-color: #2d3f6e;
+}
+html.cb-dark .site-search input {
+  background: #0b1736;
+  color: #eef0f6;
+}
+html.cb-dark .language-switch {
+  background: #0b1736;
+  border-color: #2d3f6e;
+}
+html.cb-dark #themeToggle {
+  background: #0b1736;
+  color: #eef0f6;
+  border-color: #2d3f6e;
+}
+html.cb-dark .footer-notify-actions,
+html.cb-dark #topStoryCard.lead-story,
+html.cb-dark #topStoryCard.lead-story .lead-overlay {
+  background: #122251;
 }
 @media (max-width: 680px) {
   .article-page .portal-layout .latest-grid {grid-template-columns:minmax(0,1fr)}
