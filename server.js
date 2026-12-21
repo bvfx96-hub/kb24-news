@@ -33,7 +33,7 @@ const NEWS_ANALYTICS_COLLECTION = "news_analytics";
 const PUSH_SUBSCRIBERS_COLLECTION = "push_subscribers";
 const SETTINGS_COLLECTION = "settings";
 const UPLOADS_COLLECTION = "uploads";
-const DEFAULT_AUTOMATION_QUERY = process.env.GOOGLE_NEWS_QUERY || "Chhattisgarh Durg Bhilai Raipur Bilaspur sports astrology";
+const DEFAULT_AUTOMATION_QUERY = process.env.GOOGLE_NEWS_QUERY || "Chhattisgarh Durg Bhilai Raipur Bilaspur sports";
 const AUTOMATION_INTERVAL_MINUTES = 30;
 const AUTOMATION_CRON_EXPRESSION = "*/30 * * * *";
 const NEWS_FRESHNESS_HOURS = 12;
@@ -68,7 +68,6 @@ const CATEGORY_DEFINITIONS = [
   { label: "Music", slug: "music", page: "entertainment.html", badge: "MUSIC", keywords: ["music", "song", "singer", "गीत", "संगीत"] },
   { label: "Events", slug: "events", page: "local-news", badge: "EVENTS", keywords: ["event", "programme", "festival", "कार्यक्रम", "महोत्सव"] },
   { label: "Sports", slug: "sports", page: "sports.html", badge: "SPORTS", keywords: ["ipl", "cricket", "football", "match", "tournament", "sports", "score", "team", "league"] },
-  { label: "Astrology", slug: "astrology", page: "astrology.html", badge: "ASTROLOGY", keywords: ["rashifal", "astrology", "horoscope", "zodiac", "panchang"] },
   { label: "Crime", slug: "crime", page: "crime.html", badge: "CRIME", keywords: ["murder", "police", "theft", "crime", "arrest", "fraud", "case", "fir"] },
   { label: "Politics", slug: "politics", page: "politics.html", badge: "POLITICS", keywords: ["government", "minister", "election", "politics", "cabinet", "vidhan", "bjp", "congress"] },
   { label: "Entertainment", slug: "entertainment", page: "entertainment.html", badge: "ENTERTAINMENT", keywords: ["film", "movie", "cinema", "actor", "actress", "bollywood", "ott", "entertainment"] },
@@ -138,8 +137,7 @@ const CATEGORY_ROUTE_ALIASES = new Map([
   ["desh-duniya-news", "world"],
   ["world-news", "world"],
   ["raipur-news", "raipur"],
-  ["raipur-promotion-news", "raipur-promotion"],
-  ["horoscope", "astrology"]
+  ["raipur-promotion-news", "raipur-promotion"]
 ]);
 const CITY_DEFINITIONS = [
   { label: "Durg", slug: "durg", keywords: ["durg"] },
@@ -1279,7 +1277,6 @@ function thumbnailPalette(input = {}) {
     crime: ["#111827", "#7f1d1d", "#fca5a5"],
     entertainment: ["#2d1b69", "#d946ef", "#fef3c7"],
     health: ["#064e3b", "#10b981", "#d1fae5"],
-    astrology: ["#1e1b4b", "#7c3aed", "#fde68a"],
     jobs: ["#0f172a", "#2563eb", "#dbeafe"],
     breaking: ["#101820", "#164982", "#ffffff"]
   };
@@ -2147,11 +2144,19 @@ function parseObjectId(id) {
   return new ObjectId(id);
 }
 
+const FLAG_FRESH_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+function isFlagStillFresh(doc) {
+  const timestamp = new Date(doc.publishedAt || doc.createdAt || 0).getTime();
+  return Date.now() - timestamp < FLAG_FRESH_WINDOW_MS;
+}
+
 function serializeNews(doc) {
   if (!doc) {
     return null;
   }
 
+  const flagFresh = isFlagStillFresh(doc);
   const district = districtDefinitionFromValue(doc.city || doc.districtHint);
 
   return {
@@ -2187,9 +2192,9 @@ function serializeNews(doc) {
     updatedAt: doc.updatedAt,
     publishedAt: doc.publishedAt,
     status: doc.status,
-    breaking: doc.breaking,
-    featured: doc.featured,
-    trending: doc.trending,
+    breaking: Boolean(doc.breaking) && flagFresh,
+    featured: Boolean(doc.featured) && flagFresh,
+    trending: Boolean(doc.trending) && flagFresh,
     language: doc.language,
     translationStatus: doc.translationStatus,
     translationError: doc.translationError,
@@ -2244,7 +2249,7 @@ async function requireDatabase(req, res, next) {
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article48">
+  <link rel="stylesheet" href="/style.css?v=article49">
 </head>
 <body class="article-page">
   <main class="portal-shell">
@@ -2565,7 +2570,13 @@ function buildNewsQuery(query) {
     const sectionCity = districtDefinitionFromValue(section);
 
     if (section === "breaking") {
-      andConditions.push({ $or: [{ categorySlug: "breaking" }, { breaking: true }] });
+      const freshSince = new Date(Date.now() - FLAG_FRESH_WINDOW_MS);
+      andConditions.push({
+        $or: [
+          { categorySlug: "breaking" },
+          { breaking: true, $or: [{ publishedAt: { $gte: freshSince } }, { createdAt: { $gte: freshSince } }] }
+        ]
+      });
     } else if (sectionCity) {
       andConditions.push({ $or: [{ categorySlug: sectionCity.slug }, { city: sectionCity.slug }] });
     } else if (sectionCategory) {
@@ -5050,7 +5061,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article48">
+  <link rel="stylesheet" href="/style.css?v=article49">
   <script type="application/ld+json">${renderNewsSchema(article, related, req)}</script>
   <script type="application/ld+json">${renderBreadcrumbSchema(news, req, language)}</script>
 </head>
@@ -5156,7 +5167,7 @@ function renderSearchPage(results, query, req) {
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article48">
+  <link rel="stylesheet" href="/style.css?v=article49">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SearchResultsPage","name":${JSON.stringify(title)},"description":${JSON.stringify(description)}}</script>
 </head>
 <body class="article-page">
@@ -5296,7 +5307,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article48">
+  <link rel="stylesheet" href="/style.css?v=article49">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":${JSON.stringify(title)},"description":${JSON.stringify(routeDescription)},"url":${JSON.stringify(canonical)}}</script>
 </head>
 <body class="article-page">
@@ -5407,7 +5418,7 @@ function renderWebStoriesIndex(news, req) {
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article48">
+  <link rel="stylesheet" href="/style.css?v=article49">
 </head>
 <body class="article-page">
   <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a>${topLanguages(req,language)}</header>
@@ -6154,7 +6165,7 @@ app.get("/authors/comment-baaj", (req, res) => {
   const language=requestedLanguage(req);
   const base=publicBaseUrl(req), canonical=`${base}/authors/comment-baaj`;
   const schema={"@context":"https://schema.org","@type":"ProfilePage",mainEntity:{"@type":"Organization",name:"Comment बाज़ Desk",url:canonical,logo:`${base}/assets/Comment_Baaz_Premium.svg`,parentOrganization:{"@type":"NewsMediaOrganization",name:"Comment बाज़",url:`${base}/`},areaServed:{"@type":"State",name:"Chhattisgarh"}}};
-  res.type("html").send(`<!DOCTYPE html><html lang="${language}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(editionUrl(canonical,req))}"><link rel="stylesheet" href="/style.css?v=article48"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a>${topLanguages(req,language)}</header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">${language==="en"?"We publish local news, government updates and public notices from Chhattisgarh.":"यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।"}</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
+  res.type("html").send(`<!DOCTYPE html><html lang="${language}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><title>Comment बाज़ Desk | स्वतंत्र समाचार पोर्टल</title><meta name="description" content="Comment बाज़ Desk छत्तीसगढ़ की स्थानीय खबरों और जिला अपडेट पर काम करने वाली स्वतंत्र पोर्टल है।"><link rel="canonical" href="${escapeHTML(editionUrl(canonical,req))}"><link rel="stylesheet" href="/style.css?v=article49"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body class="article-page"><header class="portal-site-header"><a class="portal-brand" href="/"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>स्वतंत्र समाचार पोर्टल</span></div></a>${topLanguages(req,language)}</header><main class="article-shell"><article class="article-main"><span class="tag">EDITORIAL DESK</span><h1 class="article-title">Comment बाज़ Desk</h1><p class="article-summary">${language==="en"?"We publish local news, government updates and public notices from Chhattisgarh.":"यह साइट छत्तीसगढ़ की स्थानीय खबरें, प्रशासनिक अपडेट और जनहित सूचनाएं प्रकाशित करती है।"}</p><div class="article-body"><h2>संपादकीय प्रक्रिया</h2><p>हम स्पष्ट शीर्षक, तारीख, जिला, स्रोत और उपलब्ध होने पर रिपोर्टर का नाम देते हैं।</p><p><a href="/editorial-policy">Editorial Policy</a> · <a href="/fact-check-policy">Fact Check Policy</a> · <a href="/correction-policy">Correction Policy</a> · <a href="/contact">Contact</a></p></div></article></main></body></html>`);
 });
 
 const STATIC_PAGE_ROUTES = {
@@ -6943,7 +6954,7 @@ app.use((req, res) => {
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article48">
+  <link rel="stylesheet" href="/style.css?v=article49">
 </head>
 <body class="article-page">
   <main class="portal-shell">

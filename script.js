@@ -21,7 +21,6 @@ const CATEGORY_LINKS = {
   "khairagarh.html": "/district/khairagarh",
   "rajnandgaon.html": "/district/rajnandgaon",
   "sports.html": "/category/sports",
-  "astrology.html": "/category/horoscope",
   "politics.html": "/category/politics",
   "crime.html": "/category/crime",
   "entertainment.html": "/category/entertainment",
@@ -459,7 +458,26 @@ function refreshHomepageTicker(items = []) {
     return;
   }
 
-  const tickerItems = items.slice(0, 6).map((item) => {
+  const TICKER_WINDOW_MS = 24 * 60 * 60 * 1000;
+  const itemTime = (item) => new Date(item.publishedAt || item.createdAt || 0).getTime();
+  const seen = new Set();
+  const deduped = items.filter((item) => {
+    const identity = newsIdentity(item);
+    if (seen.has(identity)) return false;
+    seen.add(identity);
+    return true;
+  });
+  const fresh = deduped
+    .filter((item) => Date.now() - itemTime(item) < TICKER_WINDOW_MS)
+    .sort((a, b) => itemTime(b) - itemTime(a));
+  const tickerNews = fresh.length ? fresh : deduped.slice().sort((a, b) => itemTime(b) - itemTime(a)).slice(0, 1);
+
+  if (!tickerNews.length) {
+    track.innerHTML = "";
+    return;
+  }
+
+  const tickerItems = tickerNews.slice(0, 6).map((item) => {
     const en = localizedNewsField(item, "title", "en") || item.title || "";
     const hi = localizedNewsField(item, "title", "hi") || en;
     return `<span data-en="${escapeHTML(en)}" data-hi="${escapeHTML(hi)}">${escapeHTML(getLocalizedText(en, hi, currentLanguage))}</span>`;
@@ -1162,8 +1180,7 @@ function bindFooterLinks() {
     link.style.zIndex = "20";
     const linkPath = normalizePath(link.getAttribute("href") || "");
     const isActive = linkPath === currentPath
-      || (currentPath === "/category/breaking" && linkPath === "/category/breaking-news")
-      || (currentPath === "/category/astrology" && linkPath === "/category/horoscope");
+      || (currentPath === "/category/breaking" && linkPath === "/category/breaking-news");
     link.classList.toggle("active", isActive);
     if (isActive) {
       link.setAttribute("aria-current", "page");

@@ -934,10 +934,6 @@ section {
   display: none;
 }
 
-.astrology-card {
-  color: inherit;
-}
-
 .market-note {
   margin: 10px 0 0;
 }
@@ -4912,6 +4908,15 @@ html.cb-dark .footer-notify-actions,
 html.cb-dark #topStoryCard.lead-story,
 html.cb-dark #topStoryCard.lead-story .lead-overlay {
   background: #122251;
+}
+html.cb-dark #topStoryCard #topStoryTitle {
+  color: #f3f5fa;
+}
+html.cb-dark #topStoryCard #topStorySummary {
+  color: #c3c9d8;
+}
+html.cb-dark #topStoryCard .hero-meta-row {
+  color: #98a2b8;
 }
 @media (max-width: 680px) {
   .article-page .portal-layout .latest-grid {grid-template-columns:minmax(0,1fr)}
