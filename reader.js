@@ -91,11 +91,14 @@
       (window.adsbygoogle=window.adsbygoogle||[]).push({});
     }
   }
+  const en=document.documentElement.lang==='en';
   const panel=document.createElement('dialog');
   panel.style.cssText='margin:auto;padding:20px;border:0;border-radius:14px;width:min(90vw,380px);background:white;color:#17181a;font:16px/1.6 system-ui';
-  panel.innerHTML='<form method="dialog"><strong>कुकी विकल्प</strong><p>इन सेवाओं से Google को ब्राउज़र और पेज की जानकारी मिल सकती है। आप दोनों बंद रख सकते हैं। <a href="/cookie-policy">नीति पढ़ें</a></p><label><input name="analytics" type="checkbox"> Google Analytics से पाठक आँकड़े</label><br><label><input name="ads" type="checkbox"> Google के विज्ञापन</label><p><button value="no">दोनों बंद रखें</button> <button value="save">चुनाव सहेजें</button></p></form>';
+  panel.innerHTML=en
+    ?'<form method="dialog"><strong>Cookie Options</strong><p>These services may share your browser and page information with Google. You can keep both turned off. <a href="/cookie-policy?lang=en">Read policy</a></p><label><input name="analytics" type="checkbox"> Google Analytics reader statistics</label><br><label><input name="ads" type="checkbox"> Google ads</label><p><button value="no">Keep both off</button> <button value="save">Save choices</button></p></form>'
+    :'<form method="dialog"><strong>कुकी विकल्प</strong><p>इन सेवाओं से Google को ब्राउज़र और पेज की जानकारी मिल सकती है। आप दोनों बंद रख सकते हैं। <a href="/cookie-policy">नीति पढ़ें</a></p><label><input name="analytics" type="checkbox"> Google Analytics से पाठक आँकड़े</label><br><label><input name="ads" type="checkbox"> Google के विज्ञापन</label><p><button value="no">दोनों बंद रखें</button> <button value="save">चुनाव सहेजें</button></p></form>';
   const button=document.createElement('button');
-  button.textContent='कुकी विकल्प';
+  button.textContent=en?'Cookie Options':'कुकी विकल्प';
   const form=panel.querySelector('form');
   const keys=['analytics','ads'];
   const isOn=key=>preference(key)==='yes';
