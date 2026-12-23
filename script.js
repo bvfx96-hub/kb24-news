@@ -232,7 +232,7 @@ function localizedTextPair(item = {}, field, fallback = "") {
   const sourceLanguage = sourceLanguageForItem(item);
   const english = item[`${field}En`] || (sourceLanguage === "en" ? item[field] || "" : "");
   const hindi = item[`${field}Hi`] || (sourceLanguage === "hi" ? item[field] || fallback : fallback);
-  return textPair(english, hindi);
+  return textPair(english&&!/[ऀ-ॿ]/.test(english)?english:"English translation pending", hindi);
 }
 
 function escapeHTML(value) {
@@ -321,7 +321,8 @@ function localizedNewsField(item = {}, field, language = currentLanguage) {
     return normalizeDisplayText(item[`${field}En`] || item[field] || hindi);
   }
 
-  return normalizeDisplayText(item[`${field}En`] || item[field] || item[`${field}Hi`] || "");
+  const text=[item[`${field}En`],item[field]].find(v=>v&&!/[ऀ-ॿ]/.test(v));
+  return normalizeDisplayText(text || "English translation pending");
 }
 
 function safeSitePath(url = "") {
@@ -1064,7 +1065,11 @@ function bindActions() {
   document.getElementById("nextStory").addEventListener("click", () => changeTopStory(1));
 
   document.querySelectorAll(".language-switch button").forEach((button) => {
-    button.addEventListener("click", () => setLanguage(button.dataset.lang));
+    button.addEventListener("click", () => {
+      const target=new URL(location.href);
+      target.searchParams.set("lang",button.dataset.lang);
+      if(currentLanguage!==button.dataset.lang)location.assign(target.href);
+    });
   });
 
   document.querySelector(".weather-chip")?.addEventListener("click", () => {

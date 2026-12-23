@@ -211,7 +211,7 @@
         const link=document.createElement('a');
         if(!item.url?.startsWith('/category/') || new URL(item.url,location.href).origin!==location.origin)continue;
         link.href=item.url+(en?'?lang=en':'');
-        link.textContent=(en?item.titleEn:item.titleHi)||item.title;
+        link.textContent=(en?([item.titleEn,item.title].find(v=>v&&!/[ऀ-ॿ]/.test(v))||"English translation pending"):(item.titleHi||item.title));
         if(!link.textContent)continue;
         if(mobile){
           const key=topic(item),label=document.createElement('span');

@@ -120,7 +120,7 @@
         document.head.appendChild(link);
       };
       preload("/mobile.css?v=fresh43", "style");
-      preload("/mobile.js?v=brand47", "script");
+      preload("/mobile.js?v=brand57", "script");
       if (!location.hash || location.hash === "#home") {
         preload("/api/news?status=published&limit=50&recent=1", "fetch");
       }
@@ -167,6 +167,10 @@
   <script>
     (()=>{
       const intro=document.querySelector('#cb-intro');
+      if(new URLSearchParams(location.search).get('lang')==='en'){
+        intro.querySelector('.cb-tag').textContent='Your voice on every story';
+        intro.querySelector('a').textContent='Try again';
+      }
       const wait=ms=>new Promise(done=>setTimeout(done,ms));
       const minimum=wait(700);
       const base=document.querySelector('#base-style');
@@ -195,7 +199,7 @@
   </div>
 
   <header class="site-header reveal">
-    <a href="/" class="cb-brand"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ — हर खबर पर आपकी राय"><span>Comment <b>बाज़</b><small>हर खबर पर आपकी राय</small></span></a>
+    <a href="/" class="cb-brand"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ — हर खबर पर आपकी राय"><span>Comment <b>बाज़</b><small data-en="Your voice on every story" data-hi="हर खबर पर आपकी राय">हर खबर पर आपकी राय</small></span></a>
     <div class="header-actions">
       <form class="site-search" action="/search" method="get" role="search">
         <input name="q" type="search" placeholder="खबर खोजें" aria-label="खबर खोजें">
@@ -206,7 +210,7 @@
         <button type="button" data-lang="en">English</button>
       </div>
       <button type="button" id="themeToggle" aria-label="थीम बदलें"><i class="fa-solid fa-moon"></i></button>
-      <a href="/advertise">विज्ञापन दें</a>
+      <a href="/advertise" data-en="Advertise" data-hi="विज्ञापन दें">विज्ञापन दें</a>
     </div>
   </header>
 
@@ -663,7 +667,7 @@
       </div>
     </div>
     <div class="footer-bottom">
-      <a href="/transparency">AI नीति, कॉपीराइट और शिकायत</a>
+      <a href="/transparency" data-en="AI policy, copyright and complaints" data-hi="AI नीति, कॉपीराइट और शिकायत">AI नीति, कॉपीराइट और शिकायत</a>
       <div class="copyright">© 2026 Comment बाज़ - All Rights Reserved</div>
     </div>
   </footer>
@@ -678,7 +682,7 @@
     </div>
   </div>
 
-  <script src="/highlights.js?v=2"></script>
+  <script src="/highlights.js?v=57"></script>
   <script>
     if (!compactView.matches) {
       const themeBtn = document.querySelector('#themeToggle');
@@ -695,18 +699,18 @@
     }
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=brand47" : "/script.js?v=premium45";
+    entry.src = compactView.matches ? "/mobile.js?v=brand57" : "/script.js?v=premium57";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
       const headlines=document.createElement('script');
-      headlines.src='/headlines.js?v=alerts46';
+      headlines.src='/headlines.js?v=alerts57';
       document.head.append(headlines);
     };
     document.head.appendChild(entry);
     compactView.addEventListener("change", () => location.reload());
   </script>
-<script defer src="/reader.js?v=51"></script></body>
+<script defer src="/reader.js?v=57"></script></body>
 </html>
 
 

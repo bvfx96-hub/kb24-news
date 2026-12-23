@@ -1749,6 +1749,7 @@ function parseJsonObject(text) {
   }
 }
 
+const englishCopy = require("./english.cjs");
 async function translateNewsCopy(source, targetLanguage) {
   const cleanedSource = {
     title: cleanNewsCopyText(source.title, { targetLanguage, sourceName: source.sourceName, feedSourceName: source.feedSourceName }),
@@ -1793,7 +1794,7 @@ Return JSON:
     const payload=await ai.run({
         model: OPENAI_MODEL,
         input: prompt,
-        max_output_tokens: 1600
+        max_output_tokens: Math.min(10000, Math.max(1800, cleanedSource.body.length * 2))
       },"translation");
   await trackUsage(payload,"translation");
     const outputText = payload.output_text || payload.output?.flatMap((part) => part.content || []).map((part) => part.text || "").join("\n");
@@ -1804,7 +1805,7 @@ Return JSON:
       body: cleanNewsCopyText(parsed.body, { targetLanguage, sourceName: source.sourceName, feedSourceName: source.feedSourceName })
     };
 
-    if (looksLikeLanguageCopy(localizedCopySeed(lastCleaned), targetLanguage)) {
+    if (targetLanguage==="en" ? Object.values(lastCleaned).every(englishCopy.valid) : looksLikeLanguageCopy(localizedCopySeed(lastCleaned), targetLanguage)) {
       return lastCleaned;
     }
   }
@@ -1860,6 +1861,15 @@ async function prepareBilingualNews(input, existing = {}) {
     sourceName: input.sourceName || existing.sourceName,
     feedSourceName: input.feedSourceName || existing.feedSourceName
   });
+  function keepEnglish(key,value,hi){
+    const prev=existing[key+"En"];
+    const original=existing[key+"Hi"];
+    if(original && hi!==original && (!input[key+"En"] || value===prev))return "";
+    return [value,prev].find(englishCopy.valid)||"";
+  }
+  titleEn=keepEnglish("title",titleEn,titleHi);
+  summaryEn=keepEnglish("summary",summaryEn,summaryHi);
+  bodyEn=keepEnglish("body",bodyEn,bodyHi);
   const errors = [];
   const englishSeed = () => localizedCopySeed({ title: titleEn, summary: summaryEn, body: bodyEn });
   const hindiSeed = () => localizedCopySeed({ title: titleHi, summary: summaryHi, body: bodyHi });
@@ -1898,12 +1908,10 @@ async function prepareBilingualNews(input, existing = {}) {
     }
   }
 
-  if (!looksLikeLanguageCopy(englishSeed(), "en")) {
-    titleEn = sourceIsHindi ? "" : sourceTitle;
-    summaryEn = sourceIsHindi ? "" : sourceSummary;
-    bodyEn = sourceIsHindi ? "" : sourceBody;
-    errors.push("english copy pending");
-  }
+  if(!englishCopy.valid(titleEn))titleEn="";
+  if(!englishCopy.valid(summaryEn))summaryEn="";
+  if(!englishCopy.valid(bodyEn))bodyEn="";
+  if(!titleEn||!summaryEn||!bodyEn)errors.push("english copy pending");
 
   if (!looksLikeLanguageCopy(hindiSeed(), "hi")) {
     titleHi = sourceIsHindi ? sourceTitle : "";
@@ -2051,9 +2059,9 @@ function normalizeNews(input, existing = {}) {
     summary: normalizeText(input.summary),
     inlineMedia: articleMedia.validate(input.inlineMedia ?? existing.inlineMedia),
     body: normalizeText(input.body),
-    titleEn: normalizeText(input.titleEn || input.title || existing.titleEn || existing.title),
-    summaryEn: normalizeText(input.summaryEn || input.summary || existing.summaryEn || existing.summary),
-    bodyEn: normalizeText(input.bodyEn || input.body || existing.bodyEn || existing.body),
+    titleEn: normalizeText(input.titleEn ?? existing.titleEn ?? ""),
+    summaryEn: normalizeText(input.summaryEn ?? existing.summaryEn ?? ""),
+    bodyEn: normalizeText(input.bodyEn ?? existing.bodyEn ?? ""),
     titleHi: normalizeText(input.titleHi || existing.titleHi),
     summaryHi: normalizeText(input.summaryHi || existing.summaryHi),
     bodyHi: normalizeText(input.bodyHi || existing.bodyHi),
@@ -2079,7 +2087,8 @@ function normalizeNews(input, existing = {}) {
     trending: normalizeBoolean(input.trending),
     language: normalizeText(input.language || existing.language || "en"),
     translationStatus: normalizeText(input.translationStatus || existing.translationStatus),
-    translationError: normalizeText(input.translationError || existing.translationError),
+    translationError: normalizeText(input.translationError ?? existing.translationError),
+    ...(["titleHi","summaryHi","bodyHi"].some(k=>input[k] && input[k]!==existing[k])?{englishAttempts:0,englishRetryAt:null}:{}),
     tag,
     tags: normalizeTagList(tag),
     author: normalizeText(input.author || existing.author || "Comment बाज़ Desk"),
@@ -2266,7 +2275,7 @@ async function requireDatabase(req, res, next) {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-<script defer src="/reader.js?v=51"></script></body>
+<script defer src="/reader.js?v=57"></script></body>
 </html>`);
     }
 
@@ -2410,6 +2419,9 @@ function articleFeaturedImage(news = {}) {
     || DEFAULT_NEWS_IMAGE;
 }
 
+function englishCredit(value){
+  return String(value).replaceAll("कमेंटबाज़","Comment Baaz").replaceAll("तस्वीर सौजन्य","Image courtesy").replaceAll("भारतीय रिजर्व बैंक","Reserve Bank of India").replaceAll("सोशल मीडिया","social media").replaceAll("प्रतीकात्मक तस्वीर","Representative image").replaceAll("प्रतीकात्मक","illustration").replaceAll("स्वयं निर्मित","In-house").replaceAll("ग्राफिक","Graphic").replaceAll("बाज़","Baaz").replaceAll("डेस्क","Desk").replaceAll("संदर्भ","reference").replaceAll("ऑफिशियल इंस्टाग्राम","official Instagram").replaceAll("।",".").replaceAll("डिज़ाइन","design").replaceAll("साभार","Courtesy").replaceAll("राज एक्सप्रेस ","").replaceAll("छत्तीसगढ़ विधानसभा भवन","Chhattisgarh Assembly building").replaceAll("फाइल फोटो","file photo").replaceAll("AI द्वारा निर्मित सांकेतिक तस्वीर","AI-generated illustration");
+}
 function articleImageCredit(news = {}, featuredImage = "", language = "hi") {
   if (news.review?.credit || news.imageCredit) return news.review?.credit || news.imageCredit;
   if(news.thumbnailStatus==="fallback" && featuredImage?.startsWith("data:image/svg"))return "ग्राफिक • Comment बाज़";
@@ -4574,7 +4586,8 @@ function localizedValue(news, field, language) {
     return normalizeText(news[`${field}Hi`] || (sourceLanguage === "hi" ? news[field] : "") || fallback);
   }
 
-  return normalizeText(news[`${field}En`] || (sourceLanguage === "en" ? news[field] : "") || fallback);
+  const en=[news[`${field}En`],news[field]].find(englishCopy.valid);
+  return en?normalizeText(en):(field==="title"?"English translation pending":"");
 }
 
 function localizedNews(news, language) {
@@ -4584,10 +4597,10 @@ function localizedNews(news, language) {
     title: localizedValue(news, "title", language),
     summary: localizedValue(news, "summary", language),
     body: localizedValue(news, "body", language),
-    metaTitle: language === "hi" ? `${localizedValue(news, "title", language)} | Comment बाज़` : news.metaTitle,
-    metaDescription: language === "hi" ? trimForMeta(localizedValue(news, "summary", language)) : news.metaDescription,
-    ogTitle: language === "hi" ? localizedValue(news, "title", language) : news.ogTitle,
-    ogDescription: language === "hi" ? localizedValue(news, "summary", language) : news.ogDescription
+    metaTitle: language === "hi" ? `${localizedValue(news, "title", language)} | Comment बाज़` : localizedValue(news,"title",language)+" | Comment Baaz",
+    metaDescription: language === "hi" ? trimForMeta(localizedValue(news, "summary", language)) : trimForMeta(localizedValue(news,"summary",language)),
+    ogTitle: language === "hi" ? localizedValue(news, "title", language) : localizedValue(news,"title",language),
+    ogDescription: language === "hi" ? localizedValue(news, "summary", language) : localizedValue(news,"summary",language)
   };
 }
 
@@ -4795,6 +4808,7 @@ function topLanguages(req, language) {
 }
 
 function portalHeaderNav(language = "hi", activeDistrictSlug = "") {
+  const suffix=language==="en"?"?lang=en":"";
   const activeSlug = normalizeText(activeDistrictSlug);
   const topDistricts = TOP_DISTRICT_NAV_SLUGS
     .map((slug) => districtDefinitionFromValue(slug))
@@ -4805,21 +4819,21 @@ function portalHeaderNav(language = "hi", activeDistrictSlug = "") {
   const topLinks = topDistricts.map((district) => {
     const active = district.slug === activeSlug ? " active" : "";
     const labelOverride = TOP_DISTRICT_NAV_LABELS[district.slug]?.[language];
-    return `<a class="portal-nav-link${active}" href="${districtRoutePath(district.slug)}">${escapeHTML(labelOverride || districtNavLabel(district, language))}</a>`;
+    return `<a class="portal-nav-link${active}" href="${districtRoutePath(district.slug)}${suffix}">${escapeHTML(labelOverride || districtNavLabel(district, language))}</a>`;
   }).join("");
   const dropdownLinks = dropdownDistricts.map((district) => {
     const active = district.slug === activeSlug ? " active" : "";
-    return `<a class="${active.trim()}" href="${districtRoutePath(district.slug)}">${escapeHTML(districtNavLabel(district, language))}</a>`;
+    return `<a class="${active.trim()}" href="${districtRoutePath(district.slug)}${suffix}">${escapeHTML(districtNavLabel(district, language))}</a>`;
   }).join("");
   const topicLinks = TOP_NAV_TOPIC_SLUGS.map((slug) => {
     const category = categoryFromValue(slug);
     if (!category) return "";
     const label = TOP_NAV_TOPIC_LABELS[slug]?.[language] || category.label;
-    return `<a class="portal-nav-link" href="${categoryRoutePath(category)}">${escapeHTML(label)}</a>`;
+    return `<a class="portal-nav-link" href="${categoryRoutePath(category)}${suffix}">${escapeHTML(label)}</a>`;
   }).join("");
 
   return `<nav class="portal-main-nav" aria-label="${language === "hi" ? "\u091c\u093f\u0932\u093e \u0928\u0947\u0935\u093f\u0917\u0947\u0936\u0928" : "District navigation"}">
-      <a class="portal-nav-link" href="/index.html">${homeLabel}</a>
+      <a class="portal-nav-link" href="/index.html${suffix}">${homeLabel}</a>
       ${topicLinks}
       ${topLinks}
       <details class="portal-district-menu">
@@ -4989,7 +5003,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   article.ogTitle = cleanNewsCopyText(article.ogTitle, cleanArticleOptions) || article.ogTitle;
   article.ogDescription = cleanNewsCopyText(article.ogDescription, cleanArticleOptions) || article.ogDescription;
   const url = articleUrl(news, req);
-  const categoryUrl = landingPageForNews(news);
+  const categoryUrl = editionUrl(landingPageForNews(news),req);
   const shareText = encodeURIComponent(article.title);
   const rawShareUrl = editionUrl(url, req);
   const shareUrl = encodeURIComponent(rawShareUrl);
@@ -5000,7 +5014,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const categoryLabel = articleCategoryLabel(news, language);
   const districtLabel = articleDistrictLabel(news, language);
   const activeDistrictSlug = districtDefinitionFromValue(news.city || news.districtHint)?.slug || "";
-  const tags = articleTags(news, language);
+  const tags = articleTags(news, language).filter(t=>language==="hi"||!hasHindiText(t));
   const articleBanner = articleFeaturedImage(news);
   const preview = articleBanner && !/^data:/i.test(articleBanner) ? escapeHTML(socialImage(articleBanner,req)) : "";
   const imageCredit = articleImageCredit(news, articleBanner, language);
@@ -5040,7 +5054,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     `<div><strong>${escapeHTML(labels.author)}</strong>${authorName === "Comment बाज़ Desk" ? '<a href="/authors/comment-baaj">Comment बाज़ Desk</a>' : escapeHTML(authorName)}</div>`
   ].filter(Boolean).join("");
   const sourceCreditMarkup = imageCredit
-    ? `<figcaption class="article-source-credit" style="font-size:12px;margin:4px 0;padding:0;border:0;color:inherit;overflow-wrap:anywhere">${escapeHTML(imageCredit)}</figcaption>`
+    ? `<figcaption class="article-source-credit" style="font-size:12px;margin:4px 0;padding:0;border:0;color:inherit;overflow-wrap:anywhere">${escapeHTML(language==="en"?englishCredit(imageCredit):imageCredit)}</figcaption>`
     : "";
 
   return `<!DOCTYPE html>
@@ -5084,7 +5098,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <header class="portal-site-header">
     <a class="portal-brand" href="/index.html" aria-label="Comment बाज़ home">
       <img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo">
-      <div><strong>Comment बाज़</strong><span>हर खबर पर आपकी राय</span></div>
+      <div><strong>Comment बाज़</strong><span>${language==="en"?"Your voice on every story":"हर खबर पर आपकी राय"}</span></div>
     </a>
     ${portalHeaderNav(language, activeDistrictSlug)}
     <div class="portal-language-switch" aria-label="Article language">
@@ -5097,7 +5111,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     <article class="article-main">
       <a class="portal-back" href="${escapeHTML(categoryUrl)}">${escapeHTML(labels.home)} / ${escapeHTML(news.category || labels.news)}</a>
       <span class="tag">${escapeHTML(categoryLabel)}</span>
-      ${language === "en" && hasHindiText(article.title) ? "<p>English translation unavailable. Showing the Hindi original.</p>" : ""}
+      ${language === "en" && (!article.body || article.title==="English translation pending") ? `<p>Translation in progress. <a href="?lang=hi">Read the Hindi original</a></p>` : ""}
       <h1 style="font-weight:800;line-height:1.38">${escapeHTML(article.title)}</h1>
       <p class="article-summary">${escapeHTML(article.summary)}</p>
       <figure class="article-hero-figure">
@@ -5122,13 +5136,13 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
         <button type="button" class="share-copy-link" data-copy-link="${escapeHTML(rawShareUrl)}">${language === "hi" ? "लिंक कॉपी करें" : "Copy link"}</button>
       </div>
       <div class="article-body">${paragraphs}</div>
-      ${/^https?:\/\//i.test(news.sourceUrl||"") ? `<p><a href="${escapeHTML(news.sourceUrl)}" rel="noopener" target="_blank">मूल स्रोत पढ़ें</a></p>` : ""}
-      ${news.automated?'<p><a href="/transparency">इस खबर को तैयार करने में AI की मदद ली गई है।</a></p>':""}
+      ${/^https?:\/\//i.test(news.sourceUrl||"") ? `<p><a href="${escapeHTML(news.sourceUrl)}" rel="noopener" target="_blank">${language==="en"?"Read the original source":"मूल स्रोत पढ़ें"}</a></p>` : ""}
+      ${news.automated?`<p><a href="/transparency">${language==="en"?"AI assisted in preparing this story.":"इस खबर को तैयार करने में AI की मदद ली गई है।"}</a></p>`:""}
       <section id="cb-feedback" data-key="${escapeHTML(String(news._id))}" data-source="${news.automated ? "ai" : "manual"}">
-      <details><summary>60 सेकंड में खबर</summary><p>${escapeHTML(article.summary)}</p></details>
-      <h2>क्या यह खबर उपयोगी थी?</h2><button data-vote="yes">हाँ</button> <button data-vote="no">नहीं</button>
-      <p id="cb-result"></p><form><label>आपकी राय<textarea required maxlength="500" placeholder="व्यक्तिगत जानकारी न लिखें"></textarea></label><button>समीक्षा के लिए भेजें</button></form>
-      <p role="status"></p><div id="cb-list"></div><a href="/transparency">AI नीति और शिकायत</a></section>
+      <details><summary>${language==="en"?"News in 60 seconds":"60 सेकंड में खबर"}</summary><p>${escapeHTML(article.summary)}</p></details>
+      <h2>${language==="en"?"Was this story useful?":"क्या यह खबर उपयोगी थी?"}</h2><button data-vote="yes">${language==="en"?"Yes":"हाँ"}</button> <button data-vote="no">${language==="en"?"No":"नहीं"}</button>
+      <p id="cb-result"></p><form><label>${language==="en"?"Your feedback":"आपकी राय"}<textarea required maxlength="500" placeholder="${language==="en"?"Do not include personal information":"व्यक्तिगत जानकारी न लिखें"}"></textarea></label><button>${language==="en"?"Submit for review":"समीक्षा के लिए भेजें"}</button></form>
+      <p role="status"></p><div id="cb-list"></div><a href="/transparency">${language==="en"?"AI policy and complaints":"AI नीति और शिकायत"}</a></section>
       <nav class="article-next-prev" aria-label="Next and previous articles">${prevLink}${nextLink}</nav>
     </article>
     <aside class="article-sidebar">
@@ -5141,7 +5155,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   </main>
   ${mobileStickyAd ? `<div class="mobile-sticky-ad adsense-ready${/<img\b/i.test(mobileStickyAd)?" banner-loading":""}">${mobileStickyAd}</div>` : ""}
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=51"></script></body>
+<script defer src="/reader.js?v=57"></script></body>
 </html>`;
 }
 
@@ -5201,7 +5215,7 @@ function renderSearchPage(results, query, req) {
     <div class="search-results">${resultCards || "<p>No published news found.</p>"}</div>
   </main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=51"></script></body>
+<script defer src="/reader.js?v=57"></script></body>
 </html>`;
 }
 
@@ -5347,7 +5361,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
     </section>
   </main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=51"></script></body>
+<script defer src="/reader.js?v=57"></script></body>
 </html>`;
 }
 
@@ -5439,7 +5453,7 @@ function renderWebStoriesIndex(news, req) {
   <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a>${topLanguages(req,language)}</header>
   <main class="web-stories-shell"><h1>Web Stories</h1><div class="web-story-grid">${cards || "<p>No published stories yet.</p>"}</div></main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=51"></script></body>
+<script defer src="/reader.js?v=57"></script></body>
 </html>`;
 }
 
@@ -6987,7 +7001,7 @@ app.use((req, res) => {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-<script defer src="/reader.js?v=51"></script></body>
+<script defer src="/reader.js?v=57"></script></body>
 </html>`);
   }
 
@@ -7072,6 +7086,8 @@ async function connectToMongo() {
     startAutomationCron();
     mongoReady = true;
     mongoError = null;
+    if(!process.env.VERCEL) englishCopy.start([newsCollection,manualNewsCollection],ObjectId,normalizeText,OPENAI_API_KEY?translateNewsCopy:null)
+      .catch(()=>console.warn("English copy repair pending"));
     if (thumbnailBackfillCount) {
       console.log(`Thumbnail backfill updated ${thumbnailBackfillCount} articles.`);
     }

@@ -1,7 +1,20 @@
 (()=>{
+  const en=new URLSearchParams(location.search).get('lang')==='en';
+  if(en){
+    document.addEventListener('click',event=>{
+      const a=event.target.closest('a[href]');
+      if(!a||a.origin!==location.origin)return;
+      if(/^\/(?:$|index\.html$|category\/|district\/|search$)/.test(a.pathname)){
+        const u=new URL(a.href);
+        if(!u.searchParams.has('lang')){u.searchParams.set('lang','en');a.href=u.href}
+      }
+    },true);
+    const form=document.querySelector('.site-search');
+    if(form)form.insertAdjacentHTML('beforeend','<input type="hidden" name="lang" value="en">');
+  }
   const send=async data=>{
     const r=await fetch('/cb/event',{method:'POST',headers:{'Content-Type':'application/json','X-CB':'1'},body:JSON.stringify(data),keepalive:true});
-    if(!r.ok)throw Error('अभी सेव नहीं हुआ। फिर प्रयास करें।');
+    if(!r.ok)throw Error(en?'Could not save. Please try again.':'अभी सेव नहीं हुआ। फिर प्रयास करें।');
   };
   const observer=new IntersectionObserver(list=>{
     for(const {target,intersectionRatio} of list)if(intersectionRatio>=.5){
@@ -27,7 +40,7 @@
   const msg=box.querySelector('[role=status]');
   const refresh=async()=>{
     const data=await (await fetch('/cb/comments/'+key,{cache:'no-store'})).json();
-    box.querySelector('#cb-result').textContent='हाँ '+data.yes+'  •  नहीं '+data.no;
+    box.querySelector('#cb-result').textContent=(en?'Yes ':'हाँ ')+data.yes+(en?'  •  No ':'  •  नहीं ')+data.no;
     box.querySelector('#cb-list').replaceChildren(...data.comments.map(c=>{const p=document.createElement('p');p.textContent=c;return p;}));
   };
   refresh().catch(()=>{});
@@ -44,7 +57,7 @@
     e.preventDefault();
     const input=box.querySelector('textarea');
     if(!input.value.trim())return;
-    try{await send({kind:'comment',key,message:input.value});input.value='';msg.textContent='धन्यवाद! समीक्षा के बाद आपकी राय दिखेगी।';}
+    try{await send({kind:'comment',key,message:input.value});input.value='';msg.textContent=en?'Thank you! Your feedback will appear after review.':'धन्यवाद! समीक्षा के बाद आपकी राय दिखेगी।';}
     catch(err){msg.textContent=err.message;}
   };
 })();
