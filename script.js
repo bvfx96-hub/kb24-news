@@ -882,10 +882,10 @@ function renderNotificationFooter(notification = {}) {
   const pageUrl = encodeURIComponent(window.location.href);
   const pageTitle = encodeURIComponent(document.title || "Comment बाज़");
   box.innerHTML = `
-    <h3>${escapeHTML(notification.title || "ताजा खबरों की सूचना पाएं")}</h3>
-    <p>${escapeHTML(notification.description || "लोकल न्यूज अपडेट पाने के लिए सब्सक्राइब करें।")}</p>
+    <h3>${escapeHTML(currentLanguage==="en"?"Get breaking news alerts":notification.title || "ताजा खबरों की सूचना पाएं")}</h3>
+    <p>${escapeHTML(currentLanguage==="en"?"Subscribe to local news updates from Comment Baaz.":notification.description?.replace(/Khabri Junction/gi,"Comment बाज़") || "लोकल न्यूज अपडेट पाने के लिए सब्सक्राइब करें।")}</p>
     <div class="footer-notify-actions">
-      <button class="read-btn" type="button">सब्सक्राइब</button>
+      <button class="read-btn" type="button">${currentLanguage==="en"?"Subscribe":"सब्सक्राइब"}</button>
       <div class="share-now-icons" aria-label="Share now">
         <span>Share Now</span>
         <a href="https://api.whatsapp.com/send?text=${pageTitle}%20${pageUrl}" target="_blank" rel="noopener" aria-label="Share on WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
@@ -894,6 +894,7 @@ function renderNotificationFooter(notification = {}) {
       </div>
     </div>
   `;
+  box.querySelector("button").onclick=()=>document.getElementById("cb-alerts")?.click();
   footerGrid.appendChild(box);
 }
 
