@@ -1057,6 +1057,7 @@ function displayAI(state){
 }
 const aiTestButton=document.getElementById('testAi');
 if(aiTestButton)aiTestButton.onclick=async()=>{
+  if(!confirm("OpenAI टेस्ट पर API शुल्क लग सकता है। जारी रखें?"))return;
   aiTestButton.disabled=true;
   displayAI({message:'जाँच जारी है…'});
   try{
@@ -1096,7 +1097,7 @@ function renderAutomationSettings(settings) {
   setAutomationStatusHTML(`
     <div>
       <strong class="${enabledClass}">${enabledText}</strong>
-      <span>Schedule: every ${Number(settings.intervalMinutes || 30)} min</span>
+      <span>Manual only</span>
     </div>
     <div>
       <strong>${escapeHTML(runText)}</strong>
@@ -1112,7 +1113,7 @@ function renderAutomationSettings(settings) {
     </div>
     <div>
       <strong>Next run</strong>
-      <span id="automationCountdown">${escapeHTML(formatCountdown(settings.nextRunAt))}</span>
+      <span id="automationCountdown">Off</span>
     </div>
     <div>
       <strong>Pending cleanup</strong>
@@ -1131,7 +1132,7 @@ function renderAutomationSettings(settings) {
       <span>${escapeHTML(topSources || "Stats appear after the next RSS run.")}</span>
     </div>
   `);
-  startAutomationCountdown(settings.nextRunAt);
+
   renderAutomationLogs(settings.logs || []);
 }
 
@@ -1994,6 +1995,7 @@ async function saveAutomationSettings() {
 }
 
 async function runAutomationNow() {
+  if(!confirm("अभी अधिकतम 8 AI खबरें बनाने का प्रयास करें? API शुल्क लग सकता है।"))return;
   fields.runAutomationNow.disabled = true;
   showStatus("Running AI news automation now...");
 
@@ -2658,7 +2660,7 @@ function previewNewsItem(index) {
           ${meta}
           ${sourceLine ? `<strong>स्रोत</strong><p>${sourceLine}</p>` : ""}
           <strong>हिंदी कॉपी</strong>
-          ${formatBodyHtml(item.bodyHi || item.summaryHi || item.titleHi || "Hindi copy will auto-fill after save when OpenAI quota is available.")}
+          ${formatBodyHtml(item.bodyHi || item.summaryHi || item.titleHi || "Enter Hindi copy in the editor.")}
         `
       },
       en: {
@@ -2681,36 +2683,35 @@ function closePreview() {
   previewModalState = null;
 }
 
-async function autoTranslateCurrentNews() {
-  const index = Number(fields.editingIndex.value || -1);
-  const item = Number.isInteger(index) && index >= 0 ? state.news[index] : null;
-
-  if (!item?._id) {
-    showStatus("Save this news first, then use Auto Translate.");
-    return;
-  }
-
-  fields.autoTranslateNews.disabled = true;
-
-  try {
-    const saved = await apiRequest(`/api/news/${item._id}/translate`, {
-      method: "POST",
-      body: JSON.stringify({ force: true })
-    });
-    state.news[index] = {...apiToAdminItem(saved),sourceNumbers:saved.sourceNumbers??item.sourceNumbers};
-    fillNewsForm(index);
-    renderNewsList();
-    showStatus(saved.translationStatus === "complete"
-      ? "Auto translation completed."
-      : "Translation queued/pending. Check OpenAI quota if Hindi/English copy is still same.");
-  } catch (error) {
-    showStatus(`Auto translate failed: ${error.message}`);
-  } finally {
-    fields.autoTranslateNews.disabled = false;
-  }
+async function autoTranslateCurrentNews(event) {
+  const button=event.currentTarget;
+  if(!isSuperAdmin()||button.disabled)return;
+  const manual=button.id==="manualTranslate";
+  const prefix=manual?"manual":"news";
+  const nodes=lang=>["Title","Summary","Body"].map(key=>fields[prefix+key+lang]);
+  const source=nodes("Hi"),target=nodes(manual?"En":"");
+  const snapshot=()=>JSON.stringify([manual?fields.manualId.value:fields.editingIndex.value,...source.concat(target).map(n=>n.value)]);
+  const original=snapshot();
+  try{
+    const [title,summary,raw]=source.map(n=>n.value.trim());
+    const body=CBMedia.parse(raw).body;
+    if(!title||!/[ऀ-ॿ]/.test(body))return showStatus("पहले हिंदी हेडलाइन और पूरी खबर लिखें।","error");
+    const previous=target.map(n=>n.value.trim());
+    if(CBMedia.parse(previous[2]).items.length)return showStatus("English बॉडी में मीडिया है। पहले उसे सुरक्षित रखें और हटाएँ।","error");
+    if(!confirm("इस खबर के English अनुवाद पर API शुल्क लग सकता है। "+(previous.some(Boolean)?"एडिटर की मौजूदा English कॉपी बदल जाएगी। ":"")+"जारी रखें?"))return;
+    button.disabled=true;
+    const result=await apiRequest("/api/translate-english",{method:"POST",body:JSON.stringify({title,summary,body,confirmed:true}),loadingMessage:"English अनुवाद हो रहा है…"});
+    if(snapshot()!==original)return showStatus("खबर बदल गई है। अनुवाद लागू नहीं किया गया।","error");
+    const values=[result.title,result.summary,result.body];
+    target.forEach((n,i)=>{n.value=values[i]});
+    target.forEach(n=>n.dispatchEvent(new Event("input",{bubbles:true})));
+    showStatus("English टैब में अनुवाद जाँचकर Save करें।");
+  }catch(e){showStatus(e.message,"error")}
+  finally{button.disabled=false}
 }
 
 async function runThumbnailAction(action) {
+  if(action!=="use-source"&&!confirm("AI फोटो बनाने पर API शुल्क लग सकता है। जारी रखें?"))return;
   const index = Number(fields.editingIndex.value || -1);
   const item = Number.isInteger(index) && index >= 0 ? state.news[index] : null;
 
@@ -3039,6 +3040,7 @@ function bindEvents() {
   document.getElementById("newsForm").addEventListener("submit", saveNewsItem);
   fields.newsUpload?.addEventListener("change", () => uploadAndFill(fields.newsUpload, fields.newsImage, "News image"));
   fields.previewNewsDraft?.addEventListener("click", previewNewsDraft);
+  document.getElementById("manualTranslate").addEventListener("click",autoTranslateCurrentNews);
   fields.autoTranslateNews.addEventListener("click", autoTranslateCurrentNews);
   fields.useSourceImage?.addEventListener("click", () => runThumbnailAction("use-source"));
   fields.generateAiThumbnail?.addEventListener("click", () => runThumbnailAction("generate-ai"));

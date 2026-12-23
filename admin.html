@@ -146,12 +146,12 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
     <section class="panel automation-panel" id="automationPanel" data-superadmin-only>
       <div class="panel-head">
         <div>
-          <span>Pending-only automation</span>
+          <span>Manual requests only</span>
           <h2>AI News Automation</h2>
         </div>
         <label class="toggle">
-          <input id="automationEnabled" type="checkbox">
-          <span>Enable every 30 minutes</span>
+          <input id="automationEnabled" type="checkbox" disabled>
+          <span>Auto-run off · Manual only</span>
         </label>
       </div>
 
@@ -448,6 +448,7 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
             </div>
           </div>
           <div class="form-actions">
+            <button class="ghost-btn" id="manualTranslate" type="button" data-superadmin-only>Translate to English · Paid</button>
             <button class="ghost-btn" id="previewManual" type="button"><i class="fa-solid fa-eye"></i> Preview</button>
 
             <button class="ghost-btn" id="deleteManual" type="button"><i class="fa-solid fa-trash"></i> Delete</button>
@@ -582,7 +583,7 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
             </label>
             <label class="wide">
               Summary Hindi
-              <textarea id="newsSummaryHi" rows="3" placeholder="Hindi summary auto fills on save"></textarea>
+              <textarea id="newsSummaryHi" rows="3" placeholder="Hindi summary"></textarea>
             </label>
             <label class="wide">
               Body
@@ -590,7 +591,7 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
             </label>
             <label class="wide">
               Body Hindi
-              <textarea id="newsBodyHi" rows="5" placeholder="Hindi full news auto fills on save"></textarea>
+              <textarea id="newsBodyHi" rows="5" placeholder="Hindi full news"></textarea>
             </label>
             <div class="inline-checks wide">
               <label class="toggle">
@@ -610,7 +611,7 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
           <div class="form-actions">
             <button class="ghost-btn" id="clearNewsForm" type="button">Clear</button>
             <button class="ghost-btn" id="previewNewsDraft" type="button"><i class="fa-solid fa-eye"></i> Preview</button>
-            <button class="ghost-btn" id="autoTranslateNews" type="button"><i class="fa-solid fa-language"></i> Auto Translate</button>
+            <button class="ghost-btn" id="autoTranslateNews" type="button"><i class="fa-solid fa-language"></i> Translate to English · Paid</button>
             <button class="primary-btn" type="submit"><i class="fa-solid fa-check"></i> Save News Item</button>
           </div>
           <div class="publish-result" id="publishResult" hidden></div>
@@ -639,6 +640,6 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/editorial.js?v=tax36"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=brand47"></script><script src="/article-format.js?v=56"></script><script src="/inline-media.js?v=53"></script><script src="/admin.js?v=format55"></script>
+  <script src="/editorial.js?v=tax36"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=brand47"></script><script src="/article-format.js?v=56"></script><script src="/inline-media.js?v=53"></script><script src="/admin.js?v=manual60"></script>
 </body>
 </html>

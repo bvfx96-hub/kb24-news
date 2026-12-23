@@ -3,7 +3,6 @@
 const crypto = require("crypto");
 const compression = require("compression");
 const cors = require("cors");
-const cron = require("node-cron");
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
@@ -36,7 +35,6 @@ const SETTINGS_COLLECTION = "settings";
 const UPLOADS_COLLECTION = "uploads";
 const DEFAULT_AUTOMATION_QUERY = process.env.GOOGLE_NEWS_QUERY || "Chhattisgarh Durg Bhilai Raipur Bilaspur sports";
 const AUTOMATION_INTERVAL_MINUTES = 30;
-const AUTOMATION_CRON_EXPRESSION = "*/30 * * * *";
 const NEWS_FRESHNESS_HOURS = 12;
 const NEWS_FRESHNESS_WINDOW_MS = NEWS_FRESHNESS_HOURS * 60 * 60 * 1000;
 const RSS_FETCH_RETRY_COUNT = 3;
@@ -257,7 +255,6 @@ let uploadsCollection;
 let mongoReady = false;
 let mongoError = null;
 let automationRunning = false;
-let automationTask;
 
 app.use(cors({ origin: [KB24_WEB_ORIGIN, KB24_API_ORIGIN] }));
 app.use(protection.allowWrites);
@@ -1533,8 +1530,7 @@ async function buildThumbnailFields(input = {}, existing = {}, options = {}) {
 
   const shouldGenerateAi = allowAi && (
     options.action === "generate-ai" ||
-    options.action === "regenerate-ai" ||
-    (!optimizedThumbnail && !aiThumbnail && options.action !== "use-source")
+    options.action === "regenerate-ai"
   );
 
   if (shouldGenerateAi) {
@@ -1765,7 +1761,7 @@ async function translateNewsCopy(source, targetLanguage) {
   const targetName = targetLanguage === "hi" ? "Hindi" : "English";
   let lastCleaned = { title: "", summary: "", body: "" };
 
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
+  {
     const prompt = `
 Translate this news copy into ${targetName} for Comment बाज़.
 
@@ -1871,43 +1867,9 @@ async function prepareBilingualNews(input, existing = {}) {
   summaryEn=keepEnglish("summary",summaryEn,summaryHi);
   bodyEn=keepEnglish("body",bodyEn,bodyHi);
   const errors = [];
-  const englishSeed = () => localizedCopySeed({ title: titleEn, summary: summaryEn, body: bodyEn });
   const hindiSeed = () => localizedCopySeed({ title: titleHi, summary: summaryHi, body: bodyHi });
 
-  if ((!titleEn || !summaryEn || !bodyEn || !looksLikeLanguageCopy(englishSeed(), "en")) && (titleHi || summaryHi || bodyHi)) {
-    try {
-      const translated = await translateNewsCopy({
-        title: titleHi,
-        summary: summaryHi,
-        body: bodyHi,
-        sourceName: input.sourceName || existing.sourceName,
-        feedSourceName: input.feedSourceName || existing.feedSourceName
-      }, "en");
-      titleEn = titleEn || translated.title;
-      summaryEn = summaryEn || translated.summary;
-      bodyEn = bodyEn || translated.body;
-    } catch (error) {
-      errors.push(error.message);
-    }
-  }
-
-  if ((!titleHi || !summaryHi || !bodyHi || !looksLikeLanguageCopy(hindiSeed(), "hi")) && (titleEn || summaryEn || bodyEn)) {
-    try {
-      const translated = await translateNewsCopy({
-        title: titleEn,
-        summary: summaryEn,
-        body: bodyEn,
-        sourceName: input.sourceName || existing.sourceName,
-        feedSourceName: input.feedSourceName || existing.feedSourceName
-      }, "hi");
-      titleHi = titleHi || translated.title;
-      summaryHi = summaryHi || translated.summary;
-      bodyHi = bodyHi || translated.body;
-    } catch (error) {
-      errors.push(error.message);
-    }
-  }
-
+  // Saving or publishing is local. Only a confirmed editor request can translate.
   if(!englishCopy.valid(titleEn))titleEn="";
   if(!englishCopy.valid(summaryEn))summaryEn="";
   if(!englishCopy.valid(bodyEn))bodyEn="";
@@ -2634,21 +2596,21 @@ function defaultAutomationSettings() {
 
   return {
     _id: "automation",
-    enabled: normalizeBoolean(process.env.AUTOMATION_ENABLED),
+    enabled: false,
     query: DEFAULT_AUTOMATION_QUERY,
     intervalMinutes: AUTOMATION_INTERVAL_MINUTES,
     updatedAt: now,
     lastRunAt: null,
     lastRunStatus: "never-run",
     lastRunMessage: "",
-    nextRunAt: nextScheduledRunDate(AUTOMATION_INTERVAL_MINUTES, now),
+    nextRunAt: null,
     freshnessWindowHours: NEWS_FRESHNESS_HOURS,
     cronHealth: {
-      enabled: normalizeBoolean(process.env.AUTOMATION_ENABLED),
+      enabled: false,
       running: false,
       lastStartedAt: null,
       lastCompletedAt: null,
-      nextRunAt: nextScheduledRunDate(AUTOMATION_INTERVAL_MINUTES, now),
+      nextRunAt: null,
       lastHeartbeatAt: null
     },
     sourceStats: [],
@@ -3048,7 +3010,7 @@ function serializeAutomationSettings(settings) {
   const staleMissingKeyMessage = openAIConfigured && settings.lastRunStatus === "missing-openai-key";
   const intervalMinutes = Number(settings.intervalMinutes || AUTOMATION_INTERVAL_MINUTES);
   const cronHealth = settings.cronHealth || {};
-  const nextRunAt = cronHealth.nextRunAt || settings.nextRunAt || nextScheduledRunDate(intervalMinutes);
+  const nextRunAt = null;
 
   return {
     enabled: Boolean(settings.enabled),
@@ -3057,7 +3019,7 @@ function serializeAutomationSettings(settings) {
     updatedAt: settings.updatedAt,
     lastRunAt: staleMissingKeyMessage ? null : settings.lastRunAt,
     lastRunStatus: staleMissingKeyMessage ? "ready" : settings.lastRunStatus || "never-run",
-    lastRunMessage: staleMissingKeyMessage ? "OpenAI key configured. Run automation now or enable schedule." : settings.lastRunMessage || "",
+    lastRunMessage: staleMissingKeyMessage ? "OpenAI key configured. Manual requests only." : settings.lastRunMessage || "",
     nextRunAt,
     freshnessWindowHours: Number(settings.freshnessWindowHours || NEWS_FRESHNESS_HOURS),
     localSourceCount: CG_LOCAL_NEWS_SOURCES.length,
@@ -3698,7 +3660,7 @@ async function saveGeneratedNews(item, article) {
     city,
     sourceImage: "",
     sourceUrl: item.sourceUrl
-  }, {}, { action: process.env.CB_AUTO_IMAGES === "true" ? "generate-ai" : "use-source" });
+  }, {}, { action: "use-source" });
   const exists = await newsCollection.findOne({
     $or: [
       ...(sourceHash ? [{ sourceHash }, { duplicateKey: sourceHash }] : []),
@@ -4106,7 +4068,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
   }
 
   const completedAt = new Date();
-  const nextScheduled = nextScheduledRunDate(intervalMinutes, completedAt);
+  const nextScheduled = null;
   const sourceStatsList = Object.values(sourceStats).sort((a, b) => (b.fresh + b.generated + b.pending) - (a.fresh + a.generated + a.pending));
   const failedUrls=new Set(failedJobs.map(j=>j.sourceUrl));
   const pendingRetries=freshFailedJobs(settings.failedJobs,completedAt)
@@ -4150,16 +4112,6 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
   });
 
   return result;
-}
-
-function startAutomationCron() {
-  if (automationTask) {
-    automationTask.stop();
-  }
-
-  automationTask = cron.schedule(AUTOMATION_CRON_EXPRESSION, () => {
-    runNewsAutomation().catch((error) => console.error("Automation run failed:", error.message));
-  });
 }
 
 async function findRelatedNews(news, limit = 4) {
@@ -5111,7 +5063,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     <article class="article-main">
       <a class="portal-back" href="${escapeHTML(categoryUrl)}">${escapeHTML(labels.home)} / ${escapeHTML(news.category || labels.news)}</a>
       <span class="tag">${escapeHTML(categoryLabel)}</span>
-      ${language === "en" && (!article.body || article.title==="English translation pending") ? `<p>Translation in progress. <a href="?lang=hi">Read the Hindi original</a></p>` : ""}
+      ${language === "en" && (!article.body || article.title==="English translation pending") ? `<p>English edition unavailable. <a href="?lang=hi">Read the Hindi original</a></p>` : ""}
       <h1 style="font-weight:800;line-height:1.38">${escapeHTML(article.title)}</h1>
       <p class="article-summary">${escapeHTML(article.summary)}</p>
       <figure class="article-hero-figure">
@@ -5519,15 +5471,15 @@ app.post("/api/automation/check-ai",requireDatabase,async(req,res,next)=>{
 app.put("/api/automation", requireDatabase, async (req, res, next) => {
   try {
     const current = await getAutomationSettings();
-    const enabled = normalizeBoolean(req.body.enabled);
+    const enabled = false;
     const query = normalizeText(req.body.query) || current.query || DEFAULT_AUTOMATION_QUERY;
     const update = {
       enabled,
       query,
       intervalMinutes: AUTOMATION_INTERVAL_MINUTES,
-      nextRunAt: nextScheduledRunDate(AUTOMATION_INTERVAL_MINUTES),
+      nextRunAt: null,
       "cronHealth.enabled": enabled,
-      "cronHealth.nextRunAt": nextScheduledRunDate(AUTOMATION_INTERVAL_MINUTES),
+      "cronHealth.nextRunAt": null,
       updatedAt: new Date()
     };
 
@@ -6675,33 +6627,20 @@ app.get("/api/news/:id/related", requireDatabase, async (req, res, next) => {
   }
 });
 
-app.post("/api/news/:id/translate", requireDatabase, async (req, res, next) => {
+// Superadmin only via access.cjs. Return draft text without modifying the stored article.
+app.post("/api/translate-english", requireDatabase, async (req,res,next)=>{
   try {
-    const _id = parseObjectId(req.params.id);
-    const existing = await newsCollection.findOne({ _id });
-
-    if (!existing) {
-      return res.status(404).json({ error: "news not found" });
-    }
-
-    const force = normalizeBoolean(req.body?.force);
-    const input = force
-      ? {
-          ...existing,
-          titleEn: existing.language === "hi" ? "" : existing.titleEn,
-          summaryEn: existing.language === "hi" ? "" : existing.summaryEn,
-          bodyEn: existing.language === "hi" ? "" : existing.bodyEn,
-          titleHi: existing.language === "hi" ? existing.titleHi : "",
-          summaryHi: existing.language === "hi" ? existing.summaryHi : "",
-          bodyHi: existing.language === "hi" ? existing.bodyHi : ""
-        }
-      : existing;
-    const news = normalizeNews(await prepareBilingualNews(input, existing), existing);
-
-    await newsCollection.updateOne({ _id }, { $set: news });
-    const updated = await newsCollection.findOne({ _id });
-    res.json(serializeNews(updated));
-  } catch (error) {
+    if(req.body?.confirmed!==true)return res.status(400).json({error:"Confirm translation first."});
+    const {title,summary,body}=req.body;
+    if(![title,summary,body].every(v=>typeof v==="string")||!title.trim()||!hasHindiText(body)||title.length+summary.length+body.length>30000)
+      return res.status(400).json({error:"हिंदी हेडलाइन और पूरी खबर लिखें। अधिकतम 30,000 अक्षर।"});
+    if(!OPENAI_API_KEY)return res.status(503).json({error:"OpenAI API उपलब्ध नहीं है। English खुद लिख सकते हैं।"});
+    const result=await translateNewsCopy({title,summary:summary||title,body},"en");
+    if(![result.title,result.summary,result.body].every(englishCopy.valid))
+      return res.status(502).json({error:"पूरा अनुवाद नहीं मिला। पुरानी कॉपी सुरक्षित है।"});
+    res.json(result);
+  }catch(error){
+    if(error.aiFailure)return res.status(503).json({error:"अनुवाद नहीं हुआ। OpenAI का बैलेंस और लिमिट जाँचें।"});
     next(error);
   }
 });
@@ -7067,7 +7006,7 @@ async function connectToMongo() {
     await newsAnalyticsCollection.createIndex({ views: -1, clicks: -1 });
     await pushSubscribersCollection.createIndex({ token: 1 }, { unique: true });
     await pushSubscribersCollection.createIndex({ active: 1, district: 1, updatedAt: -1 });
-    const savedSchedule=await getAutomationSettings();
+    await getAutomationSettings();
     await getSiteSettings();
     await settingsCollection.updateOne(
       { _id: "automation" },
@@ -7075,18 +7014,18 @@ async function connectToMongo() {
         $set: {
           intervalMinutes: AUTOMATION_INTERVAL_MINUTES,
           freshnessWindowHours: NEWS_FRESHNESS_HOURS,
-          nextRunAt: nextScheduledRunDate(AUTOMATION_INTERVAL_MINUTES),
-          "cronHealth.enabled": Boolean(savedSchedule.enabled),
-          "cronHealth.nextRunAt": nextScheduledRunDate(AUTOMATION_INTERVAL_MINUTES),
+          nextRunAt: null,
+          enabled: false,
+          "cronHealth.enabled": false,
+          "cronHealth.nextRunAt": null,
           updatedAt: new Date()
         }
       },
       { upsert: true }
     );
-    startAutomationCron();
     mongoReady = true;
     mongoError = null;
-    if(!process.env.VERCEL) englishCopy.start([newsCollection,manualNewsCollection],ObjectId,normalizeText,OPENAI_API_KEY?translateNewsCopy:null)
+    if(!process.env.VERCEL) englishCopy.start([newsCollection,manualNewsCollection],ObjectId,normalizeText,null)
       .catch(()=>console.warn("English copy repair pending"));
     if (thumbnailBackfillCount) {
       console.log(`Thumbnail backfill updated ${thumbnailBackfillCount} articles.`);
