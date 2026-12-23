@@ -2760,13 +2760,12 @@ section {
 .article-hero-image {
   display: block;
   width: 100%;
-  height: clamp(230px, 42vw, 430px);
+  height: auto;
   border-radius: 8px;
   background: #eef1f5;
-  object-fit: cover;
+  object-fit: contain;
 }
 
-.article-hero-image.image-fallback,
 .article-source-image.image-fallback {
   object-fit: cover;
   border: 1px solid #e1e6ef;
@@ -4040,11 +4039,6 @@ body.ads-pending .mobile-sticky-ad:not(.adsense-ready) {
     padding: 10px 12px;
   }
 
-  .article-hero-image {
-    height: auto;
-    aspect-ratio: 16 / 9;
-  }
-
   .article-body {
     font-size: 1.05rem;
     line-height: 1.9;
@@ -4874,6 +4868,7 @@ html.cb-dark .article-taxonomy-chips span {
   border-color: #2d3f6e;
   color: #d7dcea;
 }
+html.cb-dark .article-body { --article-heading: #eff5ff; }
 html.cb-dark .article-hero-image,
 html.cb-dark .article-source-image {
   background: #122251;

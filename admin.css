@@ -1706,3 +1706,5 @@ dialog.reports-panel{height:min(76dvh,560px);scroll-padding-top:110px}
  #newsList .item-actions i{display:none}
  #newsList summary{font-size:11px;line-height:1.6}
 }
+
+.admin-preview-card #previewBody :is(p, .article-stat-list){color:#182338;line-height:1.75}

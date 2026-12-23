@@ -5076,7 +5076,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/style.css?v=article50">
+  <link rel="stylesheet" href="/style.css?v=article56">
   <script type="application/ld+json">${renderNewsSchema(article, related, req)}</script>
   <script type="application/ld+json">${renderBreadcrumbSchema(news, req, language)}</script>
 </head>

@@ -16,3 +16,13 @@ test('paragraphs, abbreviations, escaping, lists and manual emphasis',()=>{
  assert.match(html('भारत: 397 रन\nश्रीलंका: 301 रन'),/<ul.*<li>.*<li>/);
  assert.doesNotMatch(html('अस्पताल में बैठक हुई। डॉक्टरों ने बयान जारी किया।'),/<ul/);
 });
+test('bold boundaries keep Hindi vowel signs and nasalization attached',()=>{
+ const input='273 रनों की साझेदारी। 10 ओवरों में 113 रन। ५ विकेटों से जीत। 2 करोड़ों में। 4 विकेटें।';
+ const output=html(input);
+ for(const phrase of ['273 रनों','10 ओवरों','113 रन','५ विकेटों','2 करोड़ों','4 विकेटें']){
+   assert.ok(output.includes('<strong>'+phrase+'</strong>'),phrase);
+ }
+ assert.doesNotMatch(output,/<\/strong>\p{M}/u);
+ assert.doesNotMatch(html('3 रनवे और 5 ओवरब्रिज।'),/<strong>/);
+ assert.match(html('**273 रन**ों की साझेदारी।'),/<strong>273 रनों<\/strong>/);
+});

@@ -3,9 +3,19 @@
   'use strict';
   const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const bold=s=>'<strong style="display:inline;margin:0;font-weight:750;color:inherit">'+esc(s)+'</strong>';
-  const score=/(?<![\d.,])\d+(?:[.,]\d+)*(?:\s*[–-]\s*\d+|\/\d+|%|\s+(?:रन|विकेट|ओवर|करोड़|लाख|प्रतिशत|runs?\b|wickets?\b|overs?\b|crore\b|lakh\b))/giu;
+  // Never end emphasis inside a word, including combining marks and joiners.
+  const score=/(?<![\p{L}\p{M}\p{N}.,])\p{Nd}+(?:[.,]\p{Nd}+)*(?:\s*[–-]\s*\p{Nd}+|\/\p{Nd}+|%|\s+(?:रन(?:ों)?|विकेट(?:ों|ें)?|ओवर(?:ों)?|करो(?:ड़|ड़)(?:ों)?|लाख(?:ों)?|प्रतिशत|runs?|wickets?|overs?|crore|lakh))(?![\p{L}\p{M}\p{N}\u200c\u200d])/giu;
   function inline(s){
-    return s.split(/(\*\*[^*\n]{1,140}\*\*)/g).map((part,i)=>i%2?bold(part.slice(2,-2)):esc(part).replace(score,bold)).join('');
+    // Expand hand-entered **emphasis** to adjacent script letters, e.g. **रन**ों.
+    const parts=s.split(/(\*\*[^*\n]{1,140}\*\*)/g);
+    for(let i=1;i<parts.length;i+=2){
+      const left=parts[i-1].match(/[\p{L}\p{M}\u200c\u200d]+$/u)?.[0]||'';
+      const right=parts[i+1].match(/^[\p{L}\p{M}\u200c\u200d]+/u)?.[0]||'';
+      parts[i-1]=parts[i-1].slice(0,parts[i-1].length-left.length);
+      parts[i]=left+parts[i].slice(2,-2)+right;
+      parts[i+1]=parts[i+1].slice(right.length);
+    }
+    return parts.map((part,i)=>i%2?bold(part):esc(part).replace(score,bold)).join('');
   }
   const section=/^((?:\d{1,2}(?:st|nd|rd|th)\s+(?:ODI|T20I?|Test|match)|(?:पहला|दूसरा|तीसरा|चौथा|पाँचवाँ|पांचवां|निर्णायक)\s+(?:वनडे|टी20|टेस्ट|मैच)|मुख्य बातें|प्रमुख बिंदु|खास बातें|मैच का हाल|मुख्य आंकड़े|मुख्य आँकड़े|क्या है मामला|आगे क्या होगा|क्या हुआ|Key points|Highlights|What happened|Key facts)(?:\s*\([^)]{1,80}\))?)(?:\s*[:：?]\s*|$)/iu;
   const stat=/^([^:：\n।!?]{2,38})[:：]\s*(.{1,92})$/u;
@@ -44,7 +54,7 @@
     function heading(label){
       flushText();flushList();
       facts=/^(?:मुख्य|खास बातें|प्रमुख बिंदु|Key |Highlights)/iu.test(label);
-      out.push('<h2 style="font-size:1.32em;font-weight:800;line-height:1.45;margin:1.15em 0 .5em;color:#06205f;border-inline-start:4px solid #ffbf00;padding-inline-start:.55em;overflow-wrap:anywhere">'+esc(label)+'</h2>');
+      out.push('<h2 style="font-size:1.32em;font-weight:800;line-height:1.45;margin:1.15em 0 .5em;color:var(--article-heading,#06205f);border-inline-start:4px solid #ffbf00;padding-inline-start:.55em;overflow-wrap:anywhere">'+esc(label)+'</h2>');
     }
     let blank=false;
     for(const raw of String(text||'').replace(/\r\n?/g,'\n').split('\n')){
