@@ -1,6 +1,6 @@
 (()=>{
  const stylesheet=document.createElement('link');
- stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=fresh43';
+ stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=photos64';
  const styled=new Promise(resolve=>stylesheet.addEventListener('load',resolve,{once:true}));
  document.head.append(stylesheet);
  const root=document.createElement('div');root.id='mobile';
@@ -96,7 +96,6 @@
  const image=a=>/^(https?:\/\/|\/|data:image\/)/i.test(a.image||'')?a.image:'/assets/Comment_Baaz_Premium.svg';
  // Limit concurrent thumbnails and retry transient failures before showing the logo.
  const fallback='/assets/Comment_Baaz_Premium.svg';
- let photoTimer=0;
  const photoOrigin=document.querySelector('meta[name="kb24-api"]')?.content||location.origin;
  const uploadPath=/^\/api\/uploads\/[a-f0-9]{24}$/i;
  const pendingPhotos=new Set();
@@ -106,11 +105,11 @@
    else pendingPhotos.delete(target);
   }
   pumpPhotos();
- },{rootMargin:'350px'}):null;
+ },{rootMargin:'550px 120px'}):null;
  const activePhotos=new Set();
  function pumpPhotos(){
-  if(photoTimer||activePhotos.size>=2)return;
   for(const img of pendingPhotos){
+   if(activePhotos.size>=4)break;
    pendingPhotos.delete(img);
    if(!img.isConnected||!img.dataset.photo)continue;
    photoObserver?.unobserve(img);
@@ -123,9 +122,7 @@
    };
    img.addEventListener('error',finish);
    img.addEventListener('load',finish);
-   photoTimer=setTimeout(()=>{photoTimer=0;pumpPhotos()},350);
    img.src=img.dataset.photo;
-   break;
   }
  }
  function watchPhotos(){
