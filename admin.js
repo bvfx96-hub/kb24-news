@@ -1067,7 +1067,13 @@ if(aiTestButton)aiTestButton.onclick=async()=>{
 function renderAutomationSettings(settings) {
   const old=settings.logs?.find(x=>['openai-fallback','translation-fallback'].includes(x.type)&&Number(x.meta?.status));
   displayAI(settings.aiResult || (old?{at:old.createdAt,reason:'old',message:'पिछली API त्रुटि HTTP '+Number(old.meta.status)+' • Test OpenAI से दोबारा जाँचें।'}:null));
-  fields.automationEnabled.checked = Boolean(settings.enabled);
+  const on = settings.switchAvailable === true && settings.enabled === true;
+  fields.automationEnabled.checked = on;
+  fields.automationEnabled.disabled = !settings.switchAvailable;
+  fields.saveAutomation.disabled = !settings.switchAvailable;
+  fields.runAutomationNow.disabled = fields.runFailedJobs.disabled = !on;
+  document.getElementById("aiSwitchLabel").textContent = settings.switchAvailable
+    ? (on ? "AI News ON" : "AI News OFF") : "सर्वर अपडेट बाकी है";
   fields.automationQuery.value = settings.query || "";
 
   const enabledText = settings.enabled ? "Enabled" : "Paused";
@@ -1096,7 +1102,7 @@ function renderAutomationSettings(settings) {
   setAutomationStatusHTML(`
     <div>
       <strong class="${enabledClass}">${enabledText}</strong>
-      <span>Manual only</span>
+      <span>AI News</span>
     </div>
     <div>
       <strong>${escapeHTML(runText)}</strong>
@@ -1112,7 +1118,7 @@ function renderAutomationSettings(settings) {
     </div>
     <div>
       <strong>Next run</strong>
-      <span id="automationCountdown">Off</span>
+      <span id="automationCountdown">${on ? escapeHTML(formatDateTime(settings.nextRunAt)) : "OFF"}</span>
     </div>
     <div>
       <strong>Pending cleanup</strong>
@@ -1980,53 +1986,46 @@ async function saveSiteSettings() {
   }
 }
 
+let automationView = 0;
+function lockAutomation() {
+  fields.automationEnabled.disabled = fields.saveAutomation.disabled = true;
+  fields.runAutomationNow.disabled = fields.runFailedJobs.disabled = true;
+  document.getElementById("aiSwitchLabel").textContent = "AI News जाँच रहे हैं…";
+}
+
 async function loadAutomationSettings() {
+  const view = ++automationView;
+  lockAutomation();
   try {
-    const settings = await apiRequest("/api/automation");
-    renderAutomationSettings(settings);
+    const settings = await readPanel("/api/automation");
+    if (settings && view === automationView) renderAutomationSettings(settings);
   } catch (error) {
-    setAutomationStatusHTML(`
-      <div>
-        <strong class="status-warn">API offline</strong>
-        <span>${escapeHTML(error.message)}</span>
-      </div>
-      <div>
-        <strong>MongoDB needed</strong>
-        <span>Start localhost:3000 server</span>
-      </div>
-      <div>
-        <strong>OpenAI</strong>
-        <span>Add OPENAI_API_KEY in .env</span>
-      </div>
-      <div>
-        <strong>Automation</strong>
-        <span>Controls unlock after API connects</span>
-      </div>
-    `);
-    renderAutomationLogs([]);
+    if (view !== automationView) return;
+    document.getElementById("aiSwitchLabel").textContent = "स्थिति उपलब्ध नहीं";
+    fields.automationStatus.textContent = error.message + " AI Automation फिर से खोलें।";
   }
 }
 
-async function saveAutomationSettings() {
-  fields.saveAutomation.disabled = true;
-  showStatus("Saving AI automation settings...");
-
+async function saveAutomationSettings(toggle = false) {
+  const enabled = fields.automationEnabled.checked;
+  if (toggle && enabled && !confirm("AI News ON करें? हर 30 मिनट में अधिकतम 8 ड्राफ्ट बनेंगे। API शुल्क लग सकता है।")) {
+    fields.automationEnabled.checked = false;
+    return;
+  }
+  ++automationView;
+  lockAutomation();
   try {
     const settings = await apiRequest("/api/automation", {
       method: "PUT",
-      body: JSON.stringify({
-        enabled: fields.automationEnabled.checked,
-        query: fields.automationQuery.value.trim()
-      })
+      body: JSON.stringify(toggle ? { switchAI: true, enabled } : { query: fields.automationQuery.value.trim() })
     });
-
+    ++automationView;
     renderAutomationSettings(settings);
-    showStatus("AI automation settings saved.");
+    if (toggle && settings.enabled !== enabled) throw new Error("बदलाव नहीं हुआ।");
+    showStatus(toggle ? (enabled ? "AI News ON" : "AI News OFF") : "खोज सेव हो गई।");
   } catch (error) {
-    showStatus(`Automation save failed: ${error.message}`);
+    showStatus("सेव की पुष्टि नहीं हुई। " + error.message);
     await loadAutomationSettings();
-  } finally {
-    fields.saveAutomation.disabled = false;
   }
 }
 
@@ -2071,7 +2070,7 @@ async function runAutomationNow() {
     showStatus(`AI automation failed: ${error.message}`);
     await loadAutomationSettings();
   } finally {
-    fields.runAutomationNow.disabled = false;
+    fields.runAutomationNow.disabled = !fields.automationEnabled.checked;
   }
 }
 
@@ -2097,7 +2096,7 @@ async function runLastFailedJobs() {
     showStatus(`Failed jobs retry failed: ${error.message}`);
     await loadAutomationSettings();
   } finally {
-    fields.runFailedJobs.disabled = false;
+    fields.runFailedJobs.disabled = !fields.automationEnabled.checked;
   }
 }
 
@@ -3081,7 +3080,8 @@ function bindEvents() {
   fields.useSourceImage?.addEventListener("click", () => runThumbnailAction("use-source"));
   fields.generateAiThumbnail?.addEventListener("click", () => runThumbnailAction("generate-ai"));
   fields.regenerateThumbnail?.addEventListener("click", () => runThumbnailAction("regenerate-ai"));
-  fields.saveAutomation.addEventListener("click", saveAutomationSettings);
+  fields.saveAutomation.addEventListener("click", () => saveAutomationSettings());
+  fields.automationEnabled.addEventListener("change", () => saveAutomationSettings(true));
   fields.runAutomationNow.addEventListener("click", runAutomationNow);
   fields.runFailedJobs?.addEventListener("click", runLastFailedJobs);
   fields.saveSiteSettings?.addEventListener("click", saveSiteSettings);

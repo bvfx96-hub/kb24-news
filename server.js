@@ -2596,6 +2596,7 @@ function defaultAutomationSettings() {
 
   return {
     _id: "automation",
+    scheduleOptIn: false,
     enabled: false,
     query: DEFAULT_AUTOMATION_QUERY,
     intervalMinutes: AUTOMATION_INTERVAL_MINUTES,
@@ -3010,23 +3011,25 @@ function serializeAutomationSettings(settings) {
   const staleMissingKeyMessage = openAIConfigured && settings.lastRunStatus === "missing-openai-key";
   const intervalMinutes = Number(settings.intervalMinutes || AUTOMATION_INTERVAL_MINUTES);
   const cronHealth = settings.cronHealth || {};
-  const nextRunAt = null;
+  const enabled = settings.scheduleOptIn === true && settings.enabled === true;
+  const nextRunAt = enabled ? settings.nextRunAt : null;
 
   return {
-    enabled: Boolean(settings.enabled),
+    switchAvailable: true,
+    enabled,
     query: settings.query || DEFAULT_AUTOMATION_QUERY,
     intervalMinutes,
     updatedAt: settings.updatedAt,
     lastRunAt: staleMissingKeyMessage ? null : settings.lastRunAt,
     lastRunStatus: staleMissingKeyMessage ? "ready" : settings.lastRunStatus || "never-run",
-    lastRunMessage: staleMissingKeyMessage ? "OpenAI key configured. Manual requests only." : settings.lastRunMessage || "",
+    lastRunMessage: staleMissingKeyMessage ? "OpenAI key configured." : settings.lastRunMessage || "",
     nextRunAt,
     freshnessWindowHours: Number(settings.freshnessWindowHours || NEWS_FRESHNESS_HOURS),
     localSourceCount: CG_LOCAL_NEWS_SOURCES.length,
     districtSourceCount: DISTRICT_NEWS_SOURCES.length,
     staleRemoved: Number(settings.staleRemoved || 0),
     cronHealth: {
-      enabled: Boolean(cronHealth.enabled ?? settings.enabled),
+      enabled,
       running: Boolean(cronHealth.running || automationRunning),
       runId: normalizeText(cronHealth.runId),
       runningSince: cronHealth.runningSince || null,
@@ -3400,6 +3403,7 @@ async function fetchAutomationFeedItems(settings, options = {}) {
     const collected = [];
 
     for (const plan of plans) {
+      if (options.active && !await options.active()) break;
       const count={name:plan.name,fresh:0,eligible:0,stale:0};
       feeds.push(count);
       try {
@@ -3626,7 +3630,7 @@ async function uniqueArticleSlug(title, sourceHash = "") {
   return candidate;
 }
 
-async function saveGeneratedNews(item, article) {
+async function saveGeneratedNews(item, article, active) {
   const sourceHash = sourceHashForItem(item);
   const duplicateKey = sourceHash;
   const storyHash = normalizeText(item.storyHash || storyHashForItem(item));
@@ -3709,6 +3713,7 @@ async function saveGeneratedNews(item, article) {
     duplicateKey,
     automated: true
   }));
+  if (!await active()) return { skipped: true, reason: "disabled" };
   news.sourceNumbers=studio.numbers(item.title+" "+(item.summary||""));
   let result;
 
@@ -3821,67 +3826,33 @@ function automationMessage(result) {
   return `Fresh ${result.fresh}, stale ${result.stale}, generated ${result.generated}, pending ${result.pending}, duplicates ${result.duplicates}, errors ${result.errors.length}`;
 }
 
-async function runNewsAutomation({ force = false, limit = 8, retryFailed = false } = {}) {
+async function runNewsAutomation({ scheduled = false, limit = 8, retryFailed = false } = {}) {
   const settings = await getAutomationSettings();
   const now = new Date();
-  const staleRunningSince = parseDateCandidate(settings.cronHealth?.runningSince);
-
-  if (automationRunning && staleRunningSince && now.getTime() - staleRunningSince.getTime() > AUTOMATION_STUCK_MS) {
-    automationRunning = false;
-    await addAutomationLog("cron-health", "Automation lock reset after timeout", { runningSince: staleRunningSince });
+  if (settings.scheduleOptIn !== true || settings.enabled !== true) {
+    return emptyAutomationResult("disabled");
   }
-
-  if (automationRunning) {
-    return {
-      ...emptyAutomationResult("running"),
-      errors: ["Automation is already running."]
-    };
-  }
-
-  const staleRemoved = await cleanStalePendingArticles(now);
-
-  if (!settings.enabled && !force) {
-    const nextRunAt = nextScheduledRunDate(Number(settings.intervalMinutes || AUTOMATION_INTERVAL_MINUTES), now);
-    await settingsCollection.updateOne(
-      { _id: "automation" },
-      {
-        $set: {
-          staleRemoved,
-          nextRunAt,
-          "cronHealth.enabled": false,
-          "cronHealth.running": false,
-          "cronHealth.nextRunAt": nextRunAt
-        }
-      }
-    );
-
-    return {
-      ...emptyAutomationResult("disabled"),
-      staleRemoved
-    };
-  }
-
-  automationRunning = true;
+  if (automationRunning) return emptyAutomationResult("running");
   const runId = hashValue(`${now.toISOString()}:${Math.random()}`).slice(0, 12);
   const intervalMinutes = Number(settings.intervalMinutes || AUTOMATION_INTERVAL_MINUTES);
   const nextRunAt = nextScheduledRunDate(intervalMinutes, now);
-  const result = {
-    ...emptyAutomationResult("completed"),
-    staleRemoved
-  };
+  const result = emptyAutomationResult("completed");
+  let staleRemoved = 0;
   const sourceStats = {};
   const failedJobs = [];
   const itemsHandled=new Set();
 
-  await settingsCollection.updateOne(
-    { _id: "automation" },
+  const claim = await settingsCollection.updateOne(
+    { _id: "automation", enabled: true, scheduleOptIn: true,
+      ...(scheduled ? { nextRunAt: { $lte: now } } : {}),
+      $or: [ { "cronHealth.running": { $ne: true } },
+        { "cronHealth.lastHeartbeatAt": { $lt: new Date(now.getTime()-AUTOMATION_STUCK_MS) } } ] },
     {
       $set: {
         lastRunStatus: "running",
         lastRunMessage: "Automation running. Fresh RSS articles are being checked.",
         lastCronStartedAt: now,
         nextRunAt,
-        staleRemoved,
         cronHealth: {
           enabled: Boolean(settings.enabled),
           running: true,
@@ -3894,9 +3865,17 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
       }
     }
   );
-  await addAutomationLog("cron-start", `Automation started at ${formatIST(now)} IST`, { runId, retryFailed });
-
+  if (!claim.matchedCount) return emptyAutomationResult("running");
+  automationRunning = true;
+  const active = async () => Boolean(await settingsCollection.findOne(
+    { _id: "automation", enabled: true, scheduleOptIn: true, "cronHealth.runId": runId },
+    { projection: { _id: 1 } }
+  ));
   try {
+    if (!await active()) return emptyAutomationResult("disabled");
+    result.staleRemoved = staleRemoved = await cleanStalePendingArticles(now);
+    await addAutomationLog("cron-start", `Automation started at ${formatIST(now)} IST`, { runId, retryFailed });
+
     let items = [];
     let shouldFetchRss = !retryFailed;
 
@@ -3915,7 +3894,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
     }
 
     if (shouldFetchRss) {
-      const rssResult = await fetchAutomationFeedItems(settings, { now, limit });
+      const rssResult = await fetchAutomationFeedItems(settings, { now, limit, active });
       items = rssResult.items;
       result.feedReport={at:now,rows:rssResult.feeds};
       result.fetched = 0;
@@ -3938,7 +3917,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
 
     let attempts=0;
     for (const item of items) {
-      if(attempts>=limit)break;
+      if(attempts>=limit || !await active())break;
       const feed=result.feedReport?.rows.find(row=>row.name===item.feedSourceName);
       const bump=key=>{if(feed)feed[key]=(feed[key]||0)+1};
       if(result.feedReport)result.fetched++;
@@ -3992,6 +3971,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
         }
         attempts++;
         bump("attempts");
+        if (!await active()) break;
         const article = await generateHindiArticle(item);
         if(article?.insufficient || (article?.body!=="CB_NEEDS_REPORT" && reportCheck.incomplete(article))){
           result.skipped++;
@@ -4001,7 +3981,8 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
         }
         if(!article?.body || article.body==="CB_NEEDS_REPORT" || article.title?.includes("समीक्षा बाकी"))throw new Error("Rewrite incomplete or too similar to source");
 
-        const saved = await saveGeneratedNews(item, article);
+        if (!await active()) break;
+        const saved = await saveGeneratedNews(item, article, active);
 
         if (saved.skipped) {
           bump("duplicates");
@@ -4042,7 +4023,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
       }
 
       await settingsCollection.updateOne(
-        { _id: "automation" },
+        { _id: "automation", "cronHealth.runId": runId },
         {
           $set: {
             "cronHealth.lastHeartbeatAt": new Date()
@@ -4068,7 +4049,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
   }
 
   const completedAt = new Date();
-  const nextScheduled = null;
+  const nextScheduled = nextScheduledRunDate(intervalMinutes, completedAt);
   const sourceStatsList = Object.values(sourceStats).sort((a, b) => (b.fresh + b.generated + b.pending) - (a.fresh + a.generated + a.pending));
   const failedUrls=new Set(failedJobs.map(j=>j.sourceUrl));
   const pendingRetries=freshFailedJobs(settings.failedJobs,completedAt)
@@ -4077,8 +4058,8 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
 
   result.sourceStats = sourceStatsList;
 
-  await settingsCollection.updateOne(
-    { _id: "automation" },
+  const finished = await settingsCollection.updateOne(
+    { _id: "automation", enabled: true, "cronHealth.runId": runId },
     {
       $set: {
         intervalMinutes,
@@ -4105,6 +4086,7 @@ async function runNewsAutomation({ force = false, limit = 8, retryFailed = false
     }
   );
 
+  if (!finished.matchedCount) return emptyAutomationResult("disabled");
   await addAutomationLog("cron-complete", `Automation finished: ${automationMessage(result)}`, {
     runId,
     completedAtIST: formatIST(completedAt),
@@ -5471,17 +5453,21 @@ app.post("/api/automation/check-ai",requireDatabase,async(req,res,next)=>{
 app.put("/api/automation", requireDatabase, async (req, res, next) => {
   try {
     const current = await getAutomationSettings();
-    const enabled = false;
-    const query = normalizeText(req.body.query) || current.query || DEFAULT_AUTOMATION_QUERY;
     const update = {
-      enabled,
-      query,
-      intervalMinutes: AUTOMATION_INTERVAL_MINUTES,
-      nextRunAt: null,
-      "cronHealth.enabled": enabled,
-      "cronHealth.nextRunAt": null,
+      query: normalizeText(req.body?.query) || current.query || DEFAULT_AUTOMATION_QUERY,
       updatedAt: new Date()
     };
+    if (req.body?.switchAI === true) {
+      if (typeof req.body.enabled !== "boolean") return res.status(400).json({error:"ON/OFF चुनें।"});
+      const enabled = req.body.enabled;
+      const nextRunAt = enabled ? nextScheduledRunDate() : null;
+      Object.assign(update, { enabled, scheduleOptIn: enabled, nextRunAt,
+        intervalMinutes: AUTOMATION_INTERVAL_MINUTES,
+        "cronHealth.enabled": enabled, "cronHealth.nextRunAt": nextRunAt });
+      if (!enabled) Object.assign(update, { "cronHealth.running": false,
+        "cronHealth.runId": null, "cronHealth.runningSince": null,
+        lastRunStatus: "paused", lastRunMessage: "AI News OFF" });
+    }
 
     await settingsCollection.updateOne({ _id: "automation" }, { $set: update }, { upsert: true });
     const settings = await getAutomationSettings();
@@ -5495,9 +5481,10 @@ app.post("/api/automation/run", requireDatabase, async (req, res, next) => {
   try {
     const rawLimit = Number(req.body?.limit || req.query.limit || 8);
     const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 8, 1), 15);
-    const result = await runNewsAutomation({ force: true, limit });
+    const result = await runNewsAutomation({ limit });
     const settings = await getAutomationSettings();
 
+    if (result.status === "disabled") return res.status(409).json({error:"AI News OFF है। पहले ON करें।"});
     res.json({
       ...result,
       settings: serializeAutomationSettings(settings)
@@ -5511,9 +5498,10 @@ app.post("/api/automation/run-failed", requireDatabase, async (req, res, next) =
   try {
     const rawLimit = Number(req.body?.limit || req.query.limit || 8);
     const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 8, 1), 15);
-    const result = await runNewsAutomation({ force: true, limit, retryFailed: true });
+    const result = await runNewsAutomation({ limit, retryFailed: true });
     const settings = await getAutomationSettings();
 
+    if (result.status === "disabled") return res.status(409).json({error:"AI News OFF है। पहले ON करें।"});
     res.json({
       ...result,
       settings: serializeAutomationSettings(settings)
@@ -7008,20 +6996,11 @@ async function connectToMongo() {
     await pushSubscribersCollection.createIndex({ active: 1, district: 1, updatedAt: -1 });
     await getAutomationSettings();
     await getSiteSettings();
+    // Only an explicit opt-in from the new admin switch can start scheduled jobs.
     await settingsCollection.updateOne(
-      { _id: "automation" },
-      {
-        $set: {
-          intervalMinutes: AUTOMATION_INTERVAL_MINUTES,
-          freshnessWindowHours: NEWS_FRESHNESS_HOURS,
-          nextRunAt: null,
-          enabled: false,
-          "cronHealth.enabled": false,
-          "cronHealth.nextRunAt": null,
-          updatedAt: new Date()
-        }
-      },
-      { upsert: true }
+      { _id: "automation", scheduleOptIn: { $exists: false } },
+      { $set: { scheduleOptIn: false, enabled: false, nextRunAt: null,
+        "cronHealth.enabled": false, "cronHealth.running": false, "cronHealth.nextRunAt": null } }
     );
     mongoReady = true;
     mongoError = null;
@@ -7046,6 +7025,18 @@ async function startServer() {
     } catch (err) { console.warn("Scheduled publication",err.message); }
   },30000).unref();
   await connectToMongo();
+
+  // Only the long-lived backend schedules jobs. A database claim prevents overlapping runs.
+  if (!process.env.VERCEL) setInterval(async () => {
+    if (!mongoReady || automationRunning) return;
+    try {
+      const due = await settingsCollection.findOne(
+        { _id: "automation", enabled: true, scheduleOptIn: true, nextRunAt: { $lte: new Date() } },
+        { projection: { _id: 1 } }
+      );
+      if (due) await runNewsAutomation({ scheduled: true });
+    } catch (error) { console.warn("AI news scheduler", error.message); }
+  }, 60000).unref();
 
   setInterval(() => {
     if (!mongoReady) {

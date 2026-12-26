@@ -146,23 +146,24 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
     <section class="panel automation-panel" id="automationPanel" data-superadmin-only>
       <div class="panel-head">
         <div>
-          <span>Manual requests only</span>
+          <span>हर 30 मिनट • सिर्फ़ ड्राफ्ट</span>
           <h2>AI News Automation</h2>
         </div>
         <label class="toggle">
-          <input id="automationEnabled" type="checkbox" disabled>
-          <span>Auto-run off · Manual only</span>
+          <input id="automationEnabled" type="checkbox" role="switch" disabled>
+          <span id="aiSwitchLabel" aria-live="polite">AI News जाँच रहे हैं…</span>
         </label>
       </div>
 
+      <p>ON करने पर हर 30 मिनट में अधिकतम 8 खबरों के ड्राफ्ट बनेंगे। API शुल्क लग सकता है। OFF करने पर नई खबरें लाना और रीट्राई बंद रहेंगे।</p>
       <div class="automation-grid">
         <label class="wide">
           Google News RSS Query
           <input id="automationQuery" type="text" placeholder="Chhattisgarh Durg Bhilai Raipur sports">
         </label>
-        <button class="ghost-btn" id="runAutomationNow" type="button"><i class="fa-solid fa-wand-magic-sparkles"></i> Run Now</button>
-        <button class="ghost-btn" id="runFailedJobs" type="button"><i class="fa-solid fa-rotate-right"></i> फेल खबरें फिर लिखें</button>
-        <button class="primary-btn" id="saveAutomation" type="button"><i class="fa-solid fa-floppy-disk"></i> Save Automation</button>
+        <button class="ghost-btn" id="runAutomationNow" disabled type="button"><i class="fa-solid fa-wand-magic-sparkles"></i> Run Now</button>
+        <button class="ghost-btn" id="runFailedJobs" disabled type="button"><i class="fa-solid fa-rotate-right"></i> फेल खबरें फिर लिखें</button>
+        <button class="primary-btn" id="saveAutomation" disabled type="button"><i class="fa-solid fa-floppy-disk"></i> खोज सेव करें</button>
       </div>
 
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
@@ -640,6 +641,6 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/editorial.js?v=tax36"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=brand47"></script><script src="/article-format.js?v=56"></script><script src="/inline-media.js?v=53"></script><script src="/admin.js?v=cms65"></script>
+  <script src="/editorial.js?v=tax36"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=brand47"></script><script src="/article-format.js?v=56"></script><script src="/inline-media.js?v=53"></script><script src="/admin.js?v=ai66"></script>
 </body>
 </html>
