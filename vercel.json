@@ -21,14 +21,14 @@
         "GET",
         "HEAD"
       ],
-      "dest": "https://kj24-news.onrender.com/api/uploads/$1",
+      "dest": "https://deft-chocolate-dove-83.hostingersite.com/api/uploads/$1",
       "headers": {
         "X-Content-Type-Options": "nosniff"
       }
     },
     {
       "src": "/admin/api/([a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)",
-      "dest": "https://kj24-news.onrender.com/api/$1",
+      "dest": "https://deft-chocolate-dove-83.hostingersite.com/api/$1",
       "headers": {
         "Cache-Control": "private, no-store",
         "X-Robots-Tag": "noindex"
@@ -37,12 +37,12 @@
     {
       "src": "/cb/event",
       "methods": ["POST"],
-      "dest": "https://kj24-news.onrender.com/cb/event"
+      "dest": "https://deft-chocolate-dove-83.hostingersite.com/cb/event"
     },
     {
       "src": "/cb/comments/([a-fA-F0-9]{24})",
       "methods": ["GET"],
-      "dest": "https://kj24-news.onrender.com/cb/comments/$1",
+      "dest": "https://deft-chocolate-dove-83.hostingersite.com/cb/comments/$1",
       "headers": {
         "Cache-Control": "no-store"
       }
@@ -50,7 +50,7 @@
     {
       "src": "/api/news-analytics/view",
       "methods": ["POST"],
-      "dest": "https://kj24-news.onrender.com/api/news-analytics/view"
+      "dest": "https://deft-chocolate-dove-83.hostingersite.com/api/news-analytics/view"
     },
     {
       "src": "/(.*)",

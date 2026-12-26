@@ -10,7 +10,7 @@ const { XMLParser } = require("fast-xml-parser");
 const { MongoClient, ObjectId } = require("mongodb");
 
 // Keep the provisioned hosts until the KB24 aliases have working DNS and TLS.
-const KB24_API_ORIGIN = new URL(process.env.KB24_API_ORIGIN || "https://kj24-news.onrender.com").origin;
+const KB24_API_ORIGIN = new URL(process.env.KB24_API_ORIGIN === "https://kj24-news.onrender.com" ? "https://deft-chocolate-dove-83.hostingersite.com" : (process.env.KB24_API_ORIGIN || "https://deft-chocolate-dove-83.hostingersite.com")).origin;
 const KB24_WEB_ORIGIN = new URL(process.env.KB24_WEB_ORIGIN || "https://kb24-news.vercel.app").origin;
 const PORT = Number(process.env.PORT || 3000);
 const MONGODB_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017";
