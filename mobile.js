@@ -159,7 +159,7 @@
    if(lead)main.insertAdjacentHTML('beforeend',window.newsHighlights(items,english));
    if(lead && ad?.trim()) $('#sponsor').innerHTML=ad;
    if(lead) setupHeroCarousel(heroCount);
-  }catch{if(id===serial)main.innerHTML='<p class="note">खबरें लोड नहीं हुईं। <button id="retry">फिर कोशिश करें</button></p>'}
+  }catch{if(id===serial)main.innerHTML='<p class="note">'+tr('अभी खबरें लोड नहीं हो पाईं।','News is temporarily unavailable.')+' <button id="retry">'+tr('फिर कोशिश करें','Try again')+'</button></p>'}
  }
  root.onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;

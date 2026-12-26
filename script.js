@@ -621,6 +621,7 @@ function applyAdminData() {
 async function loadMongoNews() {
   try {
     const news = (await apiRequest("/api/news?status=published&limit=60&recent=1")).map(normalizeApiNewsItem);
+    document.getElementById("feed-retry")?.remove();
     if (!news.length) {
       renderHomepageEmptyState();
       bindNewsOpenButtons();
@@ -636,7 +637,21 @@ async function loadMongoNews() {
     addCardMeta();
     reorderHomepageSections();
   } catch (error) {
-    renderHomepageEmptyState();
+    const empty=document.getElementById("kb24-empty");
+    if(!homepageLiveNews.length)renderHomepageEmptyState();
+    empty.hidden=true;
+    if(!document.getElementById("feed-retry")){
+      const notice=document.createElement("p");
+      notice.id="feed-retry";
+      notice.setAttribute("role","status");
+      notice.textContent=currentLanguage==="en"?"Could not load the latest news. ":"अभी ताज़ा खबरें लोड नहीं हो पाईं। ";
+      const retry=document.createElement("button");
+      retry.className="read-btn";
+      retry.textContent=currentLanguage==="en"?"Try again":"फिर कोशिश करें";
+      retry.onclick=async()=>{retry.disabled=true;try{await loadMongoNews()}finally{retry.disabled=false}};
+      notice.append(retry);
+      empty.after(notice);
+    }
     setSectionTitleForGrid(".latest-grid", "Trending News", "ट्रेंडिंग न्यूज़");
     bindNewsOpenButtons();
     applyUiLanguage(currentLanguage);

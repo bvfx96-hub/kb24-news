@@ -609,6 +609,7 @@ function setAccess(isAllowed) {
   }
 }
 
+const panelUnavailable="अभी लॉगिन सर्वर से संपर्क नहीं हो पाया। थोड़ी देर बाद फिर कोशिश करें।";
 async function startPanel(method = "GET") {
   const response = await fetch(panelPrefix + "/api/session", {
     method,
@@ -618,7 +619,8 @@ async function startPanel(method = "GET") {
       otp: document.querySelector("#loginOtp").value, password: fields.loginPassword.value
     }) : undefined
   });
-  const result = await response.json();
+  const result = await response.json().catch(()=>null);
+  if (!result || typeof result!=="object" || response.status>=500 || (response.ok && !result.otp && !("user" in result))) throw new Error(panelUnavailable);
   if(result.otp){
     document.querySelector("#otpLabel").hidden=false;
     document.querySelector("#loginOtp").focus();
@@ -652,7 +654,7 @@ function handleLogin(event) {
   event.preventDefault();
   startPanel("POST").catch(error => {
     setAccess(false);
-    fields.loginError.textContent = error.message;
+    fields.loginError.textContent = error instanceof TypeError ? panelUnavailable : error.message;
   });
 }
 
@@ -3368,7 +3370,10 @@ populateCmsTaxonomy();
 setupTaxonomy("manual");setupTaxonomy("news");
 bindEvents();
 setAccess(false);
-startPanel().catch(() => setAccess(false));
+startPanel().catch(error=>{
+  setAccess(false);
+  if(error.message===panelUnavailable || error instanceof TypeError)fields.loginError.textContent=panelUnavailable;
+});
 
 function readableDevice(ua){
   ua=String(ua||'');
