@@ -640,13 +640,7 @@ async function startPanel(method = "GET") {
     fillTopStory();
     fillTicker();
     renderNewsList();
-    loadStateFromApi();
-    loadDashboard();
-    loadAutomationSettings();
-    loadSiteSettings();
-    loadAds();
-    loadManualNews();
-    loadSubscribers();
+    // Individual panels request their data when opened.
   }
 }
 
@@ -955,7 +949,10 @@ async function apiRequest(path, options = {}) {
         fields.loginError.textContent = "Session समाप्त हो गया है। कृपया दोबारा लॉगिन करें।";
       }
 
-      throw new Error(friendlyErrorMessage(message));
+      const failure = new Error(friendlyErrorMessage(message));
+      failure.status = response.status;
+      failure.retryAfter = response.headers.get("Retry-After");
+      throw failure;
     }
 
     if (response.status === 204) {
@@ -1187,16 +1184,46 @@ function renderDashboard(report = {}) {
     : `<article><strong>No logs yet.</strong><span>Automation run ke baad yaha logs dikhenge.</span></article>`;
 }
 
+// Share concurrent reads within one login. Never replay a write or an auth request.
+const panelReads = new Map();
+function readPanel(path, loadingMessage) {
+  const owner = currentAdminUser;
+  const previous = panelReads.get(path);
+  if (previous && previous.owner === owner) return previous.promise;
+  const entry = {owner};
+  entry.promise = (async () => {
+    for (let attempt=0; ; attempt++) {
+      if (!owner || owner !== currentAdminUser) return null;
+      try {
+        const data = await apiRequest(path,{loadingMessage});
+        return owner === currentAdminUser ? data : null;
+      } catch (err) {
+        if (owner !== currentAdminUser) return null;
+        if (err.status !== 429) throw err;
+        const header = err.retryAfter;
+        const delay = !header ? NaN : /^\d+$/.test(header) ? Number(header)*1000 : Date.parse(header)-Date.now();
+        const wait = Number.isFinite(delay) ? Math.max(1000,delay) : 2500;
+        if (attempt || wait > 15000) {
+          err.message = 'अनुरोध सीमा पूरी हुई। '+Math.ceil((header && Number.isFinite(delay) ? wait : 60000)/1000)+' सेकंड बाद फिर कोशिश करें।';
+          throw err;
+        }
+        await new Promise(resolve=>setTimeout(resolve,wait+150));
+      }
+    }
+  })().finally(()=>{if(panelReads.get(path)===entry)panelReads.delete(path)});
+  panelReads.set(path,entry);
+  return entry.promise;
+}
+
 async function loadDashboard() {
   if (!isSuperAdmin()) return;
   if (!fields.dashboardStats) return;
 
   try {
-    renderDashboard(await apiRequest("/api/dashboard/analytics", {
-      loadingMessage: "Dashboard report load ho raha hai..."
-    }));
+    const report=await readPanel("/api/dashboard/analytics","Dashboard report load ho raha hai...");
+    if(report)renderDashboard(report);
   } catch (error) {
-    fields.dashboardStats.innerHTML = `<article><strong>Offline</strong><span>${escapeHTML(error.message)}</span></article>`;
+    fields.dashboardStats.innerHTML = `<article><strong>${error.status===429?"थोड़ा इंतज़ार करें":"Dashboard unavailable"}</strong><span>${escapeHTML(error.message)}</span></article>`;
   }
 }
 
@@ -1622,10 +1649,17 @@ async function loadManualNews() {
   if (isReporter()) return;
   if (!fields.manualNewsList) return;
   try {
-    state.manualNews = await apiRequest("/api/manual-news?all=true&limit=200");
+    const items = await readPanel("/api/manual-news?all=true&limit=200","Manual CMS की खबरें लोड हो रही हैं…");
+    if(!items)return;
+    state.manualNews = items;
     renderManualNews();
   } catch (error) {
-    showStatus(`Manual CMS load failed: ${error.message}`);
+    const retry=document.createElement('button');
+    retry.type='button';
+    retry.className='ghost-btn';
+    retry.textContent='फिर कोशिश करें';
+    retry.onclick=()=>{retry.disabled=true;loadManualNews()};
+    fields.manualNewsList.replaceChildren('खबरें लोड नहीं हुईं। '+error.message+' ',retry);
   }
 }
 
@@ -3312,7 +3346,8 @@ async function refreshInbox(){
   if(!isSuperAdmin())return;
   const list=cbField('reporterRows');
   try{
-    const rows=await apiRequest('/api/manual-news?reporterQueue=1');
+    const rows=await readPanel('/api/manual-news?reporterQueue=1');
+    if(!rows)return;
     cbField('inboxCount').textContent=rows.length?(rows.length===50?'50+':rows.length):'';
     list.textContent=rows.length?'':'अभी कोई खबर समीक्षा के लिए बाकी नहीं है।';
     for(const item of rows){
@@ -3339,7 +3374,19 @@ function switchPanel(){
   if(!selected)return;
   picker.replaceChildren(...links.map(a=>new Option(a.textContent.trim(),a.getAttribute('href'))));
   picker.value=selected.hash;
-  if(isSuperAdmin() && ['#reporterInbox','#dashboardPanel'].includes(selected.hash))refreshInbox();
+  if(isSuperAdmin()){
+    switch(selected.hash){
+      case '#dashboardPanel': loadDashboard(); refreshInbox(); break;
+      case '#reporterInbox': refreshInbox(); break;
+      case '#manualCms': loadManualNews(); break;
+      case '#adManager': loadAds(); break;
+      case '#notificationPanel': loadSubscribers(); break;
+      case '#siteSettings': loadSiteSettings(); break;
+      case '#automationPanel': loadAutomationSettings(); break;
+      case '#newsEditor':
+      case '#topStory': loadStateFromApi(); break;
+    }
+  }
   const reportsOpen=isSuperAdmin() && selected.hash==='#reportAccess';
   cbField('marketingTeam').open=reportsOpen;
   if(!reportsOpen){
@@ -3351,7 +3398,7 @@ function switchPanel(){
   document.querySelector('.desk-tools').open=false;
   closeNewsEditorPanel();
   window.scrollTo(0,0);
-  if(isSuperAdmin() && selected.hash==="#dashboardPanel" && document.querySelector("#dashboardStats strong"))loadDashboard();
+
   if(selected.hash==='#ticker'){
     const list=document.querySelector('#liveHeadlines');
     fetch('/updates.json').then(r=>r.json()).then(rows=>list.replaceChildren(...rows.map(n=>{
