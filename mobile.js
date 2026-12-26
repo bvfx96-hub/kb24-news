@@ -94,11 +94,67 @@
  const local=u=>typeof u==='string'&&/^\/[a-z0-9_-]+\//i.test(u)&&!u.includes('\\');
  const url=a=>esc(a.articleUrl)+(english?'?lang=en':'');
  const image=a=>/^(https?:\/\/|\/|data:image\/)/i.test(a.image||'')?a.image:'/assets/Comment_Baaz_Premium.svg';
- root.addEventListener('error',e=>{if(e.target.tagName==='IMG'&&!e.target.src.endsWith('Comment_Baaz_Premium.svg'))e.target.src='/assets/Comment_Baaz_Premium.svg'},true);
+ // Limit concurrent thumbnails and retry transient failures before showing the logo.
+ const fallback='/assets/Comment_Baaz_Premium.svg';
+ let photoTimer=0;
+ const pendingPhotos=new Set();
+ const photoObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+   if(isIntersecting)pendingPhotos.add(target);
+   else pendingPhotos.delete(target);
+  }
+  pumpPhotos();
+ },{rootMargin:'350px'}):null;
+ const activePhotos=new Set();
+ function pumpPhotos(){
+  if(photoTimer||activePhotos.size>=2)return;
+  for(const img of pendingPhotos){
+   pendingPhotos.delete(img);
+   if(!img.isConnected||!img.dataset.photo)continue;
+   photoObserver?.unobserve(img);
+   activePhotos.add(img);
+   const finish=()=>{
+    img.removeEventListener('error',finish);
+    img.removeEventListener('load',finish);
+    activePhotos.delete(img);
+    pumpPhotos();
+   };
+   img.addEventListener('error',finish);
+   img.addEventListener('load',finish);
+   photoTimer=setTimeout(()=>{photoTimer=0;pumpPhotos()},350);
+   img.src=img.dataset.photo;
+   break;
+  }
+ }
+ function watchPhotos(){
+  photoObserver?.disconnect();
+  pendingPhotos.clear();
+  for(const img of root.querySelectorAll('img[data-photo]')){
+   if(photoObserver)photoObserver.observe(img);
+   else pendingPhotos.add(img);
+  }
+  pumpPhotos();
+ }
+ root.addEventListener('error',e=>{
+  const img=e.target;
+  if(img.tagName!=='IMG'||img.src.endsWith(fallback))return;
+  const attempt=Number(img.dataset.retry||0);
+  const u=new URL(img.src,location.href);
+  if(/^\/api\/uploads\/[a-f0-9]{24}$/i.test(u.pathname)&&attempt<2){
+   img.dataset.retry=String(attempt+1);
+   u.searchParams.set('retry',String(attempt+1));
+   img.dataset.photo=u.href;
+   setTimeout(()=>{
+    if(!img.isConnected)return;
+    if(photoObserver)photoObserver.observe(img);
+    else {pendingPhotos.add(img);pumpPhotos()}
+   },attempt?6500:2200);
+  }else img.src=fallback;
+ },true);
  const isSaved=a=>saved.some(b=>b.articleUrl===a.articleUrl);
  function card(a,i,hero){
   const title=esc(a.title),place=esc(labels[a.districtSlug]||a.district||a.city||a.category);
-  const photo='<a href="'+url(a)+'"><img decoding="async" class="photo" '+(hero?'fetchpriority="high"':'loading="lazy"')+' src="'+esc(image(a))+'" alt="'+title+'"></a>';
+  const photo='<a href="'+url(a)+'"><img decoding="async" class="photo" '+(hero?'fetchpriority="high"':'loading="eager"')+' data-photo="'+esc(image(a))+'" alt="'+title+'"></a>';
   const detail='<div class="details">'+icon(hero?'clock':'city')+(hero?'':place)+'<time>'+when(a.publishedAt||a.createdAt)+'</time><button aria-label="सेव करें" data-save="'+i+'" aria-pressed="'+isSaved(a)+'">'+icon('saved')+'</button>'+(hero?'<button aria-label="शेयर करें" data-share="'+i+'">'+icon('share')+'</button>':'')+'</div>';
   const cta=hero?'<a class="hero-cta" href="'+url(a)+'">'+tr('पूरी खबर पढ़ें','Read full story')+' ›</a>':'';
   return hero?'<article>'+photo+'<div class="byline">'+place+(a.breaking?'<span>● '+tr('ब्रेकिंग','Breaking')+'</span>':'')+'</div><h1><a href="'+url(a)+'">'+title+'</a></h1>'+detail+cta+'</article>':'<article class="row"><div><a href="'+url(a)+'"><strong>'+title+'</strong></a>'+detail+'</div>'+photo+'</article>';
@@ -156,7 +212,8 @@
    main.innerHTML=heroMarkup+
     (items.length>heroCount?'<h2>'+esc(lead?tr('ताज़ा खबरें','Latest news'):labels[k]||q)+'</h2>':'')+
     items.slice(heroCount).map((a,i)=>card(a,i+heroCount,false)).join('');
-   if(lead)main.insertAdjacentHTML('beforeend',window.newsHighlights(items,english));
+   if(lead)main.insertAdjacentHTML('beforeend',window.newsHighlights(items,english).replaceAll(' alt="" src="',' alt="" data-photo="'));
+   watchPhotos();
    if(lead && ad?.trim()) $('#sponsor').innerHTML=ad;
    if(lead) setupHeroCarousel(heroCount);
   }catch{if(id===serial)main.innerHTML='<p class="note">'+tr('अभी खबरें लोड नहीं हो पाईं।','News is temporarily unavailable.')+' <button id="retry">'+tr('फिर कोशिश करें','Try again')+'</button></p>'}

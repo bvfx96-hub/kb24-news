@@ -120,7 +120,7 @@
         document.head.appendChild(link);
       };
       preload("/mobile.css?v=fresh43", "style");
-      preload("/mobile.js?v=brand61", "script");
+      preload("/mobile.js?v=photos62", "script");
       if (!location.hash || location.hash === "#home") {
         preload("/api/news?status=published&limit=50&recent=1", "fetch");
       }
@@ -699,7 +699,7 @@
     }
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=brand61" : "/script.js?v=premium61";
+    entry.src = compactView.matches ? "/mobile.js?v=photos62" : "/script.js?v=premium61";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
