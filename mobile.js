@@ -97,6 +97,8 @@
  // Limit concurrent thumbnails and retry transient failures before showing the logo.
  const fallback='/assets/Comment_Baaz_Premium.svg';
  let photoTimer=0;
+ const photoOrigin=document.querySelector('meta[name="kb24-api"]')?.content||location.origin;
+ const uploadPath=/^\/api\/uploads\/[a-f0-9]{24}$/i;
  const pendingPhotos=new Set();
  const photoObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries){
@@ -130,6 +132,10 @@
   photoObserver?.disconnect();
   pendingPhotos.clear();
   for(const img of root.querySelectorAll('img[data-photo]')){
+   const src=URL.canParse?.(img.dataset.photo,location.href)?new URL(img.dataset.photo,location.href):null;
+   if(src&&uploadPath.test(src.pathname)&&['www.commentbaaz.com','commentbaaz.com',location.hostname].includes(src.hostname)){
+    img.dataset.photo=photoOrigin+src.pathname;
+   }
    if(photoObserver)photoObserver.observe(img);
    else pendingPhotos.add(img);
   }
@@ -143,7 +149,8 @@
   if(/^\/api\/uploads\/[a-f0-9]{24}$/i.test(u.pathname)&&attempt<2){
    img.dataset.retry=String(attempt+1);
    u.searchParams.set('retry',String(attempt+1));
-   img.dataset.photo=u.href;
+   img.dataset.photo=u.origin!==location.origin && u.origin===photoOrigin
+    ? location.origin+u.pathname+u.search : u.href;
    setTimeout(()=>{
     if(!img.isConnected)return;
     if(photoObserver)photoObserver.observe(img);
