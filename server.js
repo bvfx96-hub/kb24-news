@@ -235,7 +235,7 @@ app.disable("x-powered-by");
 app.use(compression());
 const protection=require("./protection.cjs");
 app.use((req,res,next)=>{
-  res.set("Content-Security-Policy","base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https://wa.me https://api.whatsapp.com; upgrade-insecure-requests");
+  res.set("Content-Security-Policy","script-src 'self' 'unsafe-inline' https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.googleadservices.com https://*.googletagmanager.com https://*.google-analytics.com https://*.gstatic.com https://*.adtrafficquality.google https://cdn.ampproject.org https://www.youtube.com; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https://wa.me https://api.whatsapp.com; upgrade-insecure-requests");
   if(req.secure)res.set("Strict-Transport-Security","max-age=31536000");
   if(/^\/admin(?:\.html)?\/?$/i.test(req.path)){
     res.set("Cache-Control","private, no-store");
@@ -456,7 +456,7 @@ if(remoteReader){
   const search=(items,q)=>items.filter(n=>[n.title,n.titleHi,n.titleEn,n.summary,n.body].join(" ").toLowerCase().includes(String(q||"").toLowerCase()));
   app.get(["/api/news","/api/search","/api/news/search"],fromFeed((items,req,res)=>{
     const {city,categorySlug,q,limit}=req.query;
-    res.json(search(items,q).filter(n=>(!city||n.city===city)&&(!categorySlug||n.categorySlug===categorySlug)).slice(0,Math.min(60,Number(limit)||50)));
+    res.json(search(items,q).filter(n=>(!city||n.districtSlug===city||n.city===city)&&(!categorySlug||n.categorySlug===categorySlug)).slice(0,Math.min(60,Number(limit)||50)));
   }));
   app.get("/search",fromFeed((items,req,res)=>res.send(renderSearchPage(search(items,req.query.q),String(req.query.q||""),req))));
   app.get("/api/web-story-bookend/:slug",fromFeed((items,req,res)=>{
@@ -476,7 +476,7 @@ if(remoteReader){
     const slug=req.params.slug,city=req.path.startsWith("/district/");
     const info=city?districtDefinitionFromValue(slug):categoryFromValue(slug);
     if(!info)return res.sendStatus(404);
-    const list=items.filter(n=>city?n.city===slug:n.categorySlug===info.slug||(info.slug==="breaking"&&n.breaking));
+    const list=items.filter(n=>city?(n.districtSlug===slug||n.city===slug):n.categorySlug===info.slug||(info.slug==="breaking"&&n.breaking));
     res.send(renderCategoryLandingPage({path:req.path,title:info.label,category:city?"Local News":info.label,description:info.label+" समाचार"},list,await publicSettings(readerDevice(req)),req));
   }));
   app.get("/:category/:slug",fromFeed(async(items,req,res,next)=>{
@@ -504,7 +504,7 @@ async function renderHomepage(req) {
   const bottomAd = normalizeText(displayAds?.["article-bottom"] || displayAds?.homepage);
   const page = requestedLanguage(req)==="en" ? html.replace('<html lang="hi"', '<html lang="en"').replace('rel="canonical" href="http://localhost:3000/"','rel="canonical" href="http://localhost:3000/?lang=en"') : html;
   return page.replaceAll("http://localhost:3000", base)
-    .replace('</head>',meta+'</head>')
+    .replace('<head>', () => '<head>'+meta)
     .replace('<div class="ad-slot top-banner-ad header-ad adsense-ready"></div>', `<div class="ad-slot top-banner-ad header-ad adsense-ready">${headerAd}</div>`)
     .replace('<div class="ad-slot vertical-ad"></div>', `<div class="ad-slot vertical-ad adsense-ready">${verticalAd}</div>`)
     .replace('<div class="ad-slot wide-bottom-ad"></div>', `<div class="ad-slot wide-bottom-ad adsense-ready">${bottomAd}</div>`);
@@ -5254,7 +5254,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google" content="notranslate">
-  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+  <meta name="robots" content="${cards || mainWidget ? 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1' : 'noindex,follow'}">
   <title>${escapeHTML(title)}</title>
   <meta name="description" content="${escapeHTML(routeDescription)}">
   <link rel="canonical" href="${escapeHTML(editionUrl(canonical,req))}">
@@ -5283,10 +5283,10 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <main class="portal-shell">
     <section class="portal-layout">
       <div>
-        <div class="section-title"><span></span><strong>${escapeHTML(routeTitle)}</strong></div>
+        <div class="section-title"><span></span><h1 style="font:inherit;font-weight:800;margin:0">${escapeHTML(routeTitle)}</h1></div>
         <p class="article-summary">${escapeHTML(routeDescription)}</p>
         ${mainWidget}
-        <div class="news-grid latest-grid">${cards || `<p>${ui.empty}</p>`}</div>
+        <div class="news-grid latest-grid">${cards || `<p>${ui.empty} <a href="${language==='en'?'/?lang=en':'/'}">${language==='en'?'Read the latest news':'ताज़ा खबरें पढ़ें'} →</a></p>`}</div>
       </div>
       <aside class="portal-sidebar">
         ${slots.sidebar?.trim() ? `<div class="portal-side-ad article-sidebar-ad adsense-ready">${slots.sidebar}</div>` : ""}
@@ -5774,6 +5774,35 @@ app.delete("/api/ads/:id", requireDatabase, async (req, res, next) => {
   }
 });
 
+// Only two bounded sizes. Keep originals for full-size articles and animated images.
+const previewCache = new Map();
+const previewsRunning = new Map();
+async function cardPreview(upload, width) {
+  if (!["480","960"].includes(width) || !/^image\/(jpeg|png|webp)$/.test(upload.mimeType)) return null;
+  const key = String(upload._id) + ":" + width;
+  if (previewCache.has(key)) return previewCache.get(key);
+  if (previewsRunning.has(key)) return previewsRunning.get(key);
+  if (previewsRunning.size >= 4) return null;
+  const job = (async () => {
+    try {
+      const input = Buffer.from(upload.data, "base64");
+      const image = require("sharp")(input,{limitInputPixels:24000000});
+      const meta = await image.metadata();
+      if (meta.pages > 1 || meta.width <= Number(width)) return null;
+      const data = await image.rotate().resize({width:Number(width),withoutEnlargement:true})
+        .webp({quality:82}).toBuffer();
+      if (data.length >= input.length) return null;
+      if (data.length <= 192*1024) {
+        if (previewCache.size >= 80) previewCache.delete(previewCache.keys().next().value);
+        previewCache.set(key,data);
+      }
+      return data;
+    } catch { return null; }
+  })();
+  previewsRunning.set(key,job);
+  try { return await job; } finally { previewsRunning.delete(key); }
+}
+
 app.get("/api/uploads/:id", requireDatabase, async (req, res, next) => {
   try {
     const upload = await uploadsCollection.findOne({ _id: parseObjectId(req.params.id) });
@@ -5782,9 +5811,10 @@ app.get("/api/uploads/:id", requireDatabase, async (req, res, next) => {
       return res.status(404).send("upload not found");
     }
 
-    res.setHeader("Content-Type", upload.mimeType);
+    const preview = await cardPreview(upload, req.query.w);
+    res.setHeader("Content-Type", preview ? "image/webp" : upload.mimeType);
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-    res.send(Buffer.from(upload.data, "base64"));
+    res.send(preview || Buffer.from(upload.data, "base64"));
   } catch (error) {
     next(error);
   }

@@ -1,6 +1,6 @@
 (()=>{
  const stylesheet=document.createElement('link');
- stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=photos64';
+ stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=fast67';
  const styled=new Promise(resolve=>stylesheet.addEventListener('load',resolve,{once:true}));
  document.head.append(stylesheet);
  const root=document.createElement('div');root.id='mobile';
@@ -131,10 +131,10 @@
   for(const img of root.querySelectorAll('img[data-photo]')){
    const src=URL.canParse?.(img.dataset.photo,location.href)?new URL(img.dataset.photo,location.href):null;
    if(src&&uploadPath.test(src.pathname)&&['www.commentbaaz.com','commentbaaz.com',location.hostname].includes(src.hostname)){
-    img.dataset.photo=photoOrigin+src.pathname;
+    img.dataset.photo=photoOrigin+src.pathname+src.search;
    }
-   if(photoObserver)photoObserver.observe(img);
-   else pendingPhotos.add(img);
+   if(img.fetchPriority==='high'||!photoObserver)pendingPhotos.add(img);
+   else photoObserver.observe(img);
   }
   pumpPhotos();
  }
@@ -158,7 +158,7 @@
  const isSaved=a=>saved.some(b=>b.articleUrl===a.articleUrl);
  function card(a,i,hero){
   const title=esc(a.title),place=esc(labels[a.districtSlug]||a.district||a.city||a.category);
-  const photo='<a href="'+url(a)+'"><img decoding="async" class="photo" '+(hero?'fetchpriority="high"':'loading="eager"')+' data-photo="'+esc(image(a))+'" alt="'+title+'"></a>';
+  const photo='<a href="'+url(a)+'"><img decoding="async" class="photo" '+(hero&&i===0?'fetchpriority="high"':'loading="eager"')+' data-photo="'+esc(window.cbPhoto?.(image(a),hero?960:480)||image(a))+'" alt="'+title+'"></a>';
   const detail='<div class="details">'+icon(hero?'clock':'city')+(hero?'':place)+'<time>'+when(a.publishedAt||a.createdAt)+'</time><button aria-label="सेव करें" data-save="'+i+'" aria-pressed="'+isSaved(a)+'">'+icon('saved')+'</button>'+(hero?'<button aria-label="शेयर करें" data-share="'+i+'">'+icon('share')+'</button>':'')+'</div>';
   const cta=hero?'<a class="hero-cta" href="'+url(a)+'">'+tr('पूरी खबर पढ़ें','Read full story')+' ›</a>':'';
   return hero?'<article>'+photo+'<div class="byline">'+place+(a.breaking?'<span>● '+tr('ब्रेकिंग','Breaking')+'</span>':'')+'</div><h1><a href="'+url(a)+'">'+title+'</a></h1>'+detail+cta+'</article>':'<article class="row"><div><a href="'+url(a)+'"><strong>'+title+'</strong></a>'+detail+'</div>'+photo+'</article>';
@@ -199,17 +199,19 @@
   if(k==='city'){main.innerHTML='<h2>'+tr('शहर चुनें','Select city')+'</h2><div class="cities">'+Object.keys(cities).map(button).join('')+'</div>';return}
   main.innerHTML='<p class="note">'+tr('लोड हो रहा है…','Loading…')+'</p>';
   try{
-   const settings=get('/api/site-settings?device=mobile').catch(()=>({}));
+   const settings=(k==='home'||k==='video')?get('/api/site-settings?device=mobile').catch(()=>({})):Promise.resolve({});
    const filter=cities[k]?'&city='+k:k==='india'||k==='search'?'&q='+encodeURIComponent(k==='india'?'भारत':q):k==='home'?'&recent=1':'&categorySlug='+k;
-   const [raw,config]=await Promise.all([k==='saved'?saved:k==='video'?[]:get('/api/news?status=published&limit=50'+filter),settings]);
+   const first=k==='home'?window.cbFirstFeed:null;
+   if(first)window.cbFirstFeed=null;
+   const raw=k==='saved'?saved:k==='video'?[]:(await first)||await get('/api/news?status=published&limit=50'+filter);
+   const config=k==='video'?await settings:{};
    if(id!==serial)return;
-   if(k==="home")sponsorBar(config.ads?.["mobile-sticky"]);
    if(k==='video'){
     const movies=(config.videos||[]).filter(v=>/^https?:\/\//i.test(v.url)).map(v=>'<a class="movie" href="'+esc(v.url)+'">'+(v.thumbnail?'<img loading="lazy" decoding="async" src="'+esc(v.thumbnail)+'" alt="">':'')+esc(v.title)+'</a>').join('');main.innerHTML=(movies||tr('अभी कोई वीडियो नहीं है।','No videos yet.'))+'<a class="movie" href="/web-stories">Web Stories →</a>';return;
    }
    items=raw.filter(a=>local(a.articleUrl)).map(a=>({...a,title:(english?([a.titleEn,a.title].find(v=>v&&!/[ऀ-ॿ]/.test(v))||"English translation pending"):(a.titleHi||a.title))}));
    if(!items.length){main.innerHTML='<p class="note">'+(k==='saved'?tr('बुकमार्क दबाकर खबर यहाँ सेव करें।','Bookmark a story to save it here.'):tr('अभी कोई खबर नहीं मिली।','No stories found.'))+'</p>';return}
-   const lead=k==='home',ad=config.ads?.homepage||config.ads?.header;
+   const lead=k==='home';
    const staleAt=lead?items.findIndex(a=>Date.now()-Date.parse(a.publishedAt||a.createdAt)>=6*3600000):0;
    const heroCount=lead?(Math.min(staleAt<0?items.length:staleAt,12)||1):0;
    const heroMarkup=lead?'<div class="hero-carousel"><div class="hero-track">'+items.slice(0,heroCount).map((a,i)=>card(a,i,true)).join('')+'</div>'+(heroCount>1?'<div class="hero-dots">'+Array.from({length:heroCount},(_,i)=>'<button aria-label="स्लाइड '+(i+1)+'" data-slide="'+i+'"'+(i?'':' aria-current="true"')+'></button>').join('')+'</div>':'')+'</div><div id="sponsor"></div>':'';
@@ -218,7 +220,12 @@
     items.slice(heroCount).map((a,i)=>card(a,i+heroCount,false)).join('');
    if(lead)main.insertAdjacentHTML('beforeend',window.newsHighlights(items,english).replaceAll(' alt="" src="',' alt="" data-photo="'));
    watchPhotos();
-   if(lead && ad?.trim()) $('#sponsor').innerHTML=ad;
+   if(lead)settings.then(cfg=>{
+     if(id!==serial)return;
+     sponsorBar(cfg.ads?.["mobile-sticky"]);
+     const ad=cfg.ads?.homepage||cfg.ads?.header;
+     if(ad?.trim() && $('#sponsor'))$('#sponsor').innerHTML=ad;
+   });
    if(lead) setupHeroCarousel(heroCount);
   }catch{if(id===serial)main.innerHTML='<p class="note">'+tr('अभी खबरें लोड नहीं हो पाईं।','News is temporarily unavailable.')+' <button id="retry">'+tr('फिर कोशिश करें','Try again')+'</button></p>'}
  }

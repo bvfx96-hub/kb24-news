@@ -4934,3 +4934,16 @@ html.cb-dark #topStoryCard .hero-meta-row {
   .article-page:has(.mobile-sticky-ad:not(.banner-loading)) {padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   .article-page .mobile-sticky-ad .dismiss-banner {min-width:32px;min-height:32px}
 }
+
+/* Keep both carousel buttons within the image column. */
+@media(min-width:761px){
+  #topStoryCard.lead-story .slider-nav{top:50%;transform:translateY(-50%)}
+  #topStoryCard.lead-story .slider-nav.next{left:calc(48% - 54px);right:auto}
+  #topStoryCard.lead-story .slider-nav.prev{left:10px;right:auto}
+}
+@media(min-width:761px) and (max-width:1080px){
+  #topStoryCard.lead-story .slider-nav.next{left:calc(44% - 54px)}
+}
+main .news-card:not(.lead-story) > img, main .news-card:not(.lead-story) > a > img {
+  object-fit:contain!important;object-position:center;aspect-ratio:16/9;height:auto;
+}

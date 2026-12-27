@@ -589,6 +589,17 @@ function handlePublishedArticleSuccess(item, message = "Article published succes
   });
 }
 
+// Never persist a news collection or pending drafts in shared local storage.
+function clearDeskCopies() {
+  try { localStorage.removeItem(ADMIN_STORAGE_KEY); } catch {}
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith("cb-recovery:") || key === "cb-desk-user" || key === "cb-notes")
+        sessionStorage.removeItem(key);
+    }
+  } catch {}
+}
+try { localStorage.removeItem(ADMIN_STORAGE_KEY); } catch {}
 function setAccess(isAllowed) {
   document.body.classList.toggle("locked", !isAllowed);
 
@@ -602,6 +613,7 @@ function setAccess(isAllowed) {
       ? "Reporter panel open. Aap news submit kar sakte hain; publish Super Admin karega."
       : "Access granted. You can update and publish news.");
   } else {
+    if (currentAdminUser) clearDeskCopies();
     currentAdminUser = null;
     document.body.dataset.adminRole = "guest";
     fields.loginPassword.value = "";
@@ -631,6 +643,11 @@ async function startPanel(method = "GET") {
   if (!response.ok) throw new Error(response.status === 429 ? result.error : "लॉगिन विकल्प, ID और पासवर्ड जाँचें।");
   document.querySelector("#loginOtp").value="";
   document.querySelector("#otpLabel").hidden=true;
+  const owner = result.user && JSON.stringify([result.user.role,result.user.username]);
+  try {
+    if (!owner || sessionStorage.getItem("cb-desk-user") !== owner) clearDeskCopies();
+    if (owner) sessionStorage.setItem("cb-desk-user", owner);
+  } catch {}
   currentAdminUser = result.user;
   fields.loginPassword.value = "";
 
@@ -656,8 +673,7 @@ async function logoutAdmin() {
   try {
     const response = await fetch(panelPrefix + "/api/session", { method: "DELETE", headers: { "X-KJ-Request": "panel" } });
     if (!response.ok) throw new Error();
-    localStorage.removeItem(ADMIN_STORAGE_KEY);
-    for(const k of Object.keys(sessionStorage))if(k.startsWith("cb-recovery:"))sessionStorage.removeItem(k);
+    clearDeskCopies();
     location.reload();
   } catch {
     showStatus("Logout failed. Please retry.", "error");
@@ -666,25 +682,9 @@ async function logoutAdmin() {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(ADMIN_STORAGE_KEY) || "{}";
-
-    if (raw.length > 1500000) {
-      localStorage.removeItem(ADMIN_STORAGE_KEY);
-      showStatus("Old browser backup was too large and has been cleared. Loading from MongoDB.");
-      return;
-    }
-
-    const saved = JSON.parse(raw);
-    state = {
-      ...state,
-      ...saved,
-      topStory: { ...state.topStory, ...(saved.topStory || {}) },
-      ticker: Array.isArray(saved.ticker) ? saved.ticker : [],
-      news: Array.isArray(saved.news) ? saved.news : []
-    };
-  } catch (error) {
-    showStatus("Saved data could not be loaded. Starting fresh.");
-  }
+    const notes = JSON.parse(sessionStorage.getItem("cb-notes") || "[]");
+    state.ticker = Array.isArray(notes) ? notes : [];
+  } catch { state.ticker = []; }
 }
 
 async function publishState(){
@@ -830,37 +830,10 @@ function closeNewsEditorPanel() {
 }
 
 function saveLocalState(message) {
-  try {
-    localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(createLocalStateSnapshot()));
-  } catch (error) {
-    try {
-      localStorage.removeItem(ADMIN_STORAGE_KEY);
-    } catch (removeError) {
-      // Ignore cleanup errors; MongoDB remains the source of truth.
-    }
-
-    if (message) {
-      showStatus(`${message} Browser backup skipped because local storage is full. MongoDB data is still safe.`);
-      return;
-    }
-
-    showStatus("Browser backup skipped because local storage is full. MongoDB data is still safe.");
-    return;
-  }
-
-  if (message) {
-    showStatus(message);
-  }
-}
-
-function compactLocalImage(value) {
-  const text = String(value || "");
-
-  if (text.startsWith("data:") || text.length > 1200) {
-    return "";
-  }
-
-  return text;
+  if (!isSuperAdmin()) return;
+  try { sessionStorage.setItem("cb-notes", JSON.stringify(state.ticker)); }
+  catch { return showStatus("इस टैब में नोट्स सेव नहीं हुए।", "error"); }
+  if (message) showStatus(message);
 }
 
 function backendOrigin() {
@@ -887,24 +860,6 @@ function absolutizeBackendUrl(value = "") {
   } catch (error) {
     return text;
   }
-}
-
-function compactLocalNewsItem(item) {
-  return {
-    ...item,
-    image: compactLocalImage(item.image),
-    sourceImage: compactLocalImage(item.sourceImage),
-    optimizedThumbnail: compactLocalImage(item.optimizedThumbnail),
-    aiThumbnail: compactLocalImage(item.aiThumbnail)
-  };
-}
-
-function createLocalStateSnapshot() {
-  return {
-    ...state,
-    topStory: compactLocalNewsItem(state.topStory || {}),
-    news: (state.news || []).slice(0, 50).map(compactLocalNewsItem)
-  };
 }
 
 async function apiRequest(path, options = {}) {
@@ -946,6 +901,12 @@ async function apiRequest(path, options = {}) {
 
       if (response.status === 401 && currentAdminUser) {
         setAccess(false);
+        // Discard editor DOM and pending requests before a different account logs in.
+        try { sessionStorage.setItem("cb-expired","1"); } catch {}
+        if (!window.cbSessionReset) {
+          window.cbSessionReset = true;
+          location.reload();
+        }
         fields.loginError.textContent = "Session समाप्त हो गया है। कृपया दोबारा लॉगिन करें।";
       }
 
@@ -2993,8 +2954,7 @@ async function clearAllPosts() {
       loadingMessage: "Sabhi posts delete ho rahe hain..."
     });
 
-    localStorage.removeItem(ADMIN_STORAGE_KEY);
-    for(const k of Object.keys(sessionStorage))if(k.startsWith("cb-recovery:"))sessionStorage.removeItem(k);
+    clearDeskCopies();
     state.topStory = {
       enabled: false,
       kicker: "BREAKING NEWS",
@@ -3341,7 +3301,7 @@ toggleViewsBtn.onclick=()=>{
   renderNewsList();
   renderManualNews();
 };
-document.querySelector('#saveNotes').onclick=()=>{syncTicker();saveLocalState('Saved on this device')};
+document.querySelector('#saveNotes').onclick=()=>{syncTicker();saveLocalState('इस टैब में नोट्स सेव हुए।')};
 async function refreshInbox(){
   if(!isSuperAdmin())return;
   const list=cbField('reporterRows');
@@ -3417,6 +3377,12 @@ populateCmsTaxonomy();
 setupTaxonomy("manual");setupTaxonomy("news");
 bindEvents();
 setAccess(false);
+try {
+  if(sessionStorage.getItem("cb-expired")){
+    sessionStorage.removeItem("cb-expired");
+    fields.loginError.textContent="सेशन समाप्त हो गया। फिर लॉगिन करें।";
+  }
+} catch {}
 startPanel().catch(error=>{
   setAccess(false);
   if(error.message===panelUnavailable || error instanceof TypeError)fields.loginError.textContent=panelUnavailable;

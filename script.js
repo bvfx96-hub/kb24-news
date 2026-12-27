@@ -349,6 +349,22 @@ function safeSitePath(url = "") {
   return value;
 }
 
+function readerImage(value, width=480) {
+  return window.cbPhoto?.(value,width) || value;
+}
+// A temporary preview failure should not replace a story with a broken image.
+document.addEventListener("error", event=>{
+  const img=event.target;
+  if(!(img instanceof HTMLImageElement) || !img.closest("main"))return;
+  const url=new URL(img.src,location.href);
+  if(!/^\/api\/uploads\/[a-f0-9]{24}$/i.test(url.pathname))return;
+  if(url.searchParams.has("w")){
+    event.stopImmediatePropagation();
+    const failed=img.src;
+    setTimeout(()=>{if(img.isConnected&&img.src===failed)img.src=url.pathname},1200);
+  } else img.src=FALLBACK_NEWS_IMAGE;
+},true);
+
 function absoluteContentUrl(url = "") {
   const value = String(url || "").trim();
   if (!value) return "";
@@ -593,7 +609,7 @@ function renderAdminUpdates(data) {
     article.dataset.newsHiBody = body.hi;
     article.dataset.pageLink = pageUrl;
     article.innerHTML = `
-      <img src="${image}" alt="${titleEn}" loading="lazy" decoding="async">
+      <img src="${escapeHTML(readerImage(item.image) || image)}" alt="${titleEn}" loading="lazy" decoding="async">
       <div class="card-body">
         <span class="tag">${tag}</span>
         <h3 data-en="${titleEn}" data-hi="${titleHi}">${escapeHTML(title[currentLanguage])}</h3>
@@ -620,7 +636,9 @@ function applyAdminData() {
 
 async function loadMongoNews() {
   try {
-    const news = (await apiRequest("/api/news?status=published&limit=60&recent=1")).map(normalizeApiNewsItem);
+    const first = window.cbFirstFeed;
+    window.cbFirstFeed = null;
+    const news = ((API_BASE_URL ? null : await first) || await apiRequest("/api/news?status=published&limit=60&recent=1")).map(normalizeApiNewsItem);
     document.getElementById("feed-retry")?.remove();
     if (!news.length) {
       renderHomepageEmptyState();
@@ -714,7 +732,7 @@ function renderTopStory(animate = true) {
     image.classList.add("image-fallback");
     image.src = FALLBACK_NEWS_IMAGE;
   };
-  image.src = story.image || FALLBACK_NEWS_IMAGE;
+  image.src = readerImage(story.image,960) || FALLBACK_NEWS_IMAGE;
   image.alt = "";
   kicker.dataset.en = story.kicker.en;
   kicker.dataset.hi = story.kicker.hi;
@@ -1610,7 +1628,7 @@ function applyNewsToCard(card, item, options = {}) {
 
   const imageNode = card.querySelector("img");
   if (imageNode) {
-    imageNode.src = image;
+    imageNode.src = readerImage(image);
     imageNode.alt = titleEn;
   }
 
