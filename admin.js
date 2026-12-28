@@ -2136,6 +2136,7 @@ function apiToAdminItem(news) {
   };
   return {
     _id: news._id,
+    reviewNotes: news.reviewNotes || "",
     sourceNumbers: news.sourceNumbers, sourceTitle: news.sourceTitle, automated: news.automated,
     sourceUrl: news.sourceUrl || "", imageCredit: news.imageCredit || "",
     tag: news.categoryBadge || news.tag || news.category || "UPDATE",
@@ -2627,6 +2628,7 @@ function updateReviewTabs() {
     return acc;
   }, {});
 
+  document.getElementById("deskDraftCount").textContent=String(counts.draft||0);
   fields.pendingCount.textContent = String(counts.pending || 0);
   fields.publishedCount.textContent = String(counts.published || 0);
   fields.rejectedCount.textContent = String(counts.rejected || 0);
@@ -2869,6 +2871,13 @@ function renderNewsList() {
         ${superAdminActions}
       </div>
     `;
+    if(status==="draft"){
+      row.querySelector("[data-approve]")?.remove();
+      const note=document.createElement("div");
+      note.textContent=(item.automated?"AI • ":"")+(item.reviewNotes||"प्रकाशन से पहले स्रोत, तथ्य और चित्र के अधिकार जाँचें।");
+      note.style.cssText="padding:8px 12px;color:#673609;background:#fff4d7;line-height:1.55;grid-column:1/-1";
+      row.querySelector(".news-item-head").after(note);
+    }
     if(status==="pending"){
       const missing=needsReport(item);
       const info=document.createElement("div");
@@ -2892,7 +2901,7 @@ function renderNewsList() {
     if(status==='pending')extras.querySelector('[data-pending]')?.remove();
     if(status==='published')actions.querySelector('[data-approve]')?.remove();
     if(status==='rejected')actions.querySelector('[data-reject]')?.remove();
-    shareActions(extras,item);
+    if(status==="published")shareActions(extras,item);
     more.append(extras);row.append(more);
     fields.newsList.appendChild(row);
   });

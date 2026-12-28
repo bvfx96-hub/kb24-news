@@ -522,6 +522,7 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
 
       <div class="review-tabs" role="tablist" aria-label="News review tabs">
         <button class="active" type="button" data-status-filter="pending">Pending <span id="pendingCount">0</span></button>
+        <button type="button" data-status-filter="draft">Drafts <span id="deskDraftCount">0</span></button>
         <button type="button" data-status-filter="published">Published <span id="publishedCount">0</span></button>
         <button type="button" data-status-filter="rejected">Rejected <span id="rejectedCount">0</span></button>
       </div>
@@ -553,6 +554,7 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
             <label>
               Status
               <select id="newsStatus">
+                <option value="draft">Draft</option>
                 <option value="pending">Pending</option>
                 <option value="published">Published</option>
                 <option value="rejected">Rejected</option>
@@ -643,6 +645,6 @@ button[id$=Fix]:not([hidden]){background:#fff3c6;color:#06205f;font-size:13px;ma
 
   <div class="admin-toast-stack" id="adminToastStack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/editorial.js?v=tax36"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=brand47"></script><script src="/article-format.js?v=56"></script><script src="/inline-media.js?v=53"></script><script src="/admin.js?v=sections68"></script>
+  <script src="/editorial.js?v=tax36"></script><script src="/desk.js?v=panel30"></script><script src="/report-check.js?v=13"></script><script src="/marketing.js?v=brand47"></script><script src="/article-format.js?v=56"></script><script src="/inline-media.js?v=53"></script><script src="/admin.js?v=desk70"></script>
 </body>
 </html>
