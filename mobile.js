@@ -203,7 +203,16 @@
    const filter=cities[k]?'&city='+k:k==='india'||k==='search'?'&q='+encodeURIComponent(k==='india'?'भारत':q):k==='home'?'&recent=1':'&categorySlug='+k;
    const first=k==='home'?window.cbFirstFeed:null;
    if(first)window.cbFirstFeed=null;
-   const raw=k==='saved'?saved:k==='video'?[]:(await first)||await get('/api/news?status=published&limit=50'+filter);
+   let raw=k==='saved'?saved:k==='video'?[]:(await first)||await get('/api/news?status=published&limit=50'+filter);
+   let sectionHeading='';
+   if(!raw.length && (cities[k] || ['india','sports','technology','jobs','education'].includes(k))){
+     const recent=await get('/api/news?status=published&limit=60&recent=1');
+     if(id!==serial)return;
+     const selected=editorial.section(recent,k);
+     raw=selected.articles;
+     if(selected.mode==='related')sectionHeading=tr('संबंधित खबरें','Related stories');
+     if(selected.mode==='latest')sectionHeading=tr('यहाँ अभी कोई खबर नहीं है। अन्य सेक्शन की ताज़ा खबरें','No matches yet. Latest from other sections');
+   }
    const config=k==='video'?await settings:{};
    if(id!==serial)return;
    if(k==='video'){
@@ -217,6 +226,7 @@
    const heroMarkup=lead?'<div class="hero-carousel"><div class="hero-track">'+items.slice(0,heroCount).map((a,i)=>card(a,i,true)).join('')+'</div>'+(heroCount>1?'<div class="hero-dots">'+Array.from({length:heroCount},(_,i)=>'<button aria-label="स्लाइड '+(i+1)+'" data-slide="'+i+'"'+(i?'':' aria-current="true"')+'></button>').join('')+'</div>':'')+'</div><div id="sponsor"></div>':'';
    main.innerHTML=heroMarkup+
     (items.length>heroCount?'<h2>'+esc(lead?tr('ताज़ा खबरें','Latest news'):labels[k]||q)+'</h2>':'')+
+    (sectionHeading?'<p class="note">'+esc(sectionHeading)+'</p>':'')+
     items.slice(heroCount).map((a,i)=>card(a,i+heroCount,false)).join('');
    if(lead)main.insertAdjacentHTML('beforeend',window.newsHighlights(items,english).replaceAll(' alt="" src="',' alt="" data-photo="'));
    watchPhotos();

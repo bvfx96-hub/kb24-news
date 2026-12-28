@@ -154,11 +154,11 @@
         document.head.appendChild(link);
       };
       preload("/mobile.css?v=fast67", "style");
-      preload("/mobile.js?v=fast67", "script");
+      preload("/mobile.js?v=sections68", "script");
       if (["","#home","#video"].includes(location.hash)) preload("/api/site-settings?device=mobile", "fetch");
     } else {
       const entryHint=document.createElement("link");
-      entryHint.rel="preload";entryHint.as="script";entryHint.href="/script.js?v=fast67";
+      entryHint.rel="preload";entryHint.as="script";entryHint.href="/script.js?v=sections68";
       document.head.appendChild(entryHint);
     }
     let night=matchMedia("(prefers-color-scheme:dark)").matches;
@@ -167,7 +167,6 @@
     document.documentElement.classList.toggle("cb-dark",!compactView.matches&&night);
   </script>
   <link rel="preload" href="/highlights.js?v=57" as="script">
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700;800&display=swap">
   <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=fast67" onload="this.media='all'">
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
@@ -713,6 +712,7 @@
     </div>
   </div>
 
+  <script src="/editorial.js?v=sections68"></script>
   <script src="/highlights.js?v=57"></script>
   <script>
     if (!compactView.matches) {
@@ -730,7 +730,7 @@
     }
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=fast67" : "/script.js?v=fast67";
+    entry.src = compactView.matches ? "/mobile.js?v=sections68" : "/script.js?v=sections68";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{

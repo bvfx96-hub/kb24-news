@@ -450,7 +450,7 @@ async function publicSettings(device){
 }
 if(remoteReader){
   const fromFeed=fn=>async(req,res,next)=>{
-    try{await fn(await renderFeed(req.path === "/api/news" && normalizeBoolean(req.query.recent)),req,res,next)}
+    try{await fn(await renderFeed(/^\/(category|district)\/[^/]+\/?$/.test(req.path) || (req.path === "/api/news" && normalizeBoolean(req.query.recent))),req,res,next)}
     catch{res.status(503).send("समाचार सेवा अभी उपलब्ध नहीं है।")}
   };
   const search=(items,q)=>items.filter(n=>[n.title,n.titleHi,n.titleEn,n.summary,n.body].join(" ").toLowerCase().includes(String(q||"").toLowerCase()));
@@ -476,8 +476,8 @@ if(remoteReader){
     const slug=req.params.slug,city=req.path.startsWith("/district/");
     const info=city?districtDefinitionFromValue(slug):categoryFromValue(slug);
     if(!info)return res.sendStatus(404);
-    const list=items.filter(n=>city?(n.districtSlug===slug||n.city===slug):n.categorySlug===info.slug||(info.slug==="breaking"&&n.breaking));
-    res.send(renderCategoryLandingPage({path:req.path,title:info.label,category:city?"Local News":info.label,description:info.label+" समाचार"},list,await publicSettings(readerDevice(req)),req));
+    const {articles:list,mode}=taxonomy.section(items,info.slug);
+    res.send(renderCategoryLandingPage({mode,path:req.path,title:info.label,category:city?"Local News":info.label,description:info.label+" समाचार"},list,await publicSettings(readerDevice(req)),req));
   }));
   app.get("/:category/:slug",fromFeed(async(items,req,res,next)=>{
     if(!categoryFromValue(req.params.category))return next();
@@ -2225,7 +2225,6 @@ async function requireDatabase(req, res, next) {
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <title>Loading News | Comment बाज़</title>
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article50">
 </head>
@@ -2330,6 +2329,7 @@ async function normalizeManualNews(input, existing = {}, options = {}) {
     slug,
     automated: false,
     contentSource: "manual",
+    sourceCredit: normalizeText(input.sourceCredit ?? existing.sourceCredit ?? "").slice(0,180),
     priority: 1,
     author: normalizeText(input.author || existing.author || "Comment बाज़ Desk"),
     views: Number(existing.views || 0),
@@ -2388,7 +2388,7 @@ function articleImageCredit(news = {}, featuredImage = "", language = "hi") {
   if (news.review?.credit || news.imageCredit) return news.review?.credit || news.imageCredit;
   if(news.thumbnailStatus==="fallback" && featuredImage?.startsWith("data:image/svg"))return "ग्राफिक • Comment बाज़";
   if (news.aiThumbnail && featuredImage === news.aiThumbnail) return "AI द्वारा निर्मित सांकेतिक तस्वीर";
-  if (!featuredImage || isCmsUploadedImage(featuredImage)) {
+  if (news.contentSource==="manual" || !featuredImage || isCmsUploadedImage(featuredImage)) {
     return "";
   }
 
@@ -4941,7 +4941,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const shareText = encodeURIComponent(article.title);
   const rawShareUrl = editionUrl(url, req);
   const shareUrl = encodeURIComponent(rawShareUrl);
-  const sourceName = news.sourceCredit || news.sourceName || news.feedSourceName || "Comment बाज़";
+  const sourceName = news.sourceCredit || news.sourceName || news.feedSourceName || "";
   const authorName = articleByline(news);
   const publishedAt = news.publishedAt || news.sourcePublishedAt || news.createdAt;
   const updatedAt = news.updatedAt || publishedAt;
@@ -4968,7 +4968,8 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const bodyText = stripBodyImages(article.body || article.summary);
   const paragraphItems = articleMedia.split(bodyText,news.inlineMedia?.[language])
     .flatMap(part=>typeof part==='string'?articleFormat.blocks(part):[articleMedia.render(part,language)]);
-  const displayAds=readerAds(settings.ads);
+  const allowAds=!news.automated && stripBodyImages(article.body||"").trim().split(/\s+/u).length>=100;
+  const displayAds=allowAds?readerAds(settings.ads):{};
   const headerAd = normalizeText(displayAds?.header);
   const inArticleAd = normalizeText(displayAds?.inArticle || displayAds?.["article-top"] || displayAds?.["article-bottom"] || displayAds?.sidebar || displayAds?.homepage);
   const inArticleIndex = Math.min(Math.max(paragraphItems.length >= 3 ? 3 : 2, 1), paragraphItems.length);
@@ -4985,6 +4986,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const taxonomyMeta = [
     `<div><strong>${escapeHTML(labels.category)}</strong><span>${escapeHTML(categoryLabel)}</span></div>`,
     districtLabel ? `<div><strong>${escapeHTML(labels.district)}</strong><span>${escapeHTML(districtLabel)}</span></div>` : "",
+    sourceName && sourceName!==authorName ? `<div><strong>${language==="en"?"Source":"स्रोत"}</strong><span>${escapeHTML(sourceName)}</span></div>` : "",
     `<div><strong>${escapeHTML(labels.author)}</strong>${authorName === "Comment बाज़ Desk" ? '<a href="/authors/comment-baaj">Comment बाज़ Desk</a>' : escapeHTML(authorName)}</div>`
   ].filter(Boolean).join("");
   const sourceCreditMarkup = imageCredit
@@ -5022,7 +5024,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/Comment_Baaz_Premium.svg">
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
+  ${allowAds ? '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>' : ''}
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article56">
   <script type="application/ld+json">${renderNewsSchema(article, related, req)}</script>
@@ -5128,7 +5130,6 @@ function renderSearchPage(results, query, req) {
   <meta property="og:description" content="${escapeHTML(description)}">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article50">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SearchResultsPage","name":${JSON.stringify(title)},"description":${JSON.stringify(description)}}</script>
@@ -5169,7 +5170,10 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   const routeTitle = normalizeText(route.title);
   const routeDescription = normalizeText(route.description);
   const cleanSettings = normalizeSiteSettings(settings || {});
-  const slots=readerAds(cleanSettings.ads);
+  const allowAds=articles.length>0 && (!route.mode||route.mode==="exact");
+  const slots=allowAds?readerAds(cleanSettings.ads):{};
+  const heading=route.mode==="related"?(language==="en"?"Related stories":"संबंधित खबरें"):
+    route.mode==="latest"?(language==="en"?"No matching stories yet. Latest from other sections":"अभी इस सेक्शन में कोई खबर नहीं है। अन्य सेक्शन की ताज़ा खबरें"):"";
   const activeDistrictSlug = districtDefinitionFromValue(route.districtLabel || route.category || route.path)?.slug || "";
   const ui = language === "en" ? {
     readMore: "Read full story",
@@ -5254,7 +5258,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google" content="notranslate">
-  <meta name="robots" content="${cards || mainWidget ? 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1' : 'noindex,follow'}">
+  <meta name="robots" content="${route.mode!=="latest" && (cards || mainWidget) ? 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1' : 'noindex,follow'}">
   <title>${escapeHTML(title)}</title>
   <meta name="description" content="${escapeHTML(routeDescription)}">
   <link rel="canonical" href="${escapeHTML(editionUrl(canonical,req))}">
@@ -5268,7 +5272,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <meta property="og:image" content="${escapeHTML(publicBaseUrl(req))}/assets/Comment_Baaz_Premium.svg">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
+  ${allowAds ? '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>' : ''}
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article50">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":${JSON.stringify(title)},"description":${JSON.stringify(routeDescription)},"url":${JSON.stringify(canonical)}}</script>
@@ -5286,6 +5290,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
         <div class="section-title"><span></span><h1 style="font:inherit;font-weight:800;margin:0">${escapeHTML(routeTitle)}</h1></div>
         <p class="article-summary">${escapeHTML(routeDescription)}</p>
         ${mainWidget}
+        ${heading ? "<h2>"+heading+"</h2>" : ""}
         <div class="news-grid latest-grid">${cards || `<p>${ui.empty} <a href="${language==='en'?'/?lang=en':'/'}">${language==='en'?'Read the latest news':'ताज़ा खबरें पढ़ें'} →</a></p>`}</div>
       </div>
       <aside class="portal-sidebar">
@@ -5379,7 +5384,7 @@ function renderWebStoriesIndex(news, req) {
   <link rel="canonical" href="${publicBaseUrl(req)}/web-stories">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
+  ${cards ? '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>' : ''}
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article50">
 </head>
@@ -6121,9 +6126,10 @@ async function sendCategoryPage(req, res, next, rawSlug) {
       description: `${category.label} की ताजा खबरें, अपडेट और लोकल रिपोर्ट Comment बाज़ पर पढ़ें.`
     };
     route.path = categoryRoutePath(category);
-    const articles = await getCombinedPublishedNews({ status: "published", section: category.slug }, 24);
+    const direct = await getCombinedPublishedNews({ status: "published", section: category.slug }, 24);
+    const {articles,mode}=taxonomy.section(direct.length?direct:await getCombinedPublishedNews({status:"published",recent:true},60),category.slug);
 
-    res.type("html").send(renderCategoryLandingPage(route, articles, settings, req));
+    res.type("html").send(renderCategoryLandingPage({...route,mode}, articles, settings, req));
   } catch (error) {
     next(error);
   }
@@ -6144,9 +6150,10 @@ async function sendDistrictPage(req, res, next, rawSlug) {
       }, [], settings, req));
     }
 
-    const articles = await getCombinedPublishedNews({ status: "published", city: district.slug }, 24);
+    const direct = await getCombinedPublishedNews({ status: "published", city: district.slug }, 24);
+    const {articles,mode}=taxonomy.section(direct.length?direct:await getCombinedPublishedNews({status:"published",recent:true},60),district.slug);
     return res.type("html").send(renderCategoryLandingPage({
-      path: districtRoutePath(district.slug),
+      mode, path: districtRoutePath(district.slug),
       title: `${district.label} News`,
       category: "Local News",
       districtLabel: district.label,
@@ -6939,11 +6946,10 @@ app.use((req, res) => {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google" content="notranslate">
-  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+  <meta name="robots" content="noindex,follow">
   <title>Page Not Found | Comment बाज़</title>
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article50">
 </head>

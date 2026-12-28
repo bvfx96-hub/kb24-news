@@ -1991,14 +1991,19 @@ hydrateHomepageSections = function hydrateHomepageSections(news = []) {
   }
 
   const used = new Set(topStoriesNews.map((item) => newsIdentity(item)));
+  const sectionCard=slug=>{
+    const {articles,mode}=editorial.section(sorted,slug);
+    if(mode==="latest")return null;
+    return takeNews(articles,1,used)[0]||articles[0];
+  };
   const cityCards = Array.from(document.querySelectorAll(".city-grid .news-card"));
   ["durg", "bhilai", "raipur"].forEach((slug, index) => {
-    applyNewsToCard(cityCards[index], pickHomepageCardNews(sorted, used, (newsItem) => newsMatches(newsItem, slug)));
+    applyNewsToCard(cityCards[index], sectionCard(slug));
   });
 
   const districtCards = Array.from(document.querySelectorAll(".district-news-grid .district-card"));
   ["durg", "bhilai", "rajnandgaon", "bilaspur"].forEach((slug, index) => {
-    applyNewsToCard(districtCards[index], pickHomepageCardNews(sorted, used, (newsItem) => newsMatches(newsItem, slug)), { mode: "district" });
+    applyNewsToCard(districtCards[index], sectionCard(slug), { mode: "district" });
   });
 
   setSectionTitleForGrid(".latest-grid", "Trending News", "ट्रेंडिंग न्यूज़");
@@ -2006,13 +2011,19 @@ hydrateHomepageSections = function hydrateHomepageSections(news = []) {
     applyNewsToCard(card, pickHomepageCardNews(sorted, used, (newsItem) => newsItem.trending || newsMatches(newsItem, "sports") || newsMatches(newsItem, "politics") || newsMatches(newsItem, "health") || newsMatches(newsItem, "jobs")));
   });
 
-  Array.from(document.querySelectorAll(".entertainment-grid .news-card")).forEach((card) => {
-    applyNewsToCard(card, pickHomepageCardNews(sorted, used, (newsItem) => newsMatches(newsItem, "entertainment")));
-  });
+  {
+    const {articles,mode}=editorial.section(sorted,"entertainment");
+    document.querySelectorAll(".entertainment-grid .news-card").forEach((card,i)=>{
+      applyNewsToCard(card,mode==="latest"?null:articles[i]);
+    });
+  }
 
-  Array.from(document.querySelectorAll(".world-grid .news-card")).forEach((card) => {
-    applyNewsToCard(card, pickHomepageCardNews(sorted, used, (newsItem) => !newsItem.city && !newsMatches(newsItem, "durg") && !newsMatches(newsItem, "bhilai") && !newsMatches(newsItem, "raipur")));
-  });
+  {
+    const {articles,mode}=editorial.section(sorted,"world");
+    document.querySelectorAll(".world-grid .news-card").forEach((card,i)=>{
+      applyNewsToCard(card,mode==="latest"?null:articles[i]);
+    });
+  }
 
   Array.from(document.querySelectorAll(".mini-news-grid article")).forEach((card) => {
     applyNewsToCard(card, pickHomepageCardNews(sorted, used));

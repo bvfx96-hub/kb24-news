@@ -255,6 +255,10 @@ function requireSuperAdmin(actionLabel = "Ye action") {
 
 function setReporterFieldAccess() {
   const reporterOnly = isReporter();
+  for(const id of ["manualAuthor","manualSourceCredit"]){
+    const field=document.getElementById(id);
+    if(field){field.disabled=reporterOnly;field.closest("label").hidden=reporterOnly}
+  }
   [
     fields.newsStatus,
     fields.manualStatus,
@@ -1511,6 +1515,8 @@ function clearManualForm() {
   fields.manualStatus.value = isReporter()?"pending":"draft";
   cbField("approveManual").hidden=true;
   fields.manualSlug.value = ""; delete fields.manualSlug.dataset.custom;
+  cbField("manualAuthor").value="";
+  cbField("manualSourceCredit").value="";
   cbField("manualCredit").value="";
   fields.manualImage.value = "";
   fields.manualSummaryHi.value = "";
@@ -1535,6 +1541,8 @@ function fillManualForm(item) {
   fields.manualStatus.value = item.status || "draft";
   cbField("approveManual").hidden=!isSuperAdmin()||item.status!=="pending";
   fields.manualSlug.value = item.slug || ""; fields.manualSlug.dataset.custom="1";
+  cbField("manualAuthor").value=item.author||"";
+  cbField("manualSourceCredit").value=item.sourceCredit||"";
   cbField("manualCredit").value=item.imageCredit||"";
   fields.manualImage.value = item.image || "";
   fields.manualSummaryHi.value = item.summaryHi || item.summary || "";
@@ -1567,6 +1575,7 @@ function manualPayload(imageUrl = "") {
     status: reporterDraft ? "pending" : fields.manualStatus.value,
     slug: fields.manualSlug.value.trim() || editorial.slug(fields.manualTitleEn.value.trim() || titleHi),
     image,
+    ...(!reporterDraft?{author:cbField("manualAuthor").value.trim()||"Comment बाज़ Desk",sourceCredit:cbField("manualSourceCredit").value.trim()}:{}),
     imageCredit: cbField("manualCredit").value.trim(),
     sourceImage: image,
     metaTitle: fields.manualMetaTitle.value.trim(),
@@ -3247,7 +3256,7 @@ organizeForm('newsForm',{
  'Settings':'.form-grid>label:has(#newsTag,#newsCategory,#newsCity),.inline-checks'
 });
 organizeForm('manualNewsForm',{
- 'हिंदी':'.form-grid>label:has(#manualTitleHi,#manualSummaryHi,#manualBodyHi)',
+ 'हिंदी':'.form-grid>label:has(#manualAuthor,#manualSourceCredit,#manualTitleHi,#manualSummaryHi,#manualBodyHi)',
  'English':'.form-grid>label:has(#manualTitleEn,#manualSummaryEn,#manualBodyEn)',
  'Photo & SEO':'.form-grid>label:has(#manualCredit,#manualImage,#manualUpload,#manualSlug,#manualMetaTitle,#manualMetaDescription)',
  'Settings':'.form-grid>label:has(#manualCategory,#manualCity),.inline-checks'
