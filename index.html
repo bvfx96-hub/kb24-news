@@ -154,11 +154,11 @@
         document.head.appendChild(link);
       };
       preload("/mobile.css?v=fast67", "style");
-      preload("/mobile.js?v=sections68", "script");
+      preload("/mobile.js?v=clean69", "script");
       if (["","#home","#video"].includes(location.hash)) preload("/api/site-settings?device=mobile", "fetch");
     } else {
       const entryHint=document.createElement("link");
-      entryHint.rel="preload";entryHint.as="script";entryHint.href="/script.js?v=sections68";
+      entryHint.rel="preload";entryHint.as="script";entryHint.href="/script.js?v=clean69";
       document.head.appendChild(entryHint);
     }
     let night=matchMedia("(prefers-color-scheme:dark)").matches;
@@ -166,7 +166,7 @@
     document.documentElement.classList.add("cb-opening");
     document.documentElement.classList.toggle("cb-dark",!compactView.matches&&night);
   </script>
-  <link rel="preload" href="/highlights.js?v=57" as="script">
+  <link rel="preload" href="/highlights.js?v=clean69" as="script">
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700;800&display=swap">
   <link id="base-style" rel="stylesheet" media="print" href="/style.css?v=fast67" onload="this.media='all'">
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
@@ -631,13 +631,6 @@
       </div>
     </section>
 
-    <section class="visit-strip reveal">
-      <a href="durg.html" data-en="Visit Durg Page" data-hi="दुर्ग पेज देखें">Visit Durg Page</a>
-      <a href="bhilai.html" data-en="Visit Bhilai Page" data-hi="भिलाई पेज देखें">Visit Bhilai Page</a>
-      <a href="raipur.html" data-en="Visit Raipur Page" data-hi="रायपुर पेज देखें">Visit Raipur Page</a>
-      <a href="/local-news" data-en="All CG District News" data-hi="सभी सीजी जिला खबरें">All CG District News</a>
-    </section>
-
     <section class="bottom-ad reveal">
       <div class="ad-slot wide-bottom-ad"></div>
     </section>
@@ -712,8 +705,8 @@
     </div>
   </div>
 
-  <script src="/editorial.js?v=sections68"></script>
-  <script src="/highlights.js?v=57"></script>
+  <script src="/editorial.js?v=clean69"></script>
+  <script src="/highlights.js?v=clean69"></script>
   <script>
     if (!compactView.matches) {
       const themeBtn = document.querySelector('#themeToggle');
@@ -730,7 +723,7 @@
     }
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=sections68" : "/script.js?v=sections68";
+    entry.src = compactView.matches ? "/mobile.js?v=clean69" : "/script.js?v=clean69";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
@@ -741,7 +734,7 @@
     document.head.appendChild(entry);
     compactView.addEventListener("change", () => location.reload());
   </script>
-<script defer src="/reader.js?v=57"></script></body>
+<script defer src="/reader.js?v=clean69"></script></body>
 </html>
 
 

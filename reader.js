@@ -77,6 +77,12 @@
   const {measurement}=await fetch('/cb/metrics.json').then(r=>r.json()).catch(()=>({}));
   const ga=/^G-[A-Z0-9]{6,15}$/.test(measurement||'');
   let analytics=false,ads=false;
+  const autoClient=document.querySelector('meta[name="cb-auto-ads"]')?.content;
+  function loadAds(client){
+    if(ads||!/^ca-pub-\d{16}$/.test(client))return;
+    ads=true;
+    load('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+client);
+  }
   const load=url=>{
     const tag=document.createElement('script');
     tag.async=true;tag.crossOrigin='anonymous';tag.src=url;document.head.append(tag);
@@ -93,13 +99,12 @@
     }
     document.documentElement.classList.toggle('cb-ad-consent',preference('ads')!=='no');
     if(preference('ads')==='no')return;
+    if(document.getElementById('kb24-empty')&&!document.body.dataset.feedReady)return;
+    loadAds(autoClient);
     for(const unit of document.querySelectorAll('ins[data-cb-unit]:not([data-started])')){
       const client=unit.dataset.adClient;
       if(!/^ca-pub-\d{16}$/.test(client)||!unit.offsetWidth)continue;
-      if(!ads){
-        ads=true;
-        load('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+client);
-      }
+      loadAds(client);
       unit.dataset.started='1';unit.classList.add('adsbygoogle');
       (window.adsbygoogle=window.adsbygoogle||[]).push({});
     }
@@ -131,7 +136,7 @@
   };
   function scan(){
     const units=document.querySelector('ins[data-cb-unit]');
-    if(!ga&&!units)return;
+    if(!ga&&!units&&!autoClient)return;
     if(!button.isConnected){
       document.body.append(panel);
       const footerBar=document.querySelector('.portal-footer, footer.links, .footer-bottom');

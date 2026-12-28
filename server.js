@@ -2236,7 +2236,7 @@ async function requireDatabase(req, res, next) {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-<script defer src="/reader.js?v=57"></script></body>
+<script defer src="/reader.js?v=clean69"></script></body>
 </html>`);
     }
 
@@ -5024,7 +5024,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/Comment_Baaz_Premium.svg">
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
-  ${allowAds ? '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>' : ''}
+  ${allowAds ? '<meta name="cb-auto-ads" content="ca-pub-5409981521306170">' : ''}
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article56">
   <script type="application/ld+json">${renderNewsSchema(article, related, req)}</script>
@@ -5091,7 +5091,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   </main>
   ${mobileStickyAd ? `<div class="mobile-sticky-ad adsense-ready${/<img\b/i.test(mobileStickyAd)?" banner-loading":""}">${mobileStickyAd}</div>` : ""}
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=57"></script></body>
+<script defer src="/reader.js?v=clean69"></script></body>
 </html>`;
 }
 
@@ -5150,7 +5150,7 @@ function renderSearchPage(results, query, req) {
     <div class="search-results">${resultCards || "<p>No published news found.</p>"}</div>
   </main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=57"></script></body>
+<script defer src="/reader.js?v=clean69"></script></body>
 </html>`;
 }
 
@@ -5221,7 +5221,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
         </div>
       </article>`;
   }).join("");
-  const videos = (cleanSettings.videos || []).slice(0, 3).map((video) => `
+  const videos = (cleanSettings.videos || []).filter(v=>v.title && /^https?:\/\//i.test(v.url)).slice(0, 3).map((video) => `
     <a class="portal-side-item" href="${escapeHTML(video.url || "/viral-videos")}" target="${video.url ? "_blank" : "_self"}" rel="noopener">
       <div><strong>${escapeHTML(video.title || "Viral Video")}</strong><span>${escapeHTML(video.type || "Video")}</span></div>
       <img src="${escapeHTML(video.thumbnail || DEFAULT_NEWS_IMAGE)}" alt="${escapeHTML(video.title || "Viral Video")}" loading="lazy" decoding="async">
@@ -5233,7 +5233,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   const market = (cleanSettings.market || []).map((item) => `
     <div class="market-row"><div><strong>${escapeHTML(item.name)}</strong><small>Live tracker</small></div><span class="up">${escapeHTML(item.value || "--")} ${escapeHTML(item.change || "")}</span></div>
   `).join("");
-  const mainWidget = route.path === "/weather-update"
+  const mainWidget = route.path === "/weather-update" && weather
     ? `<section class="market-card category-focus-card">
         <div class="section-title small"><span></span><strong>${ui.weatherFocus}</strong></div>
         <div class="weather-mini-grid">${(cleanSettings.weather || []).map((item) => `
@@ -5244,11 +5244,11 @@ function renderCategoryLandingPage(route, articles, settings, req) {
           </div>
         `).join("")}</div>
       </section>`
-      : route.path === "/market-news"
+      : route.path === "/market-news" && market
       ? `<section class="market-card category-focus-card">
           <div class="section-title small"><span></span><strong>${ui.marketFocus}</strong></div>
           <div class="market-list">${market}</div>
-          <p class="market-note">${ui.marketNote}</p>
+
         </section>`
       : "";
 
@@ -5272,7 +5272,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   <meta property="og:image" content="${escapeHTML(publicBaseUrl(req))}/assets/Comment_Baaz_Premium.svg">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
-  ${allowAds ? '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>' : ''}
+  ${allowAds ? '<meta name="cb-auto-ads" content="ca-pub-5409981521306170">' : ''}
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article50">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":${JSON.stringify(title)},"description":${JSON.stringify(routeDescription)},"url":${JSON.stringify(canonical)}}</script>
@@ -5285,7 +5285,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   </header>
   ${slots.header?.trim() ? `<div class="ad-slot top-banner-ad article-top-ad adsense-ready">${slots.header}</div>` : ""}
   <main class="portal-shell">
-    <section class="portal-layout">
+    <section class="portal-layout" ${!videos&&!slots.sidebar?.trim()?'style="grid-template-columns:minmax(0,1fr)"':""}>
       <div>
         <div class="section-title"><span></span><h1 style="font:inherit;font-weight:800;margin:0">${escapeHTML(routeTitle)}</h1></div>
         <p class="article-summary">${escapeHTML(routeDescription)}</p>
@@ -5293,14 +5293,14 @@ function renderCategoryLandingPage(route, articles, settings, req) {
         ${heading ? "<h2>"+heading+"</h2>" : ""}
         <div class="news-grid latest-grid">${cards || `<p>${ui.empty} <a href="${language==='en'?'/?lang=en':'/'}">${language==='en'?'Read the latest news':'ताज़ा खबरें पढ़ें'} →</a></p>`}</div>
       </div>
-      <aside class="portal-sidebar">
+      ${videos||slots.sidebar?.trim()?`<aside class="portal-sidebar">
         ${slots.sidebar?.trim() ? `<div class="portal-side-ad article-sidebar-ad adsense-ready">${slots.sidebar}</div>` : ""}
-        <section class="market-card"><div class="section-title small"><span></span><strong>${ui.videoTitle}</strong></div>${videos || "<p>No videos yet.</p>"}</section>
-      </aside>
+        ${videos?`<section class="market-card"><div class="section-title small"><span></span><strong>${ui.videoTitle}</strong></div>${videos}</section>`:""}
+      </aside>`:""}
     </section>
   </main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=57"></script></body>
+<script defer src="/reader.js?v=clean69"></script></body>
 </html>`;
 }
 
@@ -5384,7 +5384,7 @@ function renderWebStoriesIndex(news, req) {
   <link rel="canonical" href="${publicBaseUrl(req)}/web-stories">
   <link rel="icon" href="/assets/Comment_Baaz_Premium.svg" type="image/svg+xml">
   <script>try{var n=matchMedia("(prefers-color-scheme:dark)").matches;(JSON.parse(localStorage.getItem("cb-mode"))??(n?"dark":"light"))==="dark"&&document.documentElement.classList.add("cb-dark")}catch(e){}</script>
-  ${cards ? '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5409981521306170" crossorigin="anonymous"></script>' : ''}
+  ${cards ? '<meta name="cb-auto-ads" content="ca-pub-5409981521306170">' : ''}
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/style.css?v=article50">
 </head>
@@ -5392,7 +5392,7 @@ function renderWebStoriesIndex(news, req) {
   <header class="portal-site-header"><a class="portal-brand" href="/index.html"><img src="/assets/Comment_Baaz_Premium.svg" alt="Comment बाज़ logo"><div><strong>Comment बाज़</strong><span>Web Stories</span></div></a>${topLanguages(req,language)}</header>
   <main class="web-stories-shell"><h1>Web Stories</h1><div class="web-story-grid">${cards || "<p>No published stories yet.</p>"}</div></main>
   <footer class="portal-footer">&copy; 2026 Comment बाज़ - All Rights Reserved</footer>
-<script defer src="/reader.js?v=57"></script></body>
+<script defer src="/reader.js?v=clean69"></script></body>
 </html>`;
 }
 
@@ -6964,7 +6964,7 @@ app.use((req, res) => {
       <a class="read-btn" href="/index.html">होम पर जाएं</a>
     </section>
   </main>
-<script defer src="/reader.js?v=57"></script></body>
+<script defer src="/reader.js?v=clean69"></script></body>
 </html>`);
   }
 

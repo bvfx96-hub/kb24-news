@@ -338,17 +338,25 @@ const editorial = (() => {
     const top=[...scores].sort((a,b)=>b[1]-a[1]);
     return {category:top[0]&&top[0][1]!==top[1]?.[1]?top[0][0]:'',city:city||region,ambiguous};
   }
+  function uniqueStories(rows){
+    const seen=new Set();
+    return rows.filter(n=>{
+      const keys=[n._id&&'id:'+n._id,n.slug&&'slug:'+n.slug,
+        n.articleUrl&&'url:'+n.articleUrl.split(/[?#]/)[0]].filter(Boolean);
+      const title=words(n.titleHi||n.title),summary=words(n.summaryHi||n.summary);
+      if(title.length>=24&&summary.length>=40)keys.push('copy:'+title+'|'+summary);
+      if(keys.some(k=>seen.has(k)))return false;
+      keys.forEach(k=>seen.add(k));
+      return true;
+    });
+  }
   // Display-only classification. Keep saved categories and the source article untouched.
   function section(rows,slug){
     const place=placeKey(slug);
-    const seen=new Set(), now=Date.now();
+    const now=Date.now();
     const time=n=>Date.parse(n.publishedAt||n.createdAt)||0;
-    const news=rows.filter(n=>n.status==='published'&&time(n)<=now)
-      .sort((a,b)=>time(b)-time(a)).filter(n=>{
-        const key=n.slug||n.articleUrl||n._id;
-        if(!key||seen.has(String(key)))return false;
-        seen.add(String(key));return true;
-      });
+    const news=uniqueStories(rows.filter(n=>n.status==='published' && (n.slug||n.articleUrl||n._id) && time(n)<=now)
+      .sort((a,b)=>time(b)-time(a)));
     const direct=news.filter(n=>n.categorySlug===slug||
       (place&&[n.districtSlug,n.city,n.district,n.categorySlug].some(x=>placeKey(x)===place))||
       (slug==='breaking'&&n.breaking&&now-time(n)<86400000));
@@ -374,6 +382,6 @@ const editorial = (() => {
     if(related.length)return {mode:'related',articles:related.slice(0,12)};
     return {mode:news.length?'latest':'empty',articles:news.slice(0,6)};
   }
-  return {slug,unique,suggest,placeKey,section};
+  return {slug,unique,suggest,placeKey,section,uniqueStories};
 })();
 if(typeof module!=='undefined')module.exports=editorial;

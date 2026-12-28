@@ -459,6 +459,8 @@ function renderHomepageEmptyState() {
   document.querySelector(".flash-track")?.replaceChildren();
   document.querySelector(".admin-updates-section")?.remove();
   homepageLiveNews = [];
+  extraStories=[];
+  delete document.body.dataset.feedReady;
   document.getElementById("homeWebStories")?.remove();
   setSectionTitleForGrid(".latest-grid", "Trending News", "ट्रेंडिंग न्यूज़");
   document.querySelectorAll("main .section-block article").forEach(card => {
@@ -887,13 +889,14 @@ function renderAdminVideos(videos = []) {
   applyUiLanguage(currentLanguage);
 }
 
+let extraStories=[];
 function renderWebStoriesSegment() {
   const ad=document.querySelector(".bottom-ad");
   if(!ad)return;
   const section=document.getElementById("homeWebStories")||document.createElement("section");
   section.id="homeWebStories";
   section.className="section-block";
-  section.innerHTML=window.newsHighlights(homepageLiveNews,currentLanguage==="en");
+  section.innerHTML=window.newsHighlights(extraStories,currentLanguage==="en");
   section.hidden=!section.innerHTML;
   if(!section.isConnected)ad.before(section);
 }
@@ -1955,14 +1958,15 @@ function pickHomepageCardNews(sorted, used, matcher) {
 
 hydrateHomepageSections = function hydrateHomepageSections(news = []) {
   const published = Array.isArray(news)
-    ? news.filter((item) => !item.status || item.status === "published")
+    ? editorial.uniqueStories(news.filter(item=>(!item.status||item.status==="published") && !(Date.parse(item.publishedAt)>Date.now())))
     : [];
 
   if (!published.length) {
-    return;
+    return renderHomepageEmptyState();
   }
 
   document.getElementById("kb24-empty").hidden = true;
+  document.body.dataset.feedReady="1";
   homepageLiveNews = published.slice();
   document.querySelectorAll(".admin-updates-section").forEach((section) => section.remove());
 
@@ -1994,7 +1998,7 @@ hydrateHomepageSections = function hydrateHomepageSections(news = []) {
   const sectionCard=slug=>{
     const {articles,mode}=editorial.section(sorted,slug);
     if(mode==="latest")return null;
-    return takeNews(articles,1,used)[0]||articles[0];
+    return takeNews(articles,1,used)[0];
   };
   const cityCards = Array.from(document.querySelectorAll(".city-grid .news-card"));
   ["durg", "bhilai", "raipur"].forEach((slug, index) => {
@@ -2003,25 +2007,27 @@ hydrateHomepageSections = function hydrateHomepageSections(news = []) {
 
   const districtCards = Array.from(document.querySelectorAll(".district-news-grid .district-card"));
   ["durg", "bhilai", "rajnandgaon", "bilaspur"].forEach((slug, index) => {
-    applyNewsToCard(districtCards[index], sectionCard(slug), { mode: "district" });
+    const item=sectionCard(slug);
+    applyNewsToCard(districtCards[index],item && {...item,districtPage:'/district/'+slug},{mode:"district"});
   });
 
-  setSectionTitleForGrid(".latest-grid", "Trending News", "ट्रेंडिंग न्यूज़");
-  Array.from(document.querySelectorAll(".latest-grid .news-card")).forEach((card) => {
-    applyNewsToCard(card, pickHomepageCardNews(sorted, used, (newsItem) => newsItem.trending || newsMatches(newsItem, "sports") || newsMatches(newsItem, "politics") || newsMatches(newsItem, "health") || newsMatches(newsItem, "jobs")));
+  setSectionTitleForGrid(".latest-grid", "Latest news", "ताज़ा खबरें");
+  const latest=published.slice().sort((a,b)=>newsTime(b)-newsTime(a));
+  document.querySelectorAll(".latest-grid .news-card").forEach(card=>{
+    applyNewsToCard(card,takeNews(latest,1,used)[0]);
   });
 
   {
     const {articles,mode}=editorial.section(sorted,"entertainment");
     document.querySelectorAll(".entertainment-grid .news-card").forEach((card,i)=>{
-      applyNewsToCard(card,mode==="latest"?null:articles[i]);
+      applyNewsToCard(card,mode==="latest"?null:takeNews(articles,1,used)[0]);
     });
   }
 
   {
     const {articles,mode}=editorial.section(sorted,"world");
     document.querySelectorAll(".world-grid .news-card").forEach((card,i)=>{
-      applyNewsToCard(card,mode==="latest"?null:articles[i]);
+      applyNewsToCard(card,mode==="latest"?null:takeNews(articles,1,used)[0]);
     });
   }
 
@@ -2029,11 +2035,9 @@ hydrateHomepageSections = function hydrateHomepageSections(news = []) {
     applyNewsToCard(card, pickHomepageCardNews(sorted, used));
   });
 
-  const videoGrid = document.querySelector(".video-grid");
-  if (videoGrid?.dataset.customVideos !== "true") {
-    Array.from(document.querySelectorAll(".video-grid .video-card")).forEach((card) => {
-      applyNewsToCard(card, pickHomepageCardNews(sorted, used, (newsItem) => newsItem.trending || /video|reel|viral/i.test(`${newsItem.category || ""} ${newsItem.title || ""} ${newsItem.summary || ""}`)));
-    });
+  extraStories=latest.filter(item=>!used.has(newsIdentity(item)));
+  for(const grid of document.querySelectorAll('.city-grid,.district-news-grid,.latest-grid,.entertainment-grid,.world-grid,.mini-news-grid')){
+    grid.closest('section').hidden=!grid.querySelector('article:not(.unfilled-card)');
   }
 };
 
