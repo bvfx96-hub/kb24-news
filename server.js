@@ -7039,7 +7039,6 @@ async function connectToMongo() {
       { $set: { scheduleOptIn: false, enabled: false, nextRunAt: null,
         "cronHealth.enabled": false, "cronHealth.running": false, "cronHealth.nextRunAt": null } }
     );
-    if(!process.env.VERCEL)await holdSelectedReports();
     mongoReady = true;
     mongoError = null;
     if(!process.env.VERCEL) englishCopy.start([newsCollection,manualNewsCollection],ObjectId,normalizeText,null)
@@ -7052,69 +7051,6 @@ async function connectToMongo() {
     mongoReady = false;
     mongoError = error;
     console.warn(`MongoDB not connected yet: ${error.message}`);
-  }
-}
-
-// One-time owner-requested editorial hold. No deletion or rewriting of copy.
-async function holdSelectedReports(){
-  const now=new Date();
-  await settingsCollection.updateOne({_id:"automation",deskPause70:{$exists:false}},
-    {$set:{deskPause70:now,enabled:false,scheduleOptIn:false,nextRunAt:null,
-      "cronHealth.enabled":false,"cronHealth.running":false,"cronHealth.nextRunAt":null}});
-  const reports=[
-  [
-    "6b24e132c164bda0d380292a",
-    "5f1bccaf7153c39edd592e836347c023750ad64d74a79c8d474db01249b818b7",
-    "6G की समयसीमा और बजट का सरकारी दस्तावेज़ जाँचें। दोहराए गए दावे हटाएँ।"
-  ],
-  [
-    "6b24da25c164bda0d3802929",
-    "1a566b8b5f8b86ed9caf2660246b8c456dd3dab8eaa9102562a522039d4a363d",
-    "आयोजन की तारीख, ज्ञापन और भीड़ के अनुमान का स्रोत जोड़ें।"
-  ],
-  [
-    "6b24cc314b13394157545315",
-    "6af477353bd1eccc1bea57e742fb78c07923913ee31432682d07bbd4a2d7996c",
-    "दौरा बीत चुका है। कार्यक्रम का वास्तविक दिन, स्थान और नतीजा जाँचें।"
-  ],
-  [
-    "6b24c50f213d227859883f5a",
-    "15a9c5aeb99b059514cff783ea1a61045e7d4067e80c8c25509478525123e568",
-    "पार्षदों पर कार्रवाई और इस्तीफ़े का दस्तावेज़ व संबंधित पक्षों का जवाब जाँचें।"
-  ],
-  [
-    "6b24b710dc93c471497f54e1",
-    "6c57925d148959cec8972bf381d725dc6ce086a536240bc59e689f61eef877a8",
-    "आग की तारीख, दमकल का बयान और हताहतों की पुष्टि जाँचें।"
-  ],
-  [
-    "6b24a8f7641388e7e00f99ba",
-    "55886d0c026fb6790ecbd0c550bc14791cd768126f29c1227c72331ca38431aa",
-    "मैच से पहले की सूचना पुरानी है। मैच की तारीख व तस्वीर की अनुमति जाँचें।"
-  ],
-  [
-    "6b2485c471e5b0a08535e4d1",
-    "b94d2996fd3f3e0e44a43f948ea6b59d89483b45282017f7ee0e8361d73e22b6",
-    "गिरफ्तारी और जाँच के दायरे के आँकड़े अलग रखें। पुलिस बुलेटिन की तारीख जोड़ें।"
-  ],
-  [
-    "6b240e4869b5f73f7797cd2e",
-    "44e81e4b4c13c434bbd69e5e0d4da8f99b67950540c63ebea7f3ca0cbe8e6f97",
-    "जिले के आँकड़े पूरी घटना से अलग करके पुलिस के अद्यतन विवरण से मिलाएँ।"
-  ],
-  [
-    "6b240e3d69b5f73f7797cd2d",
-    "0fd348f354656bed1a7cd3441fde77c46ea698134b8083becd8f7668c077d7ad",
-    "लेख में फोटो का मूल स्रोत अज्ञात बताया गया है। अधिकार जाँचें या अपनी तस्वीर लगाएँ।"
-  ]
-];
-  for(const [id,digest,note] of reports){
-    const match={_id:new ObjectId(id),automated:true,status:"published",deskHold70:{$exists:false}};
-    const row=await newsCollection.findOne(match,{projection:{body:1,updatedAt:1,publishedAt:1}});
-    if(!row || hashValue(row.body)!==digest)continue;
-    await newsCollection.updateOne({...match,updatedAt:row.updatedAt,body:row.body},
-      {$set:{status:"draft",scheduledAt:null,updatedAt:now,
-        deskHold70:{at:now,note,previousStatus:"published",previousPublishedAt:row.publishedAt}}});
   }
 }
 
