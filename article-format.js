@@ -33,6 +33,33 @@
     if(start<line.length)result.push(line.slice(start).trim());
     return result.filter(Boolean);
   }
+  function cells(raw,sep){
+    if(!raw||!raw.includes(sep))return null;
+    const s=sep==='|'?raw.trim().replace(/^\||\|$/g,''):raw;
+    const row=s.split(sep).map(x=>x.trim());
+    return row.length>=2&&row.length<=20&&row.some(Boolean)?row:null;
+  }
+  function tableAt(lines,i){
+    const sep=lines[i].includes('\t')?'\t':'|';
+    const head=cells(lines[i],sep);
+    if(!head)return null;
+    const rows=[];
+    let j=i+1;
+    for(;j<lines.length;j++){
+      const row=cells(lines[j],sep);
+      if(!row||row.length!==head.length)break;
+      if(j===i+1&&sep==='|'&&row.every(s=>/^:?-{2,}:?$/.test(s)))continue;
+      rows.push(row);
+    }
+    if(!rows.length)return null;
+    const numeric=head.map((_,k)=>rows.every(r=>!r[k]||/^[*₹$+%.,\s\p{N}–—-]+$/u.test(r[k])));
+    function tr(row,header=false){
+      const total=/^(कुल|योग|total)$/iu.test(row[0].replaceAll('*',''));
+      const tag=header?'th':'td';
+      return '<tr>'+row.map((s,k)=>'<'+tag+(header?' scope="col"':'')+' style="padding:.55em .7em;border:1px solid #bbc9dc;text-align:'+(numeric[k]?'right':'left')+';background:'+(header?'#09265d;color:white':(total?'#fff0bf':'#f7faff')+';color:#112447')+';font-weight:'+(header||total?'750':'500')+'">'+inline(s)+'</'+tag+'>').join('')+'</tr>';
+    }
+    return {end:j,html:'<div style="max-width:100%;min-width:0;overflow-x:auto;margin:1em 0"><table style="width:100%;border-collapse:collapse;font-size:.95em;line-height:1.5"><thead>'+tr(head,true)+'</thead><tbody>'+rows.map(r=>tr(r)).join('')+'</tbody></table></div>'};
+  }
   function blocks(text){
     const out=[];
     let paragraph=[],list=[],listKind='',facts=false;
@@ -54,16 +81,31 @@
     function heading(label){
       flushText();flushList();
       facts=/^(?:मुख्य|खास बातें|प्रमुख बिंदु|Key |Highlights)/iu.test(label);
-      out.push('<h2 style="font-size:1.32em;font-weight:800;line-height:1.45;margin:1.15em 0 .5em;color:var(--article-heading,#06205f);border-inline-start:4px solid #ffbf00;padding-inline-start:.55em;overflow-wrap:anywhere">'+esc(label)+'</h2>');
+      out.push('<h2 style="font-size:1.32em;font-weight:800;line-height:1.45;margin:1.15em 0 .5em;color:var(--article-heading,#06205f);border-inline-start:4px solid #ffbf00;padding-inline-start:.55em;overflow-wrap:anywhere">'+inline(label)+'</h2>');
     }
     let blank=false;
-    for(const raw of String(text||'').replace(/\r\n?/g,'\n').split('\n')){
+    const lines=String(text||'').replace(/\r\n?/g,'\n')
+      .replace(/\n+SEO Title:[^\n]+\n+Meta Description:[^\n]+\s*$/i,'').split('\n');
+    for(let i=0;i<lines.length;i++){
+      const raw=lines[i];
+      const table=tableAt(lines,i);
+      if(table){
+        flushText();flushList();facts=blank=false;
+        out.push(table.html);i=table.end-1;continue;
+      }
       const line=raw.trim();
       if(!line){flushText();blank=true;continue}
       if(blank&&list.length&&facts)facts=false;
       blank=false;
       const explicit=line.match(/^#{2,3}\s+(.{1,140})$/u);
       if(explicit){heading(explicit[1]);continue}
+      // A short Hindi line between a complete paragraph/list and its details.
+      const prev=lines[i-1]?.trim()||'',next=lines[i+1]?.trim()||'';
+      if(/^[\p{L}\p{N}][^।!?:|\t*]{8,68}\??$/u.test(line)&&/[ऀ-ॿ]/u.test(line)
+         &&!/[.,]$/.test(line)&&!bullet.test(line)&&(/[।.!]$/.test(prev)||bullet.test(prev)||prev.endsWith('|')||(!prev&&lines[i-2]?.trim().endsWith('|'))||prev.includes('\t'))
+         &&(next.length>=60||bullet.test(next))){
+        heading(line);continue;
+      }
       const marked=line.match(bullet);
       if(marked){add(/^\d/.test(line)?'numbered':'bullet',inline(/^\d/.test(line)?line:marked[1]));continue}
       for(let sentence of sentences(line)){

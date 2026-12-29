@@ -3733,13 +3733,83 @@ function prepareInlineCopy(item){
   if(typeof item.body==='string')item.body=CBMedia.parse(item.body).body;
 }
 
+// Extract only text and supported notation from an inert clipboard fragment.
+function articleClipboard(html){
+  const template=document.createElement('template');
+  template.innerHTML=html;
+  const doc=template.content;
+  if(!doc.querySelector('table,b,strong,h1,h2,h3,h4,h5,h6,[style*="font-weight"]')||
+     doc.querySelector('table table,td[rowspan],th[rowspan],td[colspan],th[colspan],pre'))return '';
+  doc.querySelectorAll('style,script,noscript,iframe,object,svg,form').forEach(el=>el.remove());
+  function read(el){
+    if(el.nodeType===3)return el.data.replace(/\s+/g,' ');
+    if(el.nodeType===8)return '';
+    const tag=el.tagName;
+    if(tag==='BR')return '\n';
+    if(tag==='TABLE'){
+      const rows=Array.from(el.rows,r=>Array.from(r.cells,c=>read(c).replace(/\s+/g,' ').trim()));
+      if(rows.length<2||rows[0].length<2||rows.some(r=>r.length!==rows[0].length))throw Error('Use plain text');
+      const tabs=rows.some(r=>r.some(s=>s.includes('|')));return '\n\n'+rows.map(r=>tabs?r.join('\t'):'| '+r.join(' | ')+' |').join('\n')+'\n\n';
+    }
+    const s=Array.from(el.childNodes,read).join('');
+    if(/^H[1-6]$/.test(tag))return '\n\n## '+s.trim()+'\n\n';
+    if(tag==='LI')return '\n- '+s.trim()+'\n';
+    const weight=el.style?.fontWeight;
+    const mark=(tag==='STRONG'||tag==='B'||weight==='bold'||Number(weight)>=600)&&!['normal','400'].includes(weight);
+    const value=mark&&/^[^*\n]{1,140}$/.test(s.trim())&&s.trim()?s.replace(s.trim(),()=> '**'+s.trim()+'**'):s;
+    return /^(P|DIV|SECTION|ARTICLE|BLOCKQUOTE)$/.test(tag)?'\n'+value.trim()+'\n':value;
+  }
+  try{return read(doc).replace(/^[ \t]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim()}catch{return ''}
+}
+function setupTextTools(field,toolbar){
+  function replace(value,start,end,a,b){
+    field.focus();
+    field.setRangeText(value,start,end,'end');
+    if(a!=null)field.setSelectionRange(a,b);
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function format(heading){
+    const s=field.value;
+    let a=field.selectionStart,b=field.selectionEnd;
+    if(heading){
+      a=s.lastIndexOf('\n',a-1)+1;
+      b=s.indexOf('\n',Math.max(a,b-1));
+      if(b<0)b=s.length;
+      const value=s.slice(a,b).split('\n').map(l=>/^#{2,3} /.test(l)?l.replace(/^#{2,3} /,''):'## '+l).join('\n');
+      replace(value,a,b);return;
+    }
+    if(s.slice(0,a).endsWith('**')&&s.slice(b,b+2)==='**')return replace(s.slice(a,b),a-2,b+2,a-2,b-2);
+    const word=s.slice(a,b);
+    if(word.length>140||/[\n*]/.test(word))return alert('एक बार में 140 अक्षरों तक का शब्द या वाक्यांश चुनें।');
+    replace('**'+word+'**',a,b,a+2,b+2);
+  }
+  for(const [label,h] of [['B बोल्ड',false],['H2 हेडिंग',true]]){
+    const button=toolbar.firstElementChild.cloneNode(false);
+    button.textContent=label;
+    button.onclick=e=>{e.preventDefault();format(h)};
+    toolbar.append(button);
+  }
+  field.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==='KeyB'){e.preventDefault();format(false)}
+  });
+  field.addEventListener('paste',e=>{
+    const html=e.clipboardData?.getData('text/html');
+    if(!html||e.defaultPrevented)return;
+    const value=articleClipboard(html);
+    if(!value)return;
+    const a=field.selectionStart,b=field.selectionEnd;
+    const block=/<(?:table|h[1-6])\b/i.test(html);
+    e.preventDefault();
+    replace((block&&a&&field.value[a-1]!=='\n'?'\n':'')+value+(block&&field.value[b]&&field.value[b]!=='\n'?'\n':''),a,b);
+  });
+}
 function mountBodyTools(field){
   if(!field)return;
   const names={Photo:'फोटो',Graphic:'ग्राफिक्स',YouTube:'YouTube',Source:'सोर्स लिंक'};
   const toolbar=document.createElement('span');
   toolbar.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;min-width:0';
   const hint=document.createElement('small');
-  hint.textContent='जहाँ मीडिया चाहिए, वहाँ कर्सर रखें। बदलाव के लिए मीडिया की लाइन पर क्लिक करें।';
+  hint.textContent='Excel या ChatGPT की टेबल पेस्ट करें। शब्द चुनकर Ctrl+B दबाएँ या लाइन पर H2 लगाएँ। प्रीव्यू देखें। जहाँ मीडिया चाहिए, वहाँ कर्सर रखें। बदलाव के लिए मीडिया की लाइन पर क्लिक करें।';
   hint.style.cssText='display:block;font-size:12px;color:#52617c;line-height:1.5;font-weight:500';
   field.before(toolbar);
   field.after(hint);
@@ -3773,6 +3843,7 @@ function mountBodyTools(field){
     b.onclick=e=>{e.preventDefault();open(kind)};
     toolbar.append(b);
   }
+  setupTextTools(field,toolbar);
   function open(kind,range){
     const old=range?.item;
     const start=range?.start??selected()?.end??field.selectionStart;
