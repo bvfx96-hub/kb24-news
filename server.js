@@ -2129,6 +2129,12 @@ function isFlagStillFresh(doc) {
   return Date.now() - timestamp < FLAG_FRESH_WINDOW_MS;
 }
 
+// Keep legacy MongoDB uploads on the public Hostinger-backed image route.
+function publicUploadUrl(value) {
+  if (typeof value !== "string") return value;
+  return value.replace(/^https:\/\/kj24-news\.onrender\.com(\/api\/uploads\/[a-f0-9]{24})(?=[?#]|$)/i, "https://www.commentbaaz.com$1");
+}
+
 function serializeNews(doc) {
   if (!doc) {
     return null;
@@ -2157,10 +2163,10 @@ function serializeNews(doc) {
     district: district?.label || (doc.city==="chhattisgarh"?"Chhattisgarh":doc.city||""),
     districtSlug: district?.slug || normalizeText(doc.city || ""),
     districtPage: district ? districtRoutePath(district.slug) : "",
-    image: doc.image,
-    sourceImage: doc.sourceImage,
-    optimizedThumbnail: doc.optimizedThumbnail,
-    aiThumbnail: doc.aiThumbnail,
+    image: publicUploadUrl(doc.image),
+    sourceImage: publicUploadUrl(doc.sourceImage),
+    optimizedThumbnail: publicUploadUrl(doc.optimizedThumbnail),
+    aiThumbnail: publicUploadUrl(doc.aiThumbnail),
     thumbnailHash: doc.thumbnailHash,
     thumbnailStatus: doc.thumbnailStatus,
     slug: doc.slug,
