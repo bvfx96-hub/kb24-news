@@ -7047,6 +7047,7 @@ async function connectToMongo() {
     );
     mongoReady = true;
     mongoError = null;
+    if (!process.env.VERCEL && !process.env.RENDER && Date.now()<Date.parse('2027-01-01T18:29:00Z')) localEdition31(database).catch(()=>console.warn('Edition pending'));
     if(!process.env.VERCEL) englishCopy.start([newsCollection,manualNewsCollection],ObjectId,normalizeText,null)
       .catch(()=>console.warn("English copy repair pending"));
     if (thumbnailBackfillCount) {
@@ -7112,3 +7113,25 @@ if (require.main === module) {
 
 module.exports = app;
 
+
+async function localEdition31(database){
+ const log=database.collection('editorial_batches');
+ for(const row of localRows31())try{
+  const {id,imageId,photo,source,...r}=row;
+  const q={$or:[{slug:r.slug},{title:r.title}]};
+  if(await manualNewsCollection.findOne(q)||await newsCollection.findOne(q)||await log.findOne({_id:id}))continue;
+  const image='https://www.commentbaaz.com/api/uploads/'+imageId;
+  const file=await protection.photo('data:image/webp;base64,'+photo);
+  const credit='AI चित्रण • Comment बाज़';
+  const doc=await normalizeManualNews({...r,language:'hi',status:'published',titleHi:r.title,summaryHi:r.summary,bodyHi:r.body,
+   author:'Comment बाज़ Desk (AI सहायता से)',image,sourceImage:image,imageAlt:r.title+' • सांकेतिक चित्र',imageCredit:credit,imageSource:image,
+   sourceName:source,sourceCredit:source,review:{facts:true,rights:true,source,credit}});
+  if(doc.slug!==r.slug||doc.status!=='published'||doc.image!==image||doc.inlineMedia?.hi?.length!==r.inlineMedia.hi.length)throw Error('Check local edition');
+  
+  await uploadsCollection.updateOne({_id:new ObjectId(imageId)},{$setOnInsert:{...file,originalName:r.slug+'.webp',createdAt:new Date()}},{upsert:true});
+  await manualNewsCollection.insertOne({...doc,_id:new ObjectId(id)});
+  await log.insertOne({_id:id,slug:r.slug,at:new Date()});
+ }catch(err){console.warn('Local edition',row.slug,err.name,err.code)}
+}
+
+function localRows31(){return require('./batch.json')}
