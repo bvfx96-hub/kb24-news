@@ -7096,6 +7096,18 @@ async function connectToMongo() {
     settingsCollection = database.collection(SETTINGS_COLLECTION);
     uploadsCollection = database.collection(UPLOADS_COLLECTION);
     if (process.env.VERCEL) { mongoReady=true; mongoError=null; return; }
+    for (const item of [{"_id":"6b2ed5ad99da9e61448aa41e","updatedAt":"2026-12-25T20:54:50.748Z","articleUrl":"/category/entertainment/shaaharukh-khaan-kee-philm-king-par-machaa-bavaal-sanaatan-senaa-kaa-thietar-mol-men-virod","publishedAt":"2026-12-25T20:54:50.748Z"},{"_id":"6b2bc36df446dda4d8fe3908","updatedAt":"2026-12-23T15:18:42.091Z","articleUrl":"/category/politics/bhilaaee-durg-men-nikaay-chunaav-kaa-matadaan-jaamul-men-sabase-jyaadaa-utsaah","publishedAt":"2026-12-23T12:49:49.304Z"},{"_id":"6b23f221ed3489562435507e","updatedAt":"2026-12-30T08:27:23.657Z","articleUrl":"/category/weather/thnd-men-raahat-ke-snket-agale-48-ghnton-men-raat-kaa-taapamaan-badhane-kaa-anumaan","publishedAt":"2026-12-18T04:21:28.080Z"}]) {
+      try {
+        const _id = new ObjectId(item._id);
+        const col = (await manualNewsCollection.findOne({_id})) ? manualNewsCollection : newsCollection;
+        const prev = await col.findOne({_id, status:"published"});
+        if (!prev || articlePath(prev)!==item.articleUrl || +new Date(prev.updatedAt)!==+new Date(item.updatedAt) || +new Date(prev.publishedAt)!==+new Date(item.publishedAt)) continue;
+        const archive=database.collection("editorial_retired_20270102");
+        const saved=await archive.updateOne({_id},{$setOnInsert:{prior:prev,collection:col.collectionName,at:new Date()}},{upsert:true});
+        if(saved.acknowledged && saved.upsertedCount===1)
+          await col.deleteOne({_id,status:"published",title:prev.title,slug:prev.slug,updatedAt:prev.updatedAt});
+      } catch(error) { console.warn("Retirement skipped",item._id,error.name); }
+    }
     await newsCollection.updateMany({ status: "review" }, { $set: { status: "pending", publishedAt: null } });
     await feedback.createIndex({kind:1,key:1,approved:1,at:-1});
     await newsCollection.createIndex({status:1,scheduledAt:1});
