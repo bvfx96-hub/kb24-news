@@ -7096,7 +7096,7 @@ async function connectToMongo() {
     settingsCollection = database.collection(SETTINGS_COLLECTION);
     uploadsCollection = database.collection(UPLOADS_COLLECTION);
     if (process.env.VERCEL) { mongoReady=true; mongoError=null; return; }
-    await correctJanuaryArchive(database,januaryCopy());
+    await correctJanuaryArchive(database,januaryCopy().filter(r=>r.i===76));
     await newsCollection.updateMany({ status: "review" }, { $set: { status: "pending", publishedAt: null } });
     await feedback.createIndex({kind:1,key:1,approved:1,at:-1});
     await newsCollection.createIndex({status:1,scheduledAt:1});
@@ -7211,7 +7211,7 @@ async function correctJanuaryArchive(database,rows) {
   const patch={title,summary,body,titleHi:title,bodyHi:body,summaryHi:summary,titleEn:titleEn.replaceAll('’',"'"),summaryEn,bodyEn,
    ...buildSeoFields({title,summary,slug:old.publicSlug,category:prev.category,city:prev.city}),
    translationStatus:'complete',translationError:'',sourceName:r.links[0][0],sourceCredit:r.links.map(x=>x[0]).join(', '),
-   sourceTitle:'',sourceUrl:'',imageAlt:title,inlineMedia:articleMedia.validate({hi:hi.items,en:en.items}),updatedAt:new Date()};
+   sourceTitle:'',imageAlt:title,inlineMedia:articleMedia.validate({hi:hi.items,en:en.items}),updatedAt:new Date()};
   if(patch.slug!==old.slug && await manualNewsCollection.findOne({slug:patch.slug,_id:{$ne:_id}}))continue;
   let file;
   if(r.photo){
@@ -7224,7 +7224,7 @@ async function correctJanuaryArchive(database,rows) {
   if(articlePath(doc)!==old.articleUrl)throw Error('Article URL changed');
   await archive.updateOne({_id},{$setOnInsert:{prior:prev,at:new Date()}},{upsert:true});
   if(file)await uploadsCollection.updateOne({_id:new ObjectId(r.imageId)},{$setOnInsert:{...file,originalName:'editorial-'+r.i+'.webp',createdAt:new Date()}},{upsert:true});
-  await collection.updateOne({_id,status:'published',slug:old.slug,title:prev.title,updatedAt:prev.updatedAt},{$set:patch});
+  await collection.updateOne({_id,status:'published',slug:old.slug,title:prev.title,updatedAt:prev.updatedAt},{$set:patch,$unset:{sourceUrl:""}});
  }catch(e){console.warn('January revision',r.i,e.name,e.message?.slice(0,120))}
 }
 
