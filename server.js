@@ -186,6 +186,22 @@ function districtDefinitionFromValue(value = "") {
   )) || null;
 }
 
+// A city has one landing page. Article paths under /category/... stay unchanged.
+function districtForSection(slug) {
+  const place = taxonomy.placeKey(slug);
+  return place && CITY_DEFINITIONS.find(d => taxonomy.placeKey(d.slug) === place);
+}
+function sitemapSections(recent) {
+  const visible = ({slug}) => {
+    const {mode,articles} = taxonomy.section(recent,slug);
+    return (mode === 'exact' || mode === 'related') && articles.length > 0;
+  };
+  return [
+    ...CATEGORY_DEFINITIONS.filter(c => !districtForSection(c.slug) && visible(c)).map(c=>'category/'+c.slug),
+    ...CITY_DEFINITIONS.filter(visible).map(d=>'district/'+d.slug)
+  ];
+}
+
 function districtRoutePath(value = "") {
   const district = districtDefinitionFromValue(value);
   return district ? `/district/${district.slug}` : "";
@@ -388,6 +404,12 @@ app.use((req, res, next) => {
 // A Vercel reader can use the existing Render feed without database credentials.
 // Forward only published content, never requests, credentials or administrative writes.
 const remoteReader = Boolean(process.env.VERCEL && !process.env.MONGODB_URI);
+app.get('/category/:slug', (req,res,next)=>{
+  const district = districtForSection(req.params.slug);
+  if (!district) return next();
+  const query = req.originalUrl.indexOf('?');
+  return res.redirect(301,'/district/'+district.slug+(query<0?'':req.originalUrl.slice(query)));
+});
 // Keep the mobile chronological feed independent of the featured feed, including during outages.
 const feedCaches = { recent: {}, featured: {} };
 async function renderFeed(recent = false){
@@ -4967,16 +4989,16 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
   const imageCredit = articleImageCredit(news, articleBanner, language);
   const tagChips = tags.map((tag) => `<span>${escapeHTML(tag)}</span>`).join("");
   const relatedCards = related.map((item) => `
-    <a class="article-related-card" href="${escapeHTML(articleUrl(item, req))}?lang=${language}">
+    <a class="article-related-card" href="${escapeHTML(editionUrl(articleUrl(item, req),req))}">
       <span>${escapeHTML(item.categoryBadge || item.category || "NEWS")}</span>
       <strong>${escapeHTML(localizedValue(item, "title", language))}</strong>
     </a>
   `).join("");
   const prevLink = adjacent.previous
-    ? `<a href="${escapeHTML(articleUrl(adjacent.previous, req))}?lang=${language}"><span>${language === "hi" ? "\u092a\u093f\u091b\u0932\u0940 \u0916\u092c\u0930" : "Previous story"}</span><strong>${escapeHTML(localizedValue(adjacent.previous, "title", language))}</strong></a>`
+    ? `<a href="${escapeHTML(editionUrl(articleUrl(adjacent.previous, req),req))}"><span>${language === "hi" ? "\u092a\u093f\u091b\u0932\u0940 \u0916\u092c\u0930" : "Previous story"}</span><strong>${escapeHTML(localizedValue(adjacent.previous, "title", language))}</strong></a>`
     : "";
   const nextLink = adjacent.next
-    ? `<a href="${escapeHTML(articleUrl(adjacent.next, req))}?lang=${language}"><span>${language === "hi" ? "\u0905\u0917\u0932\u0940 \u0916\u092c\u0930" : "Next story"}</span><strong>${escapeHTML(localizedValue(adjacent.next, "title", language))}</strong></a>`
+    ? `<a href="${escapeHTML(editionUrl(articleUrl(adjacent.next, req),req))}"><span>${language === "hi" ? "\u0905\u0917\u0932\u0940 \u0916\u092c\u0930" : "Next story"}</span><strong>${escapeHTML(localizedValue(adjacent.next, "title", language))}</strong></a>`
     : "";
   const bodyText = stripBodyImages(article.body || article.summary);
   const paragraphItems = articleMedia.split(bodyText,news.inlineMedia?.[language])
@@ -5051,7 +5073,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     </a>
     ${portalHeaderNav(language, activeDistrictSlug)}
     <div class="portal-language-switch" aria-label="Article language">
-      <a class="${language === "hi" ? "active" : ""}" href="${escapeHTML(url)}?lang=hi">हिंदी</a>
+      <a class="${language === "hi" ? "active" : ""}" href="${escapeHTML(url)}">हिंदी</a>
       <a class="${language === "en" ? "active" : ""}" href="${escapeHTML(url)}?lang=en">English</a>
     </div>
   </header>
@@ -5060,7 +5082,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
     <article class="article-main">
       <a class="portal-back" href="${escapeHTML(categoryUrl)}">${escapeHTML(labels.home)} / ${escapeHTML(news.category || labels.news)}</a>
       <span class="tag">${escapeHTML(categoryLabel)}</span>
-      ${language === "en" && (!article.body || article.title==="English translation pending") ? `<p>English edition unavailable. <a href="?lang=hi">Read the Hindi original</a></p>` : ""}
+      ${language === "en" && (!article.body || article.title==="English translation pending") ? `<p>English edition unavailable. <a href="${escapeHTML(url)}">Read the Hindi original</a></p>` : ""}
       <h1 style="font-weight:800;line-height:1.38">${escapeHTML(article.title)}</h1>
       <p class="article-summary">${escapeHTML(article.summary)}</p>
       <figure class="article-hero-figure">
@@ -5117,7 +5139,7 @@ function renderSearchPage(results, query, req) {
 
     return `
     <article class="search-result-card">
-      <a href="${escapeHTML(articleUrl(rawItem, req))}?lang=${language}">
+      <a href="${escapeHTML(editionUrl(articleUrl(rawItem, req),req))}">
         <img src="${escapeHTML(displayPhoto(item.image,480) || DEFAULT_NEWS_IMAGE)}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async">
         <div>
           <span>${escapeHTML(item.categoryBadge || item.category || "NEWS")}</span>
@@ -5230,7 +5252,7 @@ function renderCategoryLandingPage(route, articles, settings, req) {
             ${districtLabel ? `<span>${escapeHTML(districtLabel)}</span>` : ""}
             <time>${escapeHTML(publishedAt)}</time>
           </div>
-          <a class="read-btn" href="${escapeHTML(articleUrl(rawItem, req))}?lang=${escapeHTML(language)}">${ui.readMore}</a>
+          <a class="read-btn" href="${escapeHTML(editionUrl(articleUrl(rawItem, req),req))}">${ui.readMore}</a>
         </div>
       </article>`;
   }).join("");
@@ -6345,7 +6367,7 @@ app.get(["/feed.xml", "/rss.xml"], publishedFeedAccess, async (req, res, next) =
 });
 
 // Do not load full article bodies or embedded thumbnails when generating XML.
-const sitemapFields = {projection:{slug:1,title:1,titleHi:1,titleEn:1,category:1,categorySlug:1,city:1,language:1,publishedAt:1,createdAt:1,updatedAt:1}};
+const sitemapFields = {projection:{status:1,summary:1,summaryHi:1,summaryEn:1,breaking:1,districtSlug:1,district:1,slug:1,title:1,titleHi:1,titleEn:1,category:1,categorySlug:1,city:1,language:1,publishedAt:1,createdAt:1,updatedAt:1}};
 app.get("/news-sitemap.xml", publishedFeedAccess, async (req, res, next) => {
   try {
     const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
@@ -6391,14 +6413,14 @@ app.get("/sitemap.xml", publishedFeedAccess, async (req, res, next) => {
   try {
     const staticPages = [
       "", "about", "contact", "editorial-policy", "fact-check-policy", "correction-policy", "web-stories", "transparency", "authors/comment-baaj", "privacy-policy", "cookie-policy", "terms-and-conditions", "disclaimer", "advertise",
-      ...CATEGORY_DEFINITIONS.map((category) => categoryRoutePath(category).replace(/^\/+/, "")),
-      ...CITY_DEFINITIONS.map((district) => districtRoutePath(district.slug).replace(/^\/+/, ""))
+
     ];
     const [manualNews, aiNews] = await Promise.all([
       manualNewsCollection.find({ status: "published" },sitemapFields).sort({ publishedAt: -1, createdAt: -1 }).limit(1000).toArray(),
       newsCollection.find({ status: "published" },sitemapFields).sort({ publishedAt: -1, createdAt: -1 }).limit(5000).toArray()
     ]);
     const news = [...manualNews, ...aiNews].sort((a,b)=>newsTimestamp(b)-newsTimestamp(a)).slice(0, 5000);
+    staticPages.push(...sitemapSections(news.slice(0,60)));
     const urls = [
       ...[...new Set(staticPages)].map(page=>({loc: `${publicBaseUrl(req)}/${page}`})),
       ...news.flatMap((item) => [
