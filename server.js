@@ -404,6 +404,20 @@ app.use((req, res, next) => {
 // A Vercel reader can use the existing Render feed without database credentials.
 // Forward only published content, never requests, credentials or administrative writes.
 const remoteReader = Boolean(process.env.VERCEL && !process.env.MONGODB_URI);
+// Published stories whose slugs changed during editorial corrections.
+const movedStoryPaths = new Map([
+  ["/category/dhamtari/panic-after-leopard-attack-in-dhamtari-father-saves-7-year-old-child-kb6b23a4cf0b7cac507420ed4e", "/category/dhamtari/father-intervenes-during-leopard-attack-in-dhamtari-kb6b23a4cf0b7cac507420ed4e"],
+  ["/web-stories/panic-after-leopard-attack-in-dhamtari-father-saves-7-year-old-child-kb6b23a4cf0b7cac507420ed4e", "/web-stories/father-intervenes-during-leopard-attack-in-dhamtari-kb6b23a4cf0b7cac507420ed4e"],
+  ["/web-stories/assembly-vandalism-case-police-carry-out-simultaneous-action-across-several-districts-more-kb6b23c7e31f6685bb2f96903b", "/web-stories/raipur-investigation-extended-to-nine-districts-by-december-17-kb6b23c7e31f6685bb2f96903b"]
+]);
+app.get([...movedStoryPaths.keys()], (req,res,next)=>{
+  const target = movedStoryPaths.get(req.path);
+  if (!target) return next();
+  const lang = requestedLanguage(req);
+  const suffix = lang === "en" || target.startsWith("/web-stories/") ? "?lang=" + lang : "";
+  return res.redirect(301, target + suffix);
+});
+
 app.get('/category/:slug', (req,res,next)=>{
   const district = districtForSection(req.params.slug);
   if (!district) return next();
@@ -5107,6 +5121,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
         <button type="button" class="share-copy-link" data-copy-link="${escapeHTML(rawShareUrl)}">${language === "hi" ? "लिंक कॉपी करें" : "Copy link"}</button>
       </div>
       <div class="article-body">${paragraphs}</div>
+      <p><a href="/web-stories/${escapeHTML(editions.publicSlug(news))}?lang=${language}">${language === "en" ? "View Web Story" : "वेब स्टोरी देखें"}</a></p>
       ${/^https?:\/\//i.test(news.sourceUrl||"") ? `<p><a href="${escapeHTML(news.sourceUrl)}" rel="noopener" target="_blank">${language==="en"?"Read the original source":"मूल स्रोत पढ़ें"}</a></p>` : ""}
       ${news.automated?`<p><a href="/transparency">${language==="en"?"AI assisted in preparing this story.":"इस खबर को तैयार करने में AI की मदद ली गई है।"}</a></p>`:""}
       <section id="cb-feedback" data-key="${escapeHTML(String(news._id))}" data-source="${news.automated ? "ai" : "manual"}">
