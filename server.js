@@ -5444,9 +5444,9 @@ function storyArt(req,res){
    report:'M12 8h40l16 16v48H12z M50 8v18h18M24 38h32M24 50h32M24 62h16',
    quote:'M10 55V30l20-14v10L20 36h10v19zM46 55V30l20-14v10L56 36h10v19z'
   };
-  const m=/^([a-z]+)-([1-4])\.svg$/.exec(req.params.file);
+  const m=/^([a-z]+)-([0-4])\.svg$/.exec(req.params.file);
   if(!m||!Object.hasOwn(icons,m[1]))return res.sendStatus(404);
-  const i=Number(m[2]),[base,accent]=[[],["102951","ffc94d"],["083e42","81f0ce"],["45235a","ffc79b"],["48202c","ffd577"]][i];
+  const i=Number(m[2]),[base,accent]=[["071f43","ffc835"],["102951","ffc94d"],["083e42","81f0ce"],["45235a","ffc79b"],["48202c","ffd577"]][i];
   res.set("Cache-Control","public,max-age=86400").type("image/svg+xml").send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280" width="720" height="1280"><rect width="720" height="1280" fill="#${base}"/><g stroke="#${accent}" fill="none"><g opacity=".14" stroke-width="3">${Array.from({length:12},(_,k)=>`<circle cx="${i%2?120:600}" cy="290" r="${155+k*28}"/>`).join("")}</g><circle cx="360" cy="307" r="138" fill="#${base}" stroke-width="3"/><path d="${icons[m[1]]}" transform="translate(284 231) scale(1.9)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`);
 }
 function districtDesk(route,language){
@@ -5486,10 +5486,11 @@ function renderWebStory(news, req) {
   const storyNews = localizedNews(news, language);
   const storyUrl = `${publicBaseUrl(req)}/web-stories/${editions.publicSlug(news)}?lang=${language}`;
   const frames = storySlides(storyNews,language);
+  const cover = !news.image||/^data:/i.test(news.image) ? publicBaseUrl(req)+"/story-art/"+(news.categorySlug==="weather"?"sky":"report")+"-0.svg" : news.image;
   const slides = frames.map((slide, index) => `
     <amp-story-page id="page-${index + 1}">
       <amp-story-grid-layer template="fill">
-        <amp-img src="${escapeHTML(index?"/story-art/"+slide.icon+"-"+index+".svg":displayPhoto(news.image,960) || DEFAULT_NEWS_IMAGE)}" width="720" height="1280" layout="responsive" alt="${index?"":escapeHTML(storyNews.title)}"></amp-img>
+        <amp-img src="${escapeHTML(index?"/story-art/"+slide.icon+"-"+index+".svg":displayPhoto(cover,960))}" width="720" height="1280" layout="responsive" alt="${index?"":escapeHTML(storyNews.title)}"></amp-img>
       </amp-story-grid-layer>
       <amp-story-grid-layer template="vertical" class="story-layer ${index?"detail":"cover"}">
         <span>${escapeHTML(news.categoryBadge || news.category || "NEWS")} · ${index+1}/${frames.length}</span>
@@ -5524,7 +5525,7 @@ function renderWebStory(news, req) {
   </style>
 </head>
 <body>
-  <amp-story standalone title="${escapeHTML(storyNews.title)}" publisher="Comment बाज़" publisher-logo-src="${publicBaseUrl(req)}/assets/Comment_Baaz_Premium.svg" poster-portrait-src="${escapeHTML(news.image || DEFAULT_NEWS_IMAGE)}">
+  <amp-story standalone title="${escapeHTML(storyNews.title)}" publisher="Comment बाज़" publisher-logo-src="${publicBaseUrl(req)}/assets/Comment_Baaz_Premium.svg" poster-portrait-src="${escapeHTML(cover)}">
     ${slides}
     <amp-story-bookend src="${publicBaseUrl(req)}/api/web-story-bookend/${news.slug}" layout="nodisplay"></amp-story-bookend>
   </amp-story>
@@ -7185,23 +7186,6 @@ async function connectToMongo() {
     settingsCollection = database.collection(SETTINGS_COLLECTION);
     uploadsCollection = database.collection(UPLOADS_COLLECTION);
     if (process.env.VERCEL) { mongoReady=true; mongoError=null; return; }
-    try {
-      const _id=new ObjectId("6b2cd2c599da9e61448aa415");
-      const col=await manualNewsCollection.findOne({_id})?manualNewsCollection:newsCollection;
-      const prev=await col.findOne({_id,status:'published'});
-      if(prev&&!prev.bodyEn&&+new Date(prev.updatedAt)===Date.parse("2026-12-31T20:13:12.885Z")){
-        const patch={
-          titleEn:"MC Stan posts a Bigg Boss trophy photo, Shehbaz Badesha responds with a sketch",
-          summaryEn:"A social media photo sparked speculation about a remark by Salman Khan at the Bigg Boss 20 finale. MC Stan did not explain his reason for posting it.",
-          bodyEn:"MC Stan shared an Instagram Story showing his Bigg Boss 16 trophy in a toilet. He did not publicly explain why he posted the picture.\n\nDuring the Bigg Boss 20 finale, Salman Khan had jokingly compared winner Yung DSA with Stan while praising the rapper. The two laughed during the exchange.\n\nSome viewers linked the photo to the joke. The timing alone does not establish a connection.\n\nFormer contestant Shehbaz Badesha responded with a drawing of the trophy in a toilet. In another video, he framed the sketch and expressed his gratitude to the show.\n\nStan won Bigg Boss 16 in February 2023, ahead of Shiv Thakare and Priyanka Chahar Choudhary.",
-          translationStatus:"complete",translationError:"",updatedAt:new Date()
-        };
-        if(editions.publicSlug({...prev,...patch})===editions.publicSlug(prev)){
-          const saved=await database.collection("translation_backup_20270102").updateOne({_id},{$setOnInsert:{prior:prev}},{upsert:true});
-          if(saved.acknowledged)await col.updateOne({_id,status:"published",updatedAt:prev.updatedAt},{$set:patch});
-        }
-      }
-    }catch(err){console.warn("Translation skipped",err.name)}
     await newsCollection.updateMany({ status: "review" }, { $set: { status: "pending", publishedAt: null } });
     await feedback.createIndex({kind:1,key:1,approved:1,at:-1});
     await newsCollection.createIndex({status:1,scheduledAt:1});
