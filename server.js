@@ -249,6 +249,7 @@ const client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
 app.set("trust proxy", true);
 app.disable("x-powered-by");
 app.use(compression());
+app.get("/story-art/:file",storyArt);
 const protection=require("./protection.cjs");
 app.use((req,res,next)=>{
   res.set("Content-Security-Policy","script-src 'self' 'unsafe-inline' https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.googleadservices.com https://*.googletagmanager.com https://*.google-analytics.com https://*.gstatic.com https://*.adtrafficquality.google https://cdn.ampproject.org https://www.youtube.com; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https://wa.me https://api.whatsapp.com; upgrade-insecure-requests");
@@ -5155,6 +5156,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
         <button type="button" class="share-copy-link" data-copy-link="${escapeHTML(rawShareUrl)}">${language === "hi" ? "लिंक कॉपी करें" : "Copy link"}</button>
       </div>
       <div class="article-body">${paragraphs}</div>
+      ${readerContext(news,language)}
       <p><a href="/web-stories/${escapeHTML(editions.publicSlug(news))}?lang=${language}">${language === "en" ? "View Web Story" : "वेब स्टोरी देखें"}</a></p>
       ${/^https?:\/\//i.test(news.sourceUrl||"") ? `<p><a href="${escapeHTML(news.sourceUrl)}" rel="noopener" target="_blank">${language==="en"?"Read the original source":"मूल स्रोत पढ़ें"}</a></p>` : ""}
       ${news.automated?`<p><a href="/transparency">${language==="en"?"AI assisted in preparing this story.":"इस खबर को तैयार करने में AI की मदद ली गई है।"}</a></p>`:""}
@@ -5282,7 +5284,8 @@ function renderCategoryLandingPage(route, articles, settings, req) {
   };
   const title = `${routeTitle} | Comment बाज़`;
   const canonical = `${publicBaseUrl(req)}${route.path}`;
-  const cards = articles.map((rawItem,index) => {
+  const districtBlank=route.mode==="latest"&&route.path.startsWith("/district/");
+  const cards = (route.mode==="latest"?[]:articles).map((rawItem,index) => {
     const item = localizedNews(rawItem, language);
     const districtLabel = articleDistrictLabel(rawItem);
     const publishedAt = formatArticleDate(rawItem.publishedAt || rawItem.createdAt, language);
@@ -5374,8 +5377,8 @@ function renderCategoryLandingPage(route, articles, settings, req) {
         <div class="section-title"><span></span><h1 style="font:inherit;font-weight:800;margin:0">${escapeHTML(routeTitle)}</h1></div>
         <p class="article-summary">${escapeHTML(routeDescription)}</p>
         ${mainWidget}
-        ${heading ? "<h2>"+heading+"</h2>" : ""}
-        <div class="news-grid latest-grid">${cards || `<p>${ui.empty} <a href="${language==='en'?'/?lang=en':'/'}">${language==='en'?'Read the latest news':'ताज़ा खबरें पढ़ें'} →</a></p>`}</div>
+        ${districtBlank?districtDesk(route,language):route.mode==="latest"?(language==="en"?"No current report in this section.":"फिलहाल इस सेक्शन में कोई नई खबर नहीं है।"):heading ? "<h2>"+heading+"</h2>" : ""}
+        <div class="news-grid latest-grid">${districtBlank?"":cards || `<p>${ui.empty} <a href="${language==='en'?'/?lang=en':'/'}">${language==='en'?'Read the latest news':'ताज़ा खबरें पढ़ें'} →</a></p>`}</div>
       </div>
       ${videos||slots.sidebar?.trim()?`<aside class="portal-sidebar">
         ${slots.sidebar?.trim() ? `<div class="portal-side-ad article-sidebar-ad adsense-ready">${slots.sidebar}</div>` : ""}
@@ -5388,27 +5391,110 @@ function renderCategoryLandingPage(route, articles, settings, req) {
 </html>`;
 }
 
-function storySlides(news) {
-  const paragraphs = normalizeText(news.body || news.summary).split(/\n{2,}/).filter(Boolean);
-  return [
-    { title: news.title, text: news.summary || news.title },
-    ...paragraphs.slice(0, 4).map((paragraph, index) => ({ title: index ? "Update" : news.category || "News", text: paragraph }))
-  ].slice(0, 5);
+function storySlides(news,language="hi") {
+  const en=language==="en";
+  const clean=s=>String(s||"").replace(/\[\[CB:[^\n]*?\]\]/g,"").replace(/\*\*|^#{1,5}\s*/g,"").replace(/\s+/g," ").trim();
+  const pieces=[];
+  let heading="",columns=[];
+  for(const raw of String(news.body||news.summary||"").split(/\n+/)){
+    const line=clean(raw);
+    if(!line||/^\|?[\s:|-]+$/.test(line)||/^https?:/.test(line))continue;
+    if(/^#/.test(raw)){heading=line;columns=[];continue;}
+    if(line.includes("|")){
+      const cells=line.replace(/^\||\|$/g,"").split("|").map(clean);
+      if(!columns.length){columns=cells;continue;}
+      if(cells.length>1)pieces.push({table:true,heading:cells[0],text:cells.slice(1).map((v,i)=>[columns[i+1],v].filter(Boolean).join(" — ")).join(" • ")});
+      continue;
+    }
+    columns=[];
+    for(const text of line.split(/(?<=[।!?])\s+|(?<=[a-z0-9]{2}\.)\s+(?=[A-Z])/u)){
+      if(text.length>=22&&text.length<=223&&text!==news.title&&!pieces.some(x=>x.text===text))pieces.push({heading,text});
+    }
+    heading="";
+  }
+  const rows=pieces.filter(x=>x.table);
+  const selected=rows.length>=2&&rows.length<=3?[...pieces.filter(x=>!x.table).slice(0,4-rows.length),...rows]:pieces.filter(x=>!x.table||rows.length===1).slice(0,4);
+  if(selected.length<2)selected.splice(0,selected.length,...pieces.slice(0,4));
+  const correction=pieces.find(p=>/^(सुधार|Correction)\s*[•:]/i.test(p.text));
+  if(correction&&!selected.includes(correction))selected[Math.max(0,selected.length-1)]=correction;
+  const types=[
+    [/जनवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b/i,"date","तारीख","Date"],
+    [/₹|रुपये|करोड़|लाख|rupees|crore|lakh/i,"cash","रकम और आँकड़े","Figures"],
+    [/मौसम|बारिश|ठंड|तापमान|rain|temperature|weather/i,"sky","मौसम","Weather"],
+    [/अस्पताल|स्वास्थ्य|डॉक्टर|health|hospital|doctor/i,"health","स्वास्थ्य","Health"],
+    [/[0-9०-९]/,"stats","आँकड़े","Numbers"],
+    [/पुलिस|जाँच|जांच|police|investigation/i,"search","जाँच","Investigation"],
+    [/जिला|शहर|गांव|गाँव|district|village|city/i,"map","इलाका","Location"]
+  ];
+  const labels=en?["Key point","Details","Context","More to know"]:["मुख्य बात","विस्तार","संदर्भ","खास बात"];
+  return [{title:news.title,text:""},...selected.map(({heading,text},i)=>{
+    const type=/^(सुधार|Correction)/i.test(text)?[null,"report","सुधार","Correction"]:types.find(t=>t[0].test(text));
+    return {title:heading&&heading.length<=44?heading:type?type[en?3:2]:labels[i],text,icon:type?.[1]||["report","quote","map","report"][i]};
+  })];
 }
-
+function storyArt(req,res){
+  const icons={
+   date:'M8 14h64v56H8z M8 30h64 M22 6v16 M58 6v16 M23 45h4m11 0h4m11 0h4M23 57h4m11 0h4',
+   cash:'M16 12h48M16 27h48M20 12h10a15 15 0 0 1 0 30H18l32 28',
+   sky:'M20 54a13 13 0 0 1-1-26 18 18 0 0 1 36 4 11 11 0 0 1 3 22z M27 64l-4 7m19-7-4 7m19-7-4 7',
+   health:'M29 8h22v21h21v22H51v21H29V51H8V29h21z',
+   stats:'M9 69h62M14 56V38h11v18M35 56V12h11v44M56 56V25h11v31',
+   map:'M40 73S14 48 14 31a26 26 0 0 1 52 0c0 17-26 42-26 42z M50 31a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+   search:'M55 32a23 23 0 1 1-46 0 23 23 0 1 1 46 0 M49 49l22 22',
+   report:'M12 8h40l16 16v48H12z M50 8v18h18M24 38h32M24 50h32M24 62h16',
+   quote:'M10 55V30l20-14v10L20 36h10v19zM46 55V30l20-14v10L56 36h10v19z'
+  };
+  const m=/^([a-z]+)-([1-4])\.svg$/.exec(req.params.file);
+  if(!m||!Object.hasOwn(icons,m[1]))return res.sendStatus(404);
+  const i=Number(m[2]),[base,accent]=[[],["102951","ffc94d"],["083e42","81f0ce"],["45235a","ffc79b"],["48202c","ffd577"]][i];
+  res.set("Cache-Control","public,max-age=86400").type("image/svg+xml").send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280" width="720" height="1280"><rect width="720" height="1280" fill="#${base}"/><g stroke="#${accent}" fill="none"><g opacity=".14" stroke-width="3">${Array.from({length:12},(_,k)=>`<circle cx="${i%2?120:600}" cy="290" r="${155+k*28}"/>`).join("")}</g><circle cx="360" cy="307" r="138" fill="#${base}" stroke-width="3"/><path d="${icons[m[1]]}" transform="translate(284 231) scale(1.9)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`);
+}
+function districtDesk(route,language){
+  const slug=route.path.split("/").pop(),en=language==="en";
+  const hosts={
+    "baloda-bazar-bhatapara":"balodabazar",bemetara:"bemetara",bijapur:"bijapur",gariaband:"gariaband",
+    "gaurela-pendra-marwahi":"gaurela-pendra-marwahi.cg",kanker:"kanker",kondagaon:"kondagaon",korba:"korba",
+    mahasamund:"mahasamund","manendragarh-chirmiri-bharatpur":"manendragarh-chirmiri-bharatpur.cg",
+    "mohla-manpur-ambagarh-chowki":"mohla-manpur-ambagarhchowki.cg",mungeli:"mungeli",narayanpur:"narayanpur",
+    raigarh:"raigarh",sakti:"sakti.cg","sarangarh-bilaigarh":"sarangarh-bilaigarh.cg"
+  };
+  const host=Object.hasOwn(hosts,slug)&&hosts[slug];
+  const href=host?"https://"+host+".gov.in/":slug.startsWith("khairagarh")?"https://www.cgstate.gov.in/en/district-details/16":"https://cgstate.gov.in/";
+  const name=escapeHTML(route.title);
+  const label=host?(en?"District administration":"जिला प्रशासन"):(en?"State government":"राज्य सरकार");
+  const subject=encodeURIComponent(route.title+(en?" news tip":" की स्थानीय खबर"));
+  return `<section class="district-desk" style="padding:1rem;border-inline-start:4px solid #ffc332;line-height:1.7">
+    <h2>${name} · ${en?"Local desk":"स्थानीय डेस्क"}</h2>
+    <p>${en?"No local report is available here yet. Check the notice date and issuing department on the official portal.":"इस ज़िले की खबर फिलहाल उपलब्ध नहीं है। सरकारी सूचना के लिए पोर्टल पर आदेश की तारीख और जारी करने वाला विभाग देखें।"}</p>
+    <p><a href="${href}">${label} ↗</a></p>
+    <p>${en?"Send the locality, date and a public notice or a photo you own. Please omit private identity documents.":"खबर भेजने के लिए गाँव या वार्ड, तारीख और सार्वजनिक आदेश या अपनी खींची तस्वीर साझा करें। निजी पहचान पत्र न भेजें।"}</p>
+    <a href="mailto:cbnewsofficial24@gmail.com?subject=${subject}">${en?"Email the newsroom":"न्यूज़रूम को ईमेल करें"}</a> · <a href="/category/local-news${en?'?lang=en':''}">${en?"Local news":"स्थानीय खबरें"}</a>
+  </section>`;
+}
+function readerContext(news,language){
+  const notes={
+    "6b30b5e6c21a7f257fd246a7":["कोंटा में जीत का अंतर कैसे निकालें?","दोनों प्रत्याशियों के मतों का अंतर 1,524 − 1,512 = 12 है। नीचे के प्रत्याशी को 12 और मत मिलते तो बराबरी होती। वार्ड में जीती सीटें इस गणना का हिस्सा नहीं हैं।","How close was Konta?","The margin was 1,524 − 1,512 = 12 votes. Twelve additional votes for the runner-up would have meant a tie. Ward seats do not enter this calculation."],
+    "735039e6f59a214f9fd12e65":["215 पदों का बँटवारा","हर 100 में करीब 92 पद सिविल के हैं (197 ÷ 215)। शेष 18 में 17 विद्युत के हैं और एक पद विद्युत या यांत्रिकी के लिए है। आवेदन में शाखा चुनने से पहले G10027 के मूल विज्ञापन में योग्यता मिलाएँ।","How the 215 posts break down","About 92 in every 100 posts are civil engineering positions (197 ÷ 215). Of the remaining 18, 17 are electrical and one allows electrical or mechanical qualifications. Check eligibility in the G10027 notice."],
+    "ac9511ef6b0af77e95f6be93":["प्रति किसान औसत खरीद","30 दिसंबर तक 69,05,706 टन को 14,22,576 किसानों से भाग देने पर औसत करीब 4.85 टन यानी 48.5 क्विंटल निकलता है। यह राज्य का औसत है। किसी किसान की खरीद सीमा उसके अपने रिकॉर्ड से जाँचें।","Procurement per farmer","Dividing 6,905,706 tonnes by 1,422,576 farmers gives about 4.85 tonnes or 48.5 quintals per farmer through 30 December. The statewide average does not determine individual entitlements."],
+    "6b25a632aec8caf0d77ce1ed":["क्यूआर कोड पहचानें","वाहन की पहचान जाँचते समय अगर स्क्रीन पर भुगतान की रकम या यूपीआई पिन माँगा जाए तो रुकें। वाहन का नंबर मिलाने के लिए पैसे भेजने की ज़रूरत नहीं है।","Checking the vehicle code","Stop if a vehicle identity check opens a payment request or asks for your UPI PIN. You do not need to transfer money to compare registration numbers."]
+  };
+  const note=notes[String(news._id)],i=language==="en"?2:0;
+  return Array.isArray(note)?`<aside class="reader-context" style="border-inline-start:4px solid #ffbe24;padding:0 1rem;margin:1rem 0"><h2>${note[i]}</h2><p>${note[i+1]}</p></aside>`:"";
+}
 function renderWebStory(news, req) {
   const language = requestedLanguage(req);
   const storyNews = localizedNews(news, language);
   const storyUrl = `${publicBaseUrl(req)}/web-stories/${editions.publicSlug(news)}?lang=${language}`;
-  const slides = storySlides(storyNews).map((slide, index) => `
+  const frames = storySlides(storyNews,language);
+  const slides = frames.map((slide, index) => `
     <amp-story-page id="page-${index + 1}">
       <amp-story-grid-layer template="fill">
-        <amp-img src="${escapeHTML(displayPhoto(news.image,960) || DEFAULT_NEWS_IMAGE)}" width="720" height="1280" layout="responsive" alt="${escapeHTML(storyNews.title)}"></amp-img>
+        <amp-img src="${escapeHTML(index?"/story-art/"+slide.icon+"-"+index+".svg":displayPhoto(news.image,960) || DEFAULT_NEWS_IMAGE)}" width="720" height="1280" layout="responsive" alt="${index?"":escapeHTML(storyNews.title)}"></amp-img>
       </amp-story-grid-layer>
-      <amp-story-grid-layer template="vertical" class="story-layer">
-        <span>${escapeHTML(news.categoryBadge || news.category || "NEWS")}</span>
+      <amp-story-grid-layer template="vertical" class="story-layer ${index?"detail":"cover"}">
+        <span>${escapeHTML(news.categoryBadge || news.category || "NEWS")} · ${index+1}/${frames.length}</span>
         <h1>${escapeHTML(slide.title)}</h1>
-        <p>${escapeHTML(slide.text)}</p>
+        ${index?'<p>'+escapeHTML(slide.text)+'</p>':""}
       </amp-story-grid-layer>
     </amp-story-page>
   `).join("");
@@ -5428,10 +5514,13 @@ function renderWebStory(news, req) {
   <noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>
   <style amp-custom>
     amp-story{font-family:Arial,sans-serif;color:#fff}
-    .story-layer{align-content:end;padding:42px;background:linear-gradient(180deg,rgba(0,0,0,0.05),rgba(0,0,0,0.72))}
+    .story-layer{align-content:end;padding:8% 8% 17%;overflow-wrap:anywhere}
+    .cover{background:linear-gradient(180deg,transparent 12%,rgba(3,14,40,.94) 84%)}
+    .detail{background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.36))}
     .story-layer span{width:max-content;padding:7px 10px;border-radius:6px;background:#06205f;font-weight:800;font-size:13px}
-    .story-layer h1{font-size:34px;line-height:1.08;margin:14px 0 8px}
-    .story-layer p{font-size:18px;line-height:1.45}
+    .story-layer h1{font-size:clamp(19px,6.4vw,33px);line-height:1.33;margin:12px 0 5px}
+    .story-layer p{font-size:clamp(15px,4.7vw,22px);line-height:1.45;margin:0}
+    @media(min-aspect-ratio:3/4){.story-layer p{font-size:16px}.story-layer h1{font-size:21px}}
   </style>
 </head>
 <body>
