@@ -4913,6 +4913,12 @@ function articleImageFallbackDataUri(title = "Comment बाज़") {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+function displayPhoto(src,width) {
+  if(typeof src!=='string')return src;
+  const match=src.match(/^(?:https:\/\/(?:www\.)?commentbaaz\.com)?(\/api\/uploads\/[a-f0-9]{24})$/i);
+  return match ? (remoteReader ? KB24_API_ORIGIN : '')+match[1]+'?w='+width : src;
+}
+
 function articleImageMarkup(src, alt, className, options = {}) {
   const fallback = articleImageFallbackDataUri(alt);
   const loading = options.loading || "lazy";
@@ -5058,7 +5064,7 @@ function renderArticlePage(news, related, req, adjacent = {}, settings = {}) {
       <h1 style="font-weight:800;line-height:1.38">${escapeHTML(article.title)}</h1>
       <p class="article-summary">${escapeHTML(article.summary)}</p>
       <figure class="article-hero-figure">
-        ${articleImageMarkup(articleBanner, article.title, "article-hero-image", { loading: "eager" })}
+        ${articleImageMarkup(displayPhoto(articleBanner,960), article.title, "article-hero-image", { loading: "eager" })}
         ${sourceCreditMarkup}
       </figure>
       <div class="article-meta-grid">
@@ -5112,7 +5118,7 @@ function renderSearchPage(results, query, req) {
     return `
     <article class="search-result-card">
       <a href="${escapeHTML(articleUrl(rawItem, req))}?lang=${language}">
-        <img src="${escapeHTML(item.image || DEFAULT_NEWS_IMAGE)}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async">
+        <img src="${escapeHTML(displayPhoto(item.image,480) || DEFAULT_NEWS_IMAGE)}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async">
         <div>
           <span>${escapeHTML(item.categoryBadge || item.category || "NEWS")}</span>
           <h2>${escapeHTML(item.title)}</h2>
@@ -5326,7 +5332,7 @@ function renderWebStory(news, req) {
   const slides = storySlides(storyNews).map((slide, index) => `
     <amp-story-page id="page-${index + 1}">
       <amp-story-grid-layer template="fill">
-        <amp-img src="${escapeHTML(news.image || DEFAULT_NEWS_IMAGE)}" width="720" height="1280" layout="responsive" alt="${escapeHTML(storyNews.title)}"></amp-img>
+        <amp-img src="${escapeHTML(displayPhoto(news.image,960) || DEFAULT_NEWS_IMAGE)}" width="720" height="1280" layout="responsive" alt="${escapeHTML(storyNews.title)}"></amp-img>
       </amp-story-grid-layer>
       <amp-story-grid-layer template="vertical" class="story-layer">
         <span>${escapeHTML(news.categoryBadge || news.category || "NEWS")}</span>
@@ -5373,7 +5379,7 @@ function renderWebStoriesIndex(news, req) {
 
     return `
       <a class="web-story-card" href="/web-stories/${escapeHTML(editions.publicSlug(item))}?lang=${language}">
-        <img src="${escapeHTML(item.image || DEFAULT_NEWS_IMAGE)}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async">
+        <img src="${escapeHTML(displayPhoto(item.image,480) || DEFAULT_NEWS_IMAGE)}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async">
         <span>${escapeHTML(item.categoryBadge || item.category || "NEWS")}</span>
         <strong>${escapeHTML(item.title)}</strong>
       </a>`;
@@ -5800,9 +5806,9 @@ async function cardPreview(upload, width) {
       const input = Buffer.from(upload.data, "base64");
       const image = require("sharp")(input,{limitInputPixels:24000000});
       const meta = await image.metadata();
-      if (meta.pages > 1 || meta.width <= Number(width)) return null;
+      if (meta.pages > 1 || (meta.width <= Number(width) && input.length <= 64*1024)) return null;
       const data = await image.rotate().resize({width:Number(width),withoutEnlargement:true})
-        .webp({quality:82}).toBuffer();
+        .webp({quality:width==='480'?76:79}).toBuffer();
       if (data.length >= input.length) return null;
       if (data.length <= 192*1024) {
         if (previewCache.size >= 80) previewCache.delete(previewCache.keys().next().value);
@@ -5817,7 +5823,13 @@ async function cardPreview(upload, width) {
 
 app.get("/api/uploads/:id", requireDatabase, async (req, res, next) => {
   try {
-    const upload = await uploadsCollection.findOne({ _id: parseObjectId(req.params.id) });
+    const _id = parseObjectId(req.params.id);
+    const width = req.query.w;
+    if (width === '480' || width === '960') {
+      const cached = previewCache.get(String(_id)+':'+width);
+      if (cached) return res.type('image/webp').set('Cache-Control','public, max-age=31536000, immutable').send(cached);
+    }
+    const upload = await uploadsCollection.findOne({ _id });
 
     if (!upload?.data || !upload?.mimeType) {
       return res.status(404).send("upload not found");

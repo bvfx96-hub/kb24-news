@@ -896,7 +896,7 @@ function renderWebStoriesSegment() {
   const section=document.getElementById("homeWebStories")||document.createElement("section");
   section.id="homeWebStories";
   section.className="section-block";
-  section.innerHTML=window.newsHighlights(extraStories,currentLanguage==="en");
+  section.innerHTML=window.newsHighlights(extraStories.map(a=>({...a,image:a.image?readerImage(a.image,480):a.image})),currentLanguage==="en");
   section.hidden=!section.innerHTML;
   if(!section.isConnected)ad.before(section);
 }

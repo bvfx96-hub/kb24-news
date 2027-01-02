@@ -158,7 +158,7 @@
       if (["","#home","#video"].includes(location.hash)) preload("/api/site-settings?device=mobile", "fetch");
     } else {
       const entryHint=document.createElement("link");
-      entryHint.rel="preload";entryHint.as="script";entryHint.href="/script.js?v=clean69";
+      entryHint.rel="preload";entryHint.as="script";entryHint.href="/script.js?v=photo71";
       document.head.appendChild(entryHint);
     }
     let night=matchMedia("(prefers-color-scheme:dark)").matches;
@@ -723,7 +723,7 @@
     }
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=home70" : "/script.js?v=clean69";
+    entry.src = compactView.matches ? "/mobile.js?v=home70" : "/script.js?v=photo71";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
