@@ -354,6 +354,10 @@ app.get('/api/editor/export',requireDatabase,async(req,res,next)=>{
 });
 const studio = require("./studio.cjs");
 const publisher = studio.googleSettings(process.env);
+app.get('/BingSiteAuth.xml', (req, res) => {
+  res.type('application/xml').send('<?xml version="1.0" encoding="utf-8"?>\n<users>\n  <user>920AE1C788722D17744295F27F566677</user>\n</users>\n');
+});
+
 app.get('/ads.txt',(req,res)=>{
   res.type('text/plain');
   if(!publisher.ads)return res.status(404).send('# No configured seller');
