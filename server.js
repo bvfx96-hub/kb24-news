@@ -7185,6 +7185,23 @@ async function connectToMongo() {
     settingsCollection = database.collection(SETTINGS_COLLECTION);
     uploadsCollection = database.collection(UPLOADS_COLLECTION);
     if (process.env.VERCEL) { mongoReady=true; mongoError=null; return; }
+    try {
+      const _id=new ObjectId("6b2cd2c599da9e61448aa415");
+      const col=await manualNewsCollection.findOne({_id})?manualNewsCollection:newsCollection;
+      const prev=await col.findOne({_id,status:'published'});
+      if(prev&&!prev.bodyEn&&+new Date(prev.updatedAt)===Date.parse("2026-12-31T20:13:12.885Z")){
+        const patch={
+          titleEn:"MC Stan posts a Bigg Boss trophy photo, Shehbaz Badesha responds with a sketch",
+          summaryEn:"A social media photo sparked speculation about a remark by Salman Khan at the Bigg Boss 20 finale. MC Stan did not explain his reason for posting it.",
+          bodyEn:"MC Stan shared an Instagram Story showing his Bigg Boss 16 trophy in a toilet. He did not publicly explain why he posted the picture.\n\nDuring the Bigg Boss 20 finale, Salman Khan had jokingly compared winner Yung DSA with Stan while praising the rapper. The two laughed during the exchange.\n\nSome viewers linked the photo to the joke. The timing alone does not establish a connection.\n\nFormer contestant Shehbaz Badesha responded with a drawing of the trophy in a toilet. In another video, he framed the sketch and expressed his gratitude to the show.\n\nStan won Bigg Boss 16 in February 2023, ahead of Shiv Thakare and Priyanka Chahar Choudhary.",
+          translationStatus:"complete",translationError:"",updatedAt:new Date()
+        };
+        if(editions.publicSlug({...prev,...patch})===editions.publicSlug(prev)){
+          const saved=await database.collection("translation_backup_20270102").updateOne({_id},{$setOnInsert:{prior:prev}},{upsert:true});
+          if(saved.acknowledged)await col.updateOne({_id,status:"published",updatedAt:prev.updatedAt},{$set:patch});
+        }
+      }
+    }catch(err){console.warn("Translation skipped",err.name)}
     await newsCollection.updateMany({ status: "review" }, { $set: { status: "pending", publishedAt: null } });
     await feedback.createIndex({kind:1,key:1,approved:1,at:-1});
     await newsCollection.createIndex({status:1,scheduledAt:1});
