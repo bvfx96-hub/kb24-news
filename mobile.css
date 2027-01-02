@@ -111,3 +111,15 @@ body.cb-mobile .cb-scroll a{display:flex;align-items:center}
 #mobile .hero-dots{display:flex;justify-content:center;gap:6px;margin:8px 0 2px}
 #mobile .hero-dots button{width:7px;height:7px;min-height:0;padding:0;border-radius:50%;background:var(--line);transition:width .2s,background .2s}
 #mobile .hero-dots button[aria-current]{background:var(--gold);width:18px;border-radius:5px}
+
+/* Home highlights: keep the full landscape artwork above each caption. */
+#mobile .kb-feature{margin:14px 0 18px}
+#mobile .kb-feature strong{min-height:26px;line-height:1.35;margin-bottom:8px}
+#mobile .kb-feature strong a{padding:10px 0 10px 10px;color:var(--accent)}
+#mobile .kb-photos{grid-auto-columns:clamp(166px,54vw,230px);gap:10px;overscroll-behavior-x:contain;padding-bottom:5px}
+#mobile .kb-photos a{display:block;aspect-ratio:auto;min-width:0;background:var(--bar);border:1px solid var(--line);color:var(--ink)}
+#mobile .kb-photos img{position:static;display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+#mobile .kb-photos b{position:static;display:block;padding:9px 10px;background:none;color:inherit;font-size:14px;line-height:1.45}
+#mobile .kb-ranked a{min-height:48px;border-color:var(--line);gap:10px}
+#mobile .kb-ranked em{flex:none;color:var(--soft);font-size:17px;font-variant-numeric:tabular-nums}
+#mobile .kb-feature a:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}

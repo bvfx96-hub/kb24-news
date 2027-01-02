@@ -1,6 +1,6 @@
 (()=>{
  const stylesheet=document.createElement('link');
- stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=fast67';
+ stylesheet.rel='stylesheet';stylesheet.href='/mobile.css?v=home70';
  const styled=new Promise(resolve=>stylesheet.addEventListener('load',resolve,{once:true}));
  document.head.append(stylesheet);
  const root=document.createElement('div');root.id='mobile';
@@ -225,7 +225,10 @@
    const staleAt=lead?items.findIndex(a=>Date.now()-Date.parse(a.publishedAt||a.createdAt)>=6*3600000):0;
    const heroCount=lead?(Math.min(staleAt<0?items.length:staleAt,12)||1):0;
    const heroMarkup=lead?'<div class="hero-carousel"><div class="hero-track">'+items.slice(0,heroCount).map((a,i)=>card(a,i,true)).join('')+'</div>'+(heroCount>1?'<div class="hero-dots">'+Array.from({length:heroCount},(_,i)=>'<button aria-label="स्लाइड '+(i+1)+'" data-slide="'+i+'"'+(i?'':' aria-current="true"')+'></button>').join('')+'</div>':'')+'</div><div id="sponsor"></div>':'';
-   main.innerHTML=heroMarkup+
+   const highlights=lead && typeof window.newsHighlights==='function'
+     ? window.newsHighlights(items.map(a=>({...a,image:a.image?(window.cbPhoto?.(image(a),480)||image(a)):''})),english)
+     : '';
+   main.innerHTML=heroMarkup+highlights+
     (items.length>heroCount?'<h2>'+esc(lead?tr('ताज़ा खबरें','Latest news'):labels[k]||q)+'</h2>':'')+
     (sectionHeading?'<p class="note">'+esc(sectionHeading)+'</p>':'')+
     items.slice(heroCount).map((a,i)=>card(a,i+heroCount,false)).join('');

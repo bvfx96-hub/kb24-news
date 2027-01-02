@@ -153,8 +153,8 @@
         if (as === "fetch") link.crossOrigin = "anonymous";
         document.head.appendChild(link);
       };
-      preload("/mobile.css?v=fast67", "style");
-      preload("/mobile.js?v=clean69", "script");
+      preload("/mobile.css?v=home70", "style");
+      preload("/mobile.js?v=home70", "script");
       if (["","#home","#video"].includes(location.hash)) preload("/api/site-settings?device=mobile", "fetch");
     } else {
       const entryHint=document.createElement("link");
@@ -723,7 +723,7 @@
     }
 
     const entry = document.createElement("script");
-    entry.src = compactView.matches ? "/mobile.js?v=clean69" : "/script.js?v=clean69";
+    entry.src = compactView.matches ? "/mobile.js?v=home70" : "/script.js?v=clean69";
     entry.async = false;
     entry.onerror=()=>document.querySelector('#cb-intro a').hidden=false;
     entry.onload=()=>{
