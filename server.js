@@ -529,6 +529,32 @@ if(remoteReader){
   }));
 }
 
+// Keep article links available before the interactive homepage is ready.
+let recentHomeCache;
+async function initialHeadlines(language) {
+  const prior = recentHomeCache;
+  let timer;
+  try {
+    const pending = remoteReader ? renderFeed(true) :
+      getCombinedPublishedNews({status:"published", recent:true}, 12);
+    const rows = await Promise.race([pending,new Promise(resolve=>{
+      timer=setTimeout(()=>resolve(null),prior ? 850 : 3200);
+    })]);
+    if (Array.isArray(rows)) recentHomeCache={items:rows.slice(0,12), at:Date.now()};
+  } catch {} finally { clearTimeout(timer); }
+  const items=recentHomeCache && Date.now()-recentHomeCache.at<300000 ? recentHomeCache.items : [];
+  if (!items.length) return "";
+  const en=language==="en";
+  const cards=items.map((item,i)=>{
+    const href=articlePath(item)+(en?"?lang=en":"");
+    const title=localizedValue(item,"title",language);
+    const summary=i<3 ? localizedValue(item,"summary",language) : "";
+    return '<article><h2><a href="'+escapeHTML(href)+'">'+escapeHTML(title)+'</a></h2>'+
+      (summary?'<p>'+escapeHTML(summary)+'</p>':'')+'</article>';
+  }).join("");
+  return '<section id="cb-initial" lang="'+language+'"><h1>'+(en?'Latest news':'ताज़ा खबरें')+'</h1>'+cards+'</section>';
+}
+
 async function renderHomepage(req) {
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   const base = publicBaseUrl(req);
@@ -537,7 +563,7 @@ async function renderHomepage(req) {
     publisher.verification && '<meta name="google-site-verification" content="'+publisher.verification+'">',
     publisher.ads && '<meta name="google-adsense-account" content="'+publisher.ads+'">'
   ].filter(Boolean).join('\n');
-  const settings = await publicSettings(readerDevice(req));
+  const [settings,headlines] = await Promise.all([publicSettings(readerDevice(req)),initialHeadlines(requestedLanguage(req))]);
   const displayAds = readerAds(settings.ads);
   const headerAd = normalizeText(displayAds?.homepage || displayAds?.header);
   const verticalAd = normalizeText(displayAds?.sidebar || displayAds?.homepage);
@@ -545,6 +571,10 @@ async function renderHomepage(req) {
   const page = requestedLanguage(req)==="en" ? html.replace('<html lang="hi"', '<html lang="en"').replace('rel="canonical" href="http://localhost:3000/"','rel="canonical" href="http://localhost:3000/?lang=en"') : html;
   return page.replaceAll("http://localhost:3000", base)
     .replace('<head>', () => '<head>'+meta)
+    .replace('</head>', () => '<style>#cb-initial{max-width:850px;margin:16px auto;padding:16px;background:#fff;color:#10254a;overflow-wrap:anywhere}#cb-initial h1{font-size:24px;border-left:5px solid #fc0;padding-left:10px}#cb-initial h2{font-size:19px;line-height:1.5;margin:0}#cb-initial article{padding:14px 0;border-bottom:1px solid #d7dfea}#cb-initial a{color:#0b3573;text-decoration:underline}#cb-initial p{margin:6px 0 0;line-height:1.6}</style><noscript><style>body:has(#cb-initial)>main,.news-flash{display:none!important}</style></noscript></head>')
+    .replace('<main>', () => headlines+'<main>')
+    .replace('clearTimeout(timeout);', 'clearTimeout(timeout);document.getElementById("cb-initial")?.remove();')
+    .replace("intro.querySelector('a').hidden=false", "intro.querySelector('a').hidden=false;if(document.getElementById('cb-initial')){document.documentElement.classList.remove('cb-opening');intro.hidden=true;intro.style.display='none';}")
     .replace('<div class="ad-slot top-banner-ad header-ad adsense-ready"></div>', `<div class="ad-slot top-banner-ad header-ad adsense-ready">${headerAd}</div>`)
     .replace('<div class="ad-slot vertical-ad"></div>', `<div class="ad-slot vertical-ad adsense-ready">${verticalAd}</div>`)
     .replace('<div class="ad-slot wide-bottom-ad"></div>', `<div class="ad-slot wide-bottom-ad adsense-ready">${bottomAd}</div>`);
